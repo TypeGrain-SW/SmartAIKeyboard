@@ -219,7 +219,7 @@ class TranslatePanelController(
     private fun readSource() {
         source = null
         applied = null
-        val field = readField()
+        val field = RewriteEdit.pickable(readField())
         if (field == null) {
             view.showSource(context.getString(R.string.panel_unreadable), hint = true)
             return

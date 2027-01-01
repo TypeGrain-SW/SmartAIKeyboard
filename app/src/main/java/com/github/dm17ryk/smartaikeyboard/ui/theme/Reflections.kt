@@ -91,6 +91,12 @@ object Reflections {
         return Map(n, start, from.toIntArray(), weights.toFloatArray())
     }
 
+    /** Whether any neighbour of [key] casts light. */
+    private fun anyLit(map: Map, emit: IntArray, key: Int): Boolean {
+        for (k in map.start[key] until map.start[key + 1]) if (emit[map.from[k]] ushr 24 != 0) return true
+        return false
+    }
+
     /**
      * Lights every key from its neighbours' [emit] (ARGB, alpha = intensity) at [strength] 0..1, writing
      * four ARGB colors per key (left, top, right, bottom; alpha = how strong the wash is) to [out].
@@ -98,6 +104,11 @@ object Reflections {
      */
     fun shine(map: Map, emit: IntArray, strength: Float, out: IntArray, scratch: FloatArray) {
         for (j in 0 until map.count) {
+            // Most keys have no lit neighbour while one key's light fades: nothing to add up for them (#1120).
+            if (!anyLit(map, emit, j)) {
+                for (s in 0..3) out[4 * j + s] = 0
+                continue
+            }
             for (q in 0 until 16) scratch[q] = 0f
             for (k in map.start[j] until map.start[j + 1]) {
                 val e = emit[map.from[k]]

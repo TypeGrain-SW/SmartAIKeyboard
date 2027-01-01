@@ -19,7 +19,10 @@ import com.github.dm17ryk.smartaikeyboard.ime.ClipHistory
 import com.github.dm17ryk.smartaikeyboard.ime.ClipItem
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardMode
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardModes
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.ScreenTurn
 import com.github.dm17ryk.smartaikeyboard.ime.PictureInbox
 import com.github.dm17ryk.smartaikeyboard.ime.RecentInstructions
 import com.github.dm17ryk.smartaikeyboard.ime.StylePanelController
@@ -71,7 +74,7 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         // The language a new field opens in: the one used last (#147).
         AppLanguages.of(context).remember(null, language)
-        TypingPrefs(context).oneHanded = oneHanded
+        ScreenTurn.entries.forEach { TypingPrefs(context).setKeyboardMode(it, KeyboardModes.of(oneHanded)) }
 
         val keyboardService = Robolectric.buildService(LlmKeyboardService::class.java)
         serviceController = keyboardService
@@ -156,7 +159,7 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
     fun startCold(language: String, loseFirstFrame: Boolean = false) {
         val app = ApplicationProvider.getApplicationContext<android.content.Context>()
         AppLanguages.of(app).remember(null, language)
-        TypingPrefs(app).oneHanded = OneHandedMode.OFF
+        ScreenTurn.entries.forEach { TypingPrefs(app).setKeyboardMode(it, KeyboardMode.STANDARD) }
 
         val keyboardService = Robolectric.buildService(LlmKeyboardService::class.java)
         serviceController = keyboardService
@@ -224,6 +227,12 @@ class KeyboardHarness(private val look: Look) : AutoCloseable {
 
     /** The letters page again, after another page. */
     fun showLetters() = showMode("ALPHA")
+
+    /** The next language, as a swipe on the space bar switches to it; the page of keys stays. */
+    fun swipeToNextLanguage() {
+        call("switchLang", 1)
+        idle()
+    }
 
     /** The emoji panel, once the emoji list has loaded (off the main thread). */
     fun openEmoji() {

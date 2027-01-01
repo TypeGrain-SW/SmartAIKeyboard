@@ -71,7 +71,7 @@ data class LanguageManifest(
          * answers [ManifestResult.TooNew] before it reads further. Add it to [PackFormat] with the same
          * change; LanguageManifestTest fails for a new field, PackSourceTest for a pack that says less.
          */
-        const val FORMAT = 6
+        const val FORMAT = 9
 
         /** The only kind of pack this reader takes (#212 names others for later). */
         const val KIND = "language"
@@ -263,7 +263,13 @@ data class LanguageManifest(
                 rareSpellingSlipLength = obj.optInt("rareSpellingSlipLength", 1..64) ?: Int.MAX_VALUE,
                 gluedParticles = letters(obj, "gluedParticles", 16),
                 letterMarks = letters(obj, "letterMarks", 16),
+                nounCapitals = obj.optBoolean("nounCapitals") ?: false,
+                compoundJoints = obj.stringList("compoundJoints", 16, 4),
+                digraphs = digraphs(obj),
+                offeredLetters = letters(obj, "offeredLetters", 16),
+                elidedParts = obj.stringList("elidedParts", 128, 16) { if (it.all(Char::isLetter) && it == it.lowercase()) null else "not small letters" }.orEmpty(),
             )
+            if (rules.offeredLetters.any { it.toString() !in rules.digraphs.values }) obj.fail("offeredLetters", "has a letter that is not in digraphs")
             if (rules.letterMarks.any { it !in rules.wordMarks }) obj.fail("letterMarks", "has a mark that is not in wordMarks")
             obj.finish()
             // A manifest with no special rules gets the shared DEFAULT, as code did before.
@@ -291,6 +297,19 @@ data class LanguageManifest(
             )
             particles.finish()
             return result
+        }
+
+        /** Two or three letters to the one they stand for ("ae": "ä"), in the manifest's order; empty when absent. */
+        private fun digraphs(obj: StrictFields): Map<String, String> {
+            val map = obj.optObject("digraphs") ?: return emptyMap()
+            val entries = map.entries()
+            if (entries.size > 32) obj.fail("digraphs", "more than 32")
+            return entries.mapValues { (typed, value) ->
+                val letter = value as? String ?: map.fail(typed, "not a string")
+                if (typed.length !in 2..3 || !typed.all(Char::isLetter)) map.fail(typed, "'$typed' is not two or three letters")
+                if (letter.length != 1 || !letter[0].isLetter()) map.fail(typed, "'$letter' is not one letter")
+                letter
+            }
         }
 
         /** One letter to another ("ё": "е"), in the manifest's order; empty when absent. */

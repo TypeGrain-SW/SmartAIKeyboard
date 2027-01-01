@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.screenshots.awaitSkinCards
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.SpaceBarView
@@ -115,6 +116,7 @@ class SkinSettingsTest {
     fun `the cards' keys follow the mechanical switch in place, and nothing else draws them again`() {
         val a = Skins.ALL.first()
         onKeysPage(KeyboardStyle(mechanical = false).withSkin(a)) { root ->
+            awaitSkinCards(root) // a card's keycaps are made when it is shown (#632)
             val before = cards(root)
             val caps = sampleKeys(before.getValue(a.id)).map { it.background }
 

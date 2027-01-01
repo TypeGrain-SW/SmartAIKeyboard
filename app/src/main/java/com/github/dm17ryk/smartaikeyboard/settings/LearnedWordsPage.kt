@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.ime.NameDictionaries
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.ForgottenWord
@@ -27,6 +28,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.NameRules
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.engine.RemovedWord
+import com.github.dm17ryk.smartaikeyboard.engine.WordHome
 import com.github.dm17ryk.smartaikeyboard.engine.WordSort
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
@@ -140,9 +142,9 @@ private class LearnedWordsScreen(private val ctx: Context) {
     /**
      * Asks the owner for every language's words (the keyboard or this page changed them), then redraws;
      * when it could not read them, the words read before stay, or the page says they could not be read.
-     * Nothing happens once the activity is gone ([onPage]).
+     * Nothing happens once the activity is gone ([onPage]). [show]: the language to show then, when it has words.
      */
-    fun reload() {
+    private fun reload(show: String?) {
         data.allWords(known) { result ->
             onPage(ctx) {
                 result.onSuccess { all ->
@@ -151,12 +153,34 @@ private class LearnedWordsScreen(private val ctx: Context) {
                     loadFailed = false
                     langs = all.keys.toList()
                     if (first) lang = langs.firstOrNull { all.getValue(it).size > 0 } ?: langs.first()
+                    if (show != null && show in all) lang = show
                 }.onFailure { loadFailed = stores == null }
                 render()
             }
         }
         loadForms()
         loadNames()
+    }
+
+    fun reload() = reload(show = null)
+
+    /** Shows the list of [language], where a word just went (#1086); one the page has no tab of yet is asked for. */
+    private fun show(language: String) {
+        if (language == lang) return
+        if (language !in langs) return reload(language)
+        lang = language
+        render()
+    }
+
+    /** The language that is on whose letters [word] has, the shown one first (#1086); null when none has them. */
+    private fun homeOf(word: String): String? = WordHome.of(
+        word, lang, LanguagesUi.languages(ctx).enabled().map { WordHome.Language(it.id, it.letters()) },
+    )
+
+    /** The word [typed] in the small letters of its language, and that language ([homeOf]), null for none or for no word (#1100). */
+    private fun wordAndHome(typed: String): Pair<String, String?> {
+        val home = LearnedWords.normalize(typed).takeIf(LearnedWords::isValid)?.let(::homeOf)
+        return LearnedWords.normalize(Casing.of(home ?: lang).lower(typed)) to home
     }
 
     /** The form the user writes a name with is only shown: deleting the word deletes it too (#679). */
@@ -228,7 +252,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
         })
 
         never = NeverSuggest(ctx).blocked()
-        val shown = words.list(query, sort)
+        val shown = words.list(Casing.of(lang).lower(query), sort)
         val offered = listedNames(words)
         when {
             // A search that finds only names has something to show: no word is missing then.
@@ -236,7 +260,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
             shown.isEmpty() -> list.addView(ctx.note(ctx.getString(R.string.learned_none_in, languageName(ctx, lang, inText = true))))
         }
         val written = forms[lang].orEmpty()
-        shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, written[e.word] ?: e.word, e.word in never) { actions(e) }) }
+        shown.take(MAX_ROWS).forEach { e -> list.addView(ctx.wordRow(e, written[e.word] ?: e.word, never.contains(e.word, Casing.of(lang))) { actions(e) }) }
         if (shown.size > MAX_ROWS) list.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, shown.size)))
 
         if (offered.isNotEmpty()) {
@@ -247,9 +271,9 @@ private class LearnedWordsScreen(private val ctx: Context) {
             if (offered.size > MAX_ROWS) namesList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, offered.size)))
         }
 
-        val removed = words.removedList(query)
+        val removed = words.removedList(Casing.of(lang).lower(query))
         if (removed.isEmpty()) removedList.addView(ctx.note(R.string.learned_removed_none))
-        removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { change({ it.restore(r.word) }) }) }
+        removed.take(MAX_ROWS).forEach { r -> removedList.addView(ctx.removedRow(r) { change({ it.restore(r.word, now()) }) }) }
         if (removed.size > MAX_ROWS) removedList.addView(ctx.note(ctx.getString(R.string.learned_showing, MAX_ROWS, removed.size)))
     }
 
@@ -259,7 +283,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
      */
     private fun listedNames(words: LearnedWords): List<LearnedCapitals.Listed> {
         // A name on the Removed list is offered none, whatever rows an older build counted: it is listed there, not here.
-        return names[lang].orEmpty().filter { LearnedWords.matches(it.word, query) && words.get(it.word) == null && !words.isRemoved(it.word) }
+        return names[lang].orEmpty().filter { LearnedWords.matches(it.word, Casing.of(lang).lower(query)) && words.get(it.word) == null && !words.isRemoved(it.word) }
     }
 
     /** The one action on a name: delete it, so that the keyboard stops offering it and its counts start again. */
@@ -320,12 +344,12 @@ private class LearnedWordsScreen(private val ctx: Context) {
     }
 
     /**
-     * Changes the words of the shown language through their owner (the keyboard follows); [done] hears
+     * Changes the words of [language], the shown one unless said, through their owner (the keyboard follows); [done] hears
      * what it came to, null when it failed, after the redraw. A change not saved, or one that failed, is
      * said in a toast, also once the activity is gone; nothing of the page is touched then ([editLearnedWords]).
      */
-    private fun change(edit: (LearnedWords) -> Boolean, done: (PersonalData.Edited?) -> Unit = {}) {
-        editLearnedWords(ctx, lang, edit) { edited ->
+    private fun change(edit: (LearnedWords) -> Boolean, language: String = lang, done: (PersonalData.Edited?) -> Unit = {}) {
+        editLearnedWords(ctx, language, edit) { edited ->
             render()
             // A word restored or renamed can show or hide a name, and change a form shown beside a word.
             if (!ctx.isGone()) reloadCapitals()
@@ -347,7 +371,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
 
     /** The actions on one word: keep (or stop keeping), edit, delete, never suggest (or suggest again, #45). */
     private fun actions(e: LearnedWord) {
-        val blocked = e.word in never
+        val blocked = never.contains(e.word, Casing.of(lang))
         val items = arrayOf(
             ctx.getString(if (e.kept) R.string.learned_stop_keeping else R.string.learned_keep),
             ctx.getString(R.string.learned_edit),
@@ -358,7 +382,7 @@ private class LearnedWordsScreen(private val ctx: Context) {
             .setTitle(e.word)
             .setItems(items) { _, which ->
                 when (which) {
-                    0 -> change({ it.setKept(e.word, !e.kept) })
+                    0 -> change({ it.setKept(e.word, !e.kept, now()) })
                     1 -> editWord(e.word)
                     2 -> delete(e.word)
                     3 -> neverSuggest(e.word, !blocked)
@@ -377,38 +401,56 @@ private class LearnedWordsScreen(private val ctx: Context) {
         if (block) {
             val refusal = list.refusal(word)
             val message = if (refusal == null && list.add(word)) ctx.getString(R.string.learned_never_suggest_done)
-            else ctx.refusalText(refusal ?: NeverSuggest.Refusal.FULL, word)
+            else ctx.refusalText(refusal ?: NeverSuggest.Refusal.FULL, list.listed(word) ?: word)
             Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
         } else {
-            list.remove(word)
+            list.suggestAgain(word, Casing.of(lang))
         }
         render()
     }
 
+    /** Changes [word] of the shown language to another; its letters may put it in another language (#1086). */
     private fun editWord(word: String) = wordDialog(ctx.getString(R.string.learned_edit_title), word, ctx.getString(R.string.learned_save)) { typed, report ->
-        val to = LearnedWords.normalize(typed)
+        val (to, home) = wordAndHome(typed)
         when {
             !LearnedWords.isValid(to) -> report(ctx.getString(R.string.never_suggest_not_one_word))
             to == word -> report(null)
+            home == null -> report(ctx.getString(R.string.learned_no_language))
+            home != lang -> move(word, to, home, report)
             else -> change({ it.rename(word, to, now()) }) { edited ->
                 report(if (edited == null || edited == PersonalData.Edited.UNCHANGED) ctx.getString(R.string.learned_change_failed) else null)
             }
         }
     }
 
+    /** [word] of the shown language becomes [to] in the list of [home], which is shown then ([PersonalData.moveWord]). */
+    private fun move(word: String, to: String, home: String, report: (String?) -> Unit) =
+        moveLearnedWord(ctx, lang, word, home, to) { edited ->
+            val failed = edited == null || edited == PersonalData.Edited.UNCHANGED
+            render()
+            reloadCapitals()
+            if (!failed) show(home)
+            report(if (failed) ctx.getString(R.string.learned_change_failed) else null)
+        }
     private fun addWord() = wordDialog(
         ctx.getString(R.string.learned_add_title, languageName(ctx, lang, inText = true)), "", ctx.getString(R.string.never_suggest_add_action),
     ) { typed, report ->
-        val w = LearnedWords.normalize(typed)
+        val (w, home) = wordAndHome(typed)
         if (!LearnedWords.isValid(w)) {
             report(ctx.getString(R.string.never_suggest_not_one_word))
+        } else if (home == null) {
+            report(ctx.getString(R.string.learned_no_language))
         } else {
             // A word learned only by use becomes the user's own: a misspelling among them stays as typed (#753).
-            change({ it.add(w, WordSource.HAND, now()) || it.insist(w, WordSource.HAND, now()) }) { edited ->
+            // One that is their own already keeps that the user asked for it again (#750); the page says it is there.
+            var there = false
+            change({ it.askFor(w, WordSource.HAND, now()).also { asked -> there = asked == LearnedWords.Asked.AGAIN } != LearnedWords.Asked.NOTHING }, home) { edited ->
+                val already = there || edited == PersonalData.Edited.UNCHANGED
+                if (edited != null && !already) show(home)
                 report(
-                    when (edited) {
-                        null -> ctx.getString(R.string.learned_change_failed)
-                        PersonalData.Edited.UNCHANGED -> ctx.getString(R.string.learned_already, w)
+                    when {
+                        edited == null -> ctx.getString(R.string.learned_change_failed)
+                        already -> ctx.getString(R.string.learned_already, w)
                         else -> null
                     },
                 )

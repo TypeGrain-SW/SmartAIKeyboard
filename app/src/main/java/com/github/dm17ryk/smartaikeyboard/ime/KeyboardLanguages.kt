@@ -41,10 +41,25 @@ data class KeyboardLanguage(
     /** This language and those that share its page. */
     val all: List<KeyboardLanguage> get() = listOf(this) + shares
 
+    /** The letters typed on this page, on a key or its long press: lower-case code points. */
+    fun letters(): Set<Int> = spec.rows.flatMap { it.keys }.flatMap { listOf(it.label) + it.options }
+        .filter { it.isNotEmpty() && it.codePointCount(0, it.length) == 1 }
+        .map { it.lowercase().codePointAt(0) }.filterTo(HashSet(), Character::isLetter)
+
     /** Whether the language [id] is typed on this page. */
     fun types(id: String?): Boolean = this.id == id || shares.any { it.id == id }
 
     companion object {
+        /**
+         * The languages of [pages] in the order they are kept ready in (#976), the page at [current] first: with it those
+         * that share it, as each word is read in them too (#980), then the own language of each other page, for the next
+         * switch, then those that share one of these (#979).
+         */
+        fun readyOrder(pages: List<KeyboardLanguage>, current: Int): List<String> {
+            val order = pages.drop(current) + pages.take(current)
+            return (order.take(1).flatMap { it.all } + order + order.flatMap { it.shares }).map { it.id }.distinct()
+        }
+
         /** The languages bundled with the app, each with its own compiled layout and that layout's id. */
         private val BUNDLED = listOf(
             Bundled("en", "qwerty", "QWERTY", R.xml.layout_en_qwerty),

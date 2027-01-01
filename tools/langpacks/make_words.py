@@ -62,7 +62,7 @@ JOINERS = '\u200c\u200d'
 LIKE_APOSTROPHE = re.compile(r"(?<=\w)[‘`´＇](?=\w)")
 HYPHENS = {0x2010: '-', 0x2011: '-'}
 # Letters of old code pages and other keyboards: read as the second one where the language has only that.
-LOOK_ALIKES = {'ş': 'ș', 'Ş': 'Ș', 'ţ': 'ț', 'Ţ': 'Ț', '\u0643': '\u06a9', '\u064a': '\u06cc'}
+LOOK_ALIKES = {'\u00b5': '\u03bc', 'ş': 'ș', 'Ş': 'Ș', 'ţ': 'ț', 'Ţ': 'Ț', '\u0643': '\u06a9', '\u064a': '\u06cc'}
 # Words that begin with an apostrophe and are too common to lose it.
 CLIPPED = {'af': {"'n"}, 'nl': {"'t", "'n", "'s", "'k", "'m"}}
 NO_SPACES = re.compile('[\u0e01-\u0eff\u1000-\u109f\u1780-\u17ff]')  # Thai, Lao, Burmese, Khmer# Not letters: invisible characters, the vowel points of Hebrew and Arabic with the tatweel, and the Armenian marks of
@@ -88,7 +88,10 @@ MARKS = mark_ranges()
 # Stress in Cyrillic: the marks, and the two vowels that a grave makes one letter with. ѓ and ќ are other letters.
 STRESS = {'\u0301': '', '\u0300': '', '\u0450': 'е', '\u045d': 'и'}
 # Where the grave is spelling, not stress: "ѝ" (her) is another word than "и" (and). CLDR lists them as auxiliary letters.
-GRAVE_LETTERS = {'bg': ['\u045d'], 'mk': ['\u0450', '\u045d']}
+# Letters a language writes, though its row in sources.tsv lacks them: CLDR has them as those of loan words. Dutch "scène",
+# "enquête" and "à" are everyday words, and so are Danish "én" and "idé".
+# Armenian writes "and" with one sign, "և", which stands in many words ("նաև"); CLDR takes it for two letters.
+MORE_LETTERS = {'hy': ['և'], 'bg': ['\u045d'], 'mk': ['\u0450', '\u045d'], 'nl': list('àâçèêîôû'), 'da': ['é']}
 TURKIC_I = {'tr', 'az'}
 
 
@@ -97,7 +100,7 @@ class Letters:
 
     def __init__(self, lang, letters):
         self.lang = lang.split('-')[0]
-        letters = letters + GRAVE_LETTERS.get(self.lang, [])
+        letters = letters + MORE_LETTERS.get(self.lang, [])
         raw = ''.join(letters)
         self.look_alikes = str.maketrans({old: new for old, new in LOOK_ALIKES.items()
                                           if new.lower() in raw and old.lower() not in raw})

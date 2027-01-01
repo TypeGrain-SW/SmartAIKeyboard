@@ -16,7 +16,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.catalog.Source
 import com.github.dm17ryk.smartaikeyboard.ime.ClipKeep
 import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
 import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
-import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardMode
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
@@ -25,10 +25,20 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardCase
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LegendWeight
 import com.github.dm17ryk.smartaikeyboard.ui.theme.LightEffect
+import com.github.dm17ryk.smartaikeyboard.ui.theme.SuggestionSize
 import com.github.dm17ryk.smartaikeyboard.ui.theme.ThemeMode
 
 // What a Settings page shows for each theme enum (#604). The enums keep their English `title`: it is a
 // name in logs and tests, never stored. The saved value is the enum name, so these only change what is shown.
+
+internal fun SuggestionSize.label(ctx: Context): String = ctx.getString(
+    when (this) {
+        SuggestionSize.DEFAULT -> R.string.label_suggestions_default
+        SuggestionSize.LARGE -> R.string.label_suggestions_large
+        SuggestionSize.LARGER -> R.string.label_suggestions_larger
+        SuggestionSize.LARGEST -> R.string.label_suggestions_largest
+    },
+)
 
 internal fun ThemeMode.label(ctx: Context): String = when (this) {
     ThemeMode.SYSTEM -> ctx.getString(R.string.label_theme_system)
@@ -125,10 +135,12 @@ internal fun FontCategory.label(ctx: Context): String = when (this) {
     FontCategory.DISPLAY -> ctx.getString(R.string.label_fontcat_display)
 }
 
-internal fun OneHandedMode.label(ctx: Context): String = when (this) {
-    OneHandedMode.OFF -> ctx.getString(R.string.label_onehanded_off)
-    OneHandedMode.LEFT -> ctx.getString(R.string.label_onehanded_left)
-    OneHandedMode.RIGHT -> ctx.getString(R.string.label_onehanded_right)
+internal fun KeyboardMode.label(ctx: Context): String = when (this) {
+    KeyboardMode.STANDARD -> ctx.getString(R.string.label_keyboardmode_standard)
+    KeyboardMode.ONE_HANDED_LEFT -> ctx.getString(R.string.label_keyboardmode_left)
+    KeyboardMode.ONE_HANDED_RIGHT -> ctx.getString(R.string.label_keyboardmode_right)
+    KeyboardMode.SPLIT -> ctx.getString(R.string.label_keyboardmode_split)
+    KeyboardMode.FLOATING -> ctx.getString(R.string.label_keyboardmode_floating)
 }
 
 internal fun ClipKeep.label(ctx: Context): String = when (this) {

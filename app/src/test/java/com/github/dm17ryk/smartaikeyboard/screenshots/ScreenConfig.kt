@@ -15,6 +15,9 @@ enum class Device(val id: String, private val widthDp: Int, private val heightDp
     /** A small tablet (about 7 inch, sw600dp). */
     TABLET7("tablet7", 600, 960, "xhdpi"),
     TABLET7_LAND("tablet7_land", 960, 600, "xhdpi"),
+    /** A tablet of 8.7 inches, 800x1340 px (#1124): sw600dp too, but longer and with wider dp. */
+    TABLET8("tablet8", 601, 1007, "tvdpi"),
+    TABLET8_LAND("tablet8_land", 1007, 601, "tvdpi"),
     /** A large tablet (about 10 inch, sw800dp). */
     TABLET10("tablet10", 800, 1280, "xhdpi"),
     TABLET10_LAND("tablet10_land", 1280, 800, "xhdpi"),
@@ -41,8 +44,8 @@ enum class Device(val id: String, private val widthDp: Int, private val heightDp
     ).joinToString("-")
 
     companion object {
-        /** Every device: the full matrix for the main screens. */
-        val ALL = entries.toList()
+        /** Every device: the full matrix for the main screens. The 8.7-inch tablet is only for the tablet's own keys (#1124). */
+        val ALL = entries - setOf(TABLET8, TABLET8_LAND)
 
         /** Phone both ways and one tablet in landscape: the smaller set for the other screens. */
         val FEW = listOf(PHONE, PHONE_LAND, TABLET10_LAND)

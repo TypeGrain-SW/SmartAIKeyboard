@@ -128,9 +128,21 @@ jobs:
       - name: Language pack words self-test
         run: python3 tools/langpacks/test_pack_words.py
 
+      # Its word pairs, and the whole pack built twice from a made-up Wikipedia and Tatoeba (#989).
+      - name: Language pack builder self-test
+        run: python3 tools/langpacks/test_pack.py
+
+      # The names of Tatoeba's stock people in the bundled word pairs are no commoner than in ordinary text (#1119).
+      - name: Word pairs self-test
+        run: python3 tools/dict_pairs/test_even_names.py
+
       # The letter layouts of the languages: every letter can be typed, none is there twice (#56).
       - name: Language layouts self-test
         run: python3 tools/langpacks/test_layouts.py
+
+      # The tool that cleans published conversation for the typing tester (#1132); it reaches no network here.
+      - name: Conversation text tools self-test
+        run: python3 tools/talk/test_talk.py
 
       - name: Debug APK
         run: ./gradlew --console=plain :app:assembleDebug

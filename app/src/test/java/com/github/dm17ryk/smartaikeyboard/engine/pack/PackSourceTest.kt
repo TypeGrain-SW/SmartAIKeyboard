@@ -165,6 +165,24 @@ class PackSourceTest {
     }
 
     @Test
+    fun `the rules for nouns need format 7 (#1033)`() {
+        for (rules in listOf(LanguageRules(nounCapitals = true), LanguageRules(digraphs = mapOf("ae" to "ä")))) {
+            assertEquals(7, PackFormat.needed(source(emptyMap(), rules)))
+        }
+    }
+
+    @Test
+    fun `compounds without capitals need format 9, with them 7 (#1087)`() {
+        assertEquals(9, PackFormat.needed(source(emptyMap(), LanguageRules(compoundJoints = listOf("s")))))
+        assertEquals(7, PackFormat.needed(source(emptyMap(), LanguageRules(nounCapitals = true, compoundJoints = listOf("s")))))
+    }
+
+    @Test
+    fun `parts written onto the next word need format 8 (#1051)`() {
+        assertEquals(8, PackFormat.needed(source(emptyMap(), LanguageRules(elidedParts = listOf("l")))))
+    }
+
+    @Test
     fun `a slip after one letter needs format 4 (#906)`() {
         for (line in listOf("ци\tцы\t0.3", "ци\tцы\t0.3\tkeys")) assertEquals(line, 4, needed(LanguageEntry.SPELLING, line))
     }
@@ -217,8 +235,8 @@ class PackSourceTest {
         assertTrue(PackSource.load(broken, "de").result is ManifestResult.Broken)
 
         val newer = temp.newFolder("newer")
-        File(newer, PackSource.MANIFEST).writeText("""{"format": 8, "minFormat": 7}""")
-        assertEquals(ManifestResult.TooNew(7), PackSource.load(newer, "de").result)
+        File(newer, PackSource.MANIFEST).writeText("""{"format": 11, "minFormat": 10}""")
+        assertEquals(ManifestResult.TooNew(10), PackSource.load(newer, "de").result)
         assertNull(PackSource.load(newer, "de").source)
     }
 }

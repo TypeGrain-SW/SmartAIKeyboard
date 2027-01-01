@@ -15,9 +15,15 @@ import kotlin.math.abs
 /**
  * Paints the metal wall and rim of a round key ([KeyShape.rimmed]) in [metal] with [finish] (#435).
  * Every shader is built once per key size and follows a press by a matrix, so typing allocates nothing.
- * [RimFinish.THEME] draws exactly what the round keys always drew.
+ * [RimFinish.THEME] draws exactly what the round keys always drew. Without [alphaHolds] (see [PaintAlpha]) the
+ * alpha of the streaks' and the patina's color is in their bitmaps and their paint is opaque.
  */
-internal class RimPainter(private val metal: Metal, private val finish: RimFinish, private val density: Float) {
+internal class RimPainter(
+    private val metal: Metal,
+    private val finish: RimFinish,
+    private val density: Float,
+    private val alphaHolds: Boolean = PaintAlpha.HOLDS,
+) {
 
     private val tones = shades(metal, finish)
 
@@ -188,13 +194,14 @@ internal class RimPainter(private val metal: Metal, private val finish: RimFinis
                 s.setLocalMatrix(matrix)
             }
             texture.shader = s
-            texture.color = if (finish == RimFinish.MATTE) BRUSH_COLOR else patinaColor(metal)
+            val color = if (finish == RimFinish.MATTE) BRUSH_COLOR else patinaColor(metal)
+            texture.color = if (alphaHolds) color else PaintAlpha.opaque(color)
             canvas.drawRoundRect(area, r, r, texture)
         }
 
         private fun newShader(): Shader =
-            if (finish == RimFinish.MATTE) BitmapShader(BRUSHED, Shader.TileMode.CLAMP, Shader.TileMode.REPEAT)
-            else BitmapShader(patinaOf(seed), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            if (finish == RimFinish.MATTE) BitmapShader(if (alphaHolds) BRUSHED else BRUSHED_FAINT, Shader.TileMode.CLAMP, Shader.TileMode.REPEAT)
+            else BitmapShader(patinaOf(seed, faint = !alphaHolds), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
     }
 
     /** True when a cached size no longer fits: more than half a pixel off, or never set (NaN). */
@@ -206,9 +213,11 @@ internal class RimPainter(private val metal: Metal, private val finish: RimFinis
         /** What old metal goes toward: a dull grey-brown. */
         private const val TARNISH = 0xFF4A4334.toInt()
         /** Copper, brass and bronze turn green-blue (verdigris); the rest go dark. */
-        private const val VERDIGRIS = 0xA04F8C74.toInt()
-        private const val DARK_PATINA = 0xA02A251F.toInt()
-        private const val BRUSH_COLOR = 0x38FFFFFF
+        private const val PATINA_ALPHA = 0xA0
+        private const val VERDIGRIS = (PATINA_ALPHA shl 24) or 0x4F8C74
+        private const val DARK_PATINA = (PATINA_ALPHA shl 24) or 0x2A251F
+        private const val BRUSH_ALPHA = 0x38
+        private const val BRUSH_COLOR = (BRUSH_ALPHA shl 24) or 0xFFFFFF
         private const val BRUSH_ROW_DP = 0.6f
         private const val BRUSH_ROWS = 64
         const val PATINA_PX = 16
@@ -236,29 +245,38 @@ internal class RimPainter(private val metal: Metal, private val finish: RimFinis
         private fun clear(color: Int) = ColorUtils.setAlphaComponent(color, 0)
 
         /** A column of streaks of random strength; stretched across, it reads as brushed metal. */
-        private val BRUSHED: Bitmap by lazy {
+        private val BRUSHED: Bitmap by lazy { brushed(255) }
+        /** [BRUSHED] with the alpha of [BRUSH_COLOR] in it, for an opaque paint. */
+        private val BRUSHED_FAINT: Bitmap by lazy { brushed(BRUSH_ALPHA) }
+
+        private fun brushed(strength: Int): Bitmap {
             val random = Random(435)
-            alphaBitmap(1, BRUSH_ROWS) { _, _ -> random.nextFloat().let { it * it } }
+            return alphaBitmap(1, BRUSH_ROWS, strength) { _, _ -> random.nextFloat().let { it * it } }
         }
 
         private val patterns = arrayOfNulls<Bitmap>(PATINA_KINDS)
+        private val faintPatterns = arrayOfNulls<Bitmap>(PATINA_KINDS)
 
-        /** The patina pattern for [seed]: made once per pattern and kept, the same for the same seed. */
+        /**
+         * The patina pattern for [seed]: made once per pattern and kept, the same for the same seed. [faint]
+         * has the alpha of [patinaColor] in it, for an opaque paint.
+         */
         @Synchronized
-        fun patinaOf(seed: Int): Bitmap {
+        fun patinaOf(seed: Int, faint: Boolean = false): Bitmap {
             val kind = Math.floorMod(seed, PATINA_KINDS)
-            return patterns[kind] ?: patinaPattern(kind).also { patterns[kind] = it }
+            val kept = if (faint) faintPatterns else patterns
+            return kept[kind] ?: patinaPattern(kind, if (faint) PATINA_ALPHA else 255).also { kept[kind] = it }
         }
 
         /**
          * Soft blotches: random values on a coarse grid, blended across the [PATINA_PX] square and kept
          * where they are high, as spots of tarnish are on old metal.
          */
-        fun patinaPattern(kind: Int): Bitmap {
+        fun patinaPattern(kind: Int, strength: Int = 255): Bitmap {
             val random = Random(kind * 7919L + 435L)
             val grid = 5
             val lattice = FloatArray(grid * grid) { random.nextFloat() }
-            return alphaBitmap(PATINA_PX, PATINA_PX) { x, y ->
+            return alphaBitmap(PATINA_PX, PATINA_PX, strength) { x, y ->
                 val gx = x / (PATINA_PX - 1f) * (grid - 1)
                 val gy = y / (PATINA_PX - 1f) * (grid - 1)
                 val ix = gx.toInt().coerceAtMost(grid - 2)
@@ -276,11 +294,11 @@ internal class RimPainter(private val metal: Metal, private val finish: RimFinis
             return t * t * (3 - 2 * t)
         }
 
-        /** An alpha-only [w] x [h] bitmap of [alpha] (0..1); drawn, it takes the paint's colour. */
-        private fun alphaBitmap(w: Int, h: Int, alpha: (Int, Int) -> Float): Bitmap {
+        /** An alpha-only [w] x [h] bitmap of [alpha] (0..1) weakened to [strength] (0..255); drawn, it takes the paint's colour. */
+        private fun alphaBitmap(w: Int, h: Int, strength: Int, alpha: (Int, Int) -> Float): Bitmap {
             val px = IntArray(w * h) { i ->
                 val a = (alpha(i % w, i / w).coerceIn(0f, 1f) * 255).toInt()
-                (a shl 24) or 0x00FFFFFF
+                (PaintAlpha.times(a, strength) shl 24) or 0x00FFFFFF
             }
             val argb = Bitmap.createBitmap(px, w, h, Bitmap.Config.ARGB_8888)
             return argb.extractAlpha().also { argb.recycle() }

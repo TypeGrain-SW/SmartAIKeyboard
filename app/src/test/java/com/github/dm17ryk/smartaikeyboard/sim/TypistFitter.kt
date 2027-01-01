@@ -31,11 +31,14 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
     class Press(
         val layout: String, val ch: Char, val slot: SimKeyboard.Slot,
         val dx: Double, val dy: Double, val hold: Int?, val move: Pair<Double, Double>?,
-    )
+    ) {
+        /** Letters right before and after it: neither the first nor the last of a word. */
+        var inside = false
+    }
 
     private enum class Kind { LETTER, SPACE, DELETE }
 
-    private class Prev(val pos: Pair<Double, Double>, val layout: String, val t: Long, val kind: Kind)
+    private class Prev(val pos: Pair<Double, Double>, val layout: String, val t: Long, val kind: Kind, val press: Press? = null, val afterLetter: Boolean = false)
 
     private val presses = ArrayList<Press>()
     private val intervals = HashMap<String, MutableList<Long>>()
@@ -76,6 +79,7 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
             .filterValues { it.size >= MIN_MOVE }
             .mapValues { (_, idx) -> offsets.ofPairs(idx.map { residuals[it] }) }
         val omission = Rate.of(slips.slips[SlipKind.OMISSION] ?: 0, slips.letters, PRIOR_LOST)
+        val missed = Rate.of(slips.missedSpace, slips.spaces, PRIOR_SPACE)
         return TypistModel(
             source = source(slips),
             keyHeight = keyHeight,
@@ -92,8 +96,41 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
             substitutionDirections = slips.directions,
             letterForSpace = Rate.of(slips.letterForSpace, slips.spaces, PRIOR_SPACE),
             spaceForLetter = Rate.of(slips.spaceForLetter, slips.spaces, PRIOR_SPACE),
-            missedSpace = Rate.of(slips.missedSpace, slips.spaces, PRIOR_SPACE),
+            missedSpace = missed,
             gapPresses = Rate.of(gaps, presses.size, 0.0),
+            spacePlaces = spacePlaces(slips.places, missed),
+        ).let { withTouch(it, slips.wrongKeys, slips.places.barForLowest) }
+    }
+
+    /** [bells] with where the presses landed and the shape of the touch. A press without its letter tells neither its key nor its height. */
+    private fun withTouch(bells: TypistModel, wrong: WrongKeys, barHits: Int): TypistModel {
+        val (counts, shape) = TouchFit(layouts, bells.keyHeight).fit(
+            presses.filter { it.layout != ANON }.map { p ->
+                val off = bells.offsetFor(p.layout, p.ch, p.slot)
+                val by = bells.effectOf(p.move)
+                TouchFit.Landed(p.layout, p.ch, p.dx, p.dy, off.mx + by.shiftX to off.sx * by.scaleX, off.my + by.shiftY to off.sy * by.scaleY, p.inside)
+            },
+            wrong, barHits,
+        )
+        return bells.copy(touchCounts = counts, touchShape = shape)
+    }
+
+    /**
+     * The slips with the space bar by place. A log without letters says that a space was missed, not after
+     * which row, so the rows' rates are raised to the level of all [missed] ones.
+     */
+    private fun spacePlaces(p: SlipFit.Places, missed: Rate): SpacePlaces {
+        val chances = p.spaces.mapValues { (row, n) -> n + (p.missedAfter[row] ?: 0) }
+        val known = p.missedAfter.values.sum().toDouble() / maxOf(1, chances.values.sum())
+        val raise = if (missed.fromData && known > 0) missed.rate / known else 1.0
+        val extra = p.extraAfter.values.sum().toDouble() / maxOf(1, p.letters.values.sum())
+        return SpacePlaces(
+            letterForSpace = p.letterForSpace.toMap(),
+            spaceForLetter = p.spaceForLetter.toMap(),
+            missedAfter = chances.mapValues { (row, of) ->
+                Rate.of(p.missedAfter[row] ?: 0, of, missed.rate).let { if (it.fromData) it.copy(rate = minOf(1.0, it.rate * raise)) else it }
+            },
+            extraAfter = p.letters.mapValues { (row, of) -> Rate.of(p.extraAfter[row] ?: 0, of, extra) },
         )
     }
 
@@ -148,8 +185,9 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
             }
             val dx = ev.num("dx")
             val dy = ev.num("dy")
-            if (dx != null && dy != null) presses += Press(layout, c, kb.slot(c)!!, dx, dy, ev.num("hold")?.toInt(), move)
-            return Prev(pos, layout, t, Kind.LETTER)
+            val press = if (dx == null || dy == null) null else Press(layout, c, kb.slot(c)!!, dx, dy, ev.num("hold")?.toInt(), move).also { presses += it }
+            if (prev?.kind == Kind.LETTER && prev.afterLetter) prev.press?.inside = true
+            return Prev(pos, layout, t, Kind.LETTER, press, afterLetter = prev?.kind == Kind.LETTER)
         }
         val layoutNow = prev?.layout ?: return null
         // After a press without its letter (#336) the layout is not known: a key of the keyboard's own

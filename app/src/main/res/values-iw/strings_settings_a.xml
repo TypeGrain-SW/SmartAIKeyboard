@@ -21,12 +21,24 @@
     <string name="look_section_size">גודל</string>
     <string name="look_key_width">רוחב המקשים</string>
     <string name="look_key_gap">רווח בין המקשים</string>
+    <string name="look_row_gap">רווח בין השורות</string>
+    <string name="look_space_below">מקום מתחת למקלדת</string>
+    <string name="look_space_below_note">מקום ריק מתחת למקשים, כדי שהחלקות של ניווט במחוות לא ילחצו עליהם. הוא מתווסף למקום שנשמר לסרגל הניווט.</string>
     <string name="look_key_spring">קפיציות המקשים</string>
+    <string name="look_suggestion_size">גודל ההצעות</string>
+    <string name="look_suggestion_size_note">מילים גדולות יותר בסרגל שמעל המקשים, שנעשה גבוה יותר יחד איתן. מילה ארוכה מוצגת קטנה יותר, כדי שתראו את כולה.</string>
+    <string name="label_suggestions_default">רגיל</string>
+    <string name="label_suggestions_large">גדול</string>
+    <string name="label_suggestions_larger">גדול יותר</string>
+    <string name="label_suggestions_largest">הגדול ביותר</string>
     <string name="look_section_legends">כיתובים</string>
     <string name="look_font_heading">גופן</string>
     <string name="look_corner_hints">סמלים בפינת המקשים</string>
     <string name="look_letter_size">גודל האותיות</string>
     <string name="look_capital_letters">אותיות גדולות על המקשים</string>
+
+    <string name="look_blank_keys">מקשים ללא כיתוב</string>
+    <string name="look_blank_keys_note">על מקשי דף האותיות לא כתוב דבר, להקלדה עיוורת. Shift, Delete, Enter ושאר מקשי הפונקציה שומרים על הסמלים שלהם, ודפי 123 על הסימנים שלהם. האות שמעל האצבע עדיין מראה על מה לחצתם.</string>
 
     <!-- Settings > Lights (#604) -->
     <string name="lights_section_backlight">תאורה אחורית</string>
@@ -36,6 +48,7 @@
     <string name="lights_function_note">Shift, Delete, Enter ומקשי העמוד. ערך נמוך מטמיע את הסמלים שלהם במקש.</string>
     <string name="lights_section_rgb">אפקטי RGB</string>
     <string name="lights_light_brightness">בהירות האור</string>
+    <string name="lights_effect_speed">מהירות האפקט</string>
     <string name="lights_section_reflections">השתקפויות והמקש הלחוץ</string>
     <string name="lights_reflections">השתקפויות</string>
     <string name="lights_reflection_strength">עוצמת ההשתקפויות</string>

@@ -35,6 +35,9 @@ internal class LanguagePackWork(
     class Job(val entry: CatalogEntry, /** The language is on this phone already. */ val update: Boolean) {
         var done = 0L
 
+        /** Given to the background thread. */
+        var started = false
+
         @Volatile
         var cancelled = false
         val percent: Int get() = if (entry.size > 0) (done * PERCENT / entry.size).toInt().coerceIn(0, PERCENT) else 0
@@ -98,6 +101,18 @@ internal class LanguagePackWork(
         running[entry.id] = job
         failed -= entry.id
         tell()
+        startNext()
+    }
+
+    /**
+     * One download at a time is given to the background thread, the next one only once the answer of the one before is
+     * dealt with: a late Cancel is taken back before the next download begins (#1032).
+     */
+    private fun startNext() {
+        if (running.values.any { it.started }) return
+        val job = running.values.firstOrNull() ?: return
+        val entry = job.entry
+        job.started = true
         work({
             if (job.cancelled) return@work InstallAnswer.Failed(PackFailure.CANCELLED)
             var shown = 0
@@ -112,6 +127,7 @@ internal class LanguagePackWork(
             // Cancel may have come once the store had asked for the last time (#1022).
             if (job.cancelled && answer is InstallAnswer.Installed) return@work undo(job, answer.pack)
             running -= entry.id
+            startNext()
             when (answer) {
                 is InstallAnswer.Installed, is InstallAnswer.AlreadyThere -> if (!job.update && !job.cancelled) languages().setOn(entry.id, true)
                 InstallAnswer.TooNew -> failed[entry.id] = R.string.language_packs_new_app
@@ -127,6 +143,7 @@ internal class LanguagePackWork(
     private fun undo(job: Job, pack: PackSource) = work({ store.undo(pack) }) { undone ->
         running -= job.entry.id
         if (!undone) failed[job.entry.id] = R.string.language_packs_not_removed
+        startNext()
     }
 
     /** Stops the download of the language [id], or the compiling of its words after it; nothing of it is kept. */

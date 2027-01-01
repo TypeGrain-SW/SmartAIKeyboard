@@ -767,4 +767,227 @@ class PersonalDataTest {
             assertFalse(f.name, "PersonalData" in text || "PersonalStore" in text)
         }
     }
+
+    @Test
+    fun `a deletion neither made nor kept puts the notes of other removed words back too (#750)`() {
+        val blocked = File(tmp.root, "a-file").apply { writeText("") } // the pending list cannot be written
+        val store = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }, { lang, what -> text(lang, what) }, File(blocked, "pending.txt"))
+        stores += store
+        val data = PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor)
+        val asked = mapOf<String, (String, (Result<PersonalStore.Deleted>) -> Unit) -> Unit>(
+            "ru" to { lang, done -> data.deleteWord(lang, "пёсик", 7L, done) },
+            "en" to { lang, done -> data.deleteName(lang, "пёсик", 7L, done = done) },
+        )
+        for ((lang, delete) in asked) {
+            val words = data.getNow(lang).words
+            words.add("превед", WordSource.TYPED, 5L)
+            words.rename("превед", "пёсик", 6L) // on the Removed list, noted "пёсик"
+            store.failingDeletions = 1
+            assertEquals(lang, PersonalStore.Deleted.FAILED, answer<PersonalStore.Deleted> { delete(lang, it) }.getOrThrow())
+            assertEquals("$lang: still asked for when it was", 6L, words.get("пёсик")?.asked)
+            assertEquals(lang, "пёсик", words.removedEntries().single { it.word == "превед" }.note)
+        }
+        data.saver.saveNow()
+        data.await()
+        for (lang in asked.keys) {
+            assertEquals(lang, "пёсик", newStore().loadWords(lang)!!.removedEntries().single { it.word == "превед" }.note)
+        }
+    }
+
+    @Test
+    fun `an import the store did not take loses nothing learned and not saved yet (#750)`() {
+        var letGo = 0
+        val store = newStore()
+        val data = PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, letGoOf = { letGo++ })
+        val ru = data.getNow("ru")
+        ru.words.add("своё", WordSource.HAND, 5L) // not saved yet
+        fun sql(text: String) = SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.execSQL(text) }
+        sql("CREATE TRIGGER refuse BEFORE INSERT ON learned_word BEGIN SELECT RAISE(ABORT, 'injected'); END")
+        val backup = LearnedWords().apply { add("backup", WordSource.TYPED, 5L) }
+        assertFalse(data.importAll(mapOf("en" to backup), emptyMap(), emptyMap()))
+        assertSame("the keyboard's words stay with the owner", ru, data.loadedOrNull("ru"))
+        assertEquals("nothing was let go", 0, letGo)
+
+        sql("DROP TRIGGER refuse")
+        data.saver.saveNow()
+        data.await()
+        assertTrue("своё" in storedWords("ru")!!)
+    }
+
+    @Test
+    fun `a keyboard that cannot be told changes nothing of what the owner's work came to (#750)`() {
+        val store = newStore()
+        val data = PersonalData(store, ::text, { PersonalData.textLanguagesIn(filesDir) }, executor, letGoOf = { error("not told") })
+        data.getNow("en")
+        data.getNow("ru").words.add("своё", WordSource.TYPED, 5L)
+        write("en", PersonalStore.WORDS, wordsFile("file"))
+        write("ru", PersonalStore.WORDS, wordsFile("файл"))
+        store.failingSaves = 1 // en is merged and let go; the save of ru fails
+        assertThrows("the save's own error", java.io.IOException::class.java) { data.exportTexts() }
+
+        val backup = LearnedWords().apply { add("backup", WordSource.TYPED, 5L) }
+        assertTrue("an import that is in is never answered as failed", data.importAll(mapOf("en" to backup), emptyMap(), emptyMap()))
+        assertTrue("Forget all goes on to its end", answer<Boolean> { r -> data.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        assertFalse(store.forgetAllPending())
+    }
+
+    /** The text file of [lang]'s words: never deleted, and not read either, while [stuck] says so. */
+    private fun stuckFile(lang: String, unreadable: () -> Boolean, stuck: () -> Boolean = { true }): File {
+        val folder = File(tmp.root, "no-file-$lang").apply { mkdirs() } // reading a folder fails
+        val real = write(lang, PersonalStore.WORDS, wordsFile("старое"))
+        return object : File(real.path) {
+            override fun getPath(): String = if (unreadable()) folder.path else real.path
+            override fun isFile() = real.isFile
+            override fun exists() = real.exists()
+            override fun lastModified() = real.lastModified()
+            override fun length() = real.length()
+            override fun delete() = !stuck() && real.delete()
+        }
+    }
+
+    /** An owner as a new start makes it, with [files] in place of the words files of their languages. */
+    private fun startWith(files: Map<String, File>): PersonalData {
+        stores.forEach(PersonalStore::close)
+        stores.clear()
+        val textOf = { lang: String, what: String -> files[lang]?.takeIf { what == PersonalStore.WORDS } ?: text(lang, what) }
+        val store = PersonalStore(dbFile, File(tmp.root, "aside"), { 1_000L }, textOf, pendingFile).also { stores += it }
+        return PersonalData(store, textOf, { files.keys }, executor)
+    }
+
+    @Test
+    fun `a text file that cannot be read does not keep the others of a restore from being known (#750)`() {
+        val files = mapOf("he" to stuckFile("he", unreadable = { true }), "ru" to stuckFile("ru", unreadable = { false }))
+        val first = startWith(files)
+        val backup = LearnedWords().apply { add("restored", WordSource.TYPED, 5L) }
+        assertTrue(first.importAll(mapOf("en" to backup), emptyMap(), emptyMap()))
+        first.deleteTextsLeft()
+
+        val next = startWith(files)
+        assertEquals(listOf("restored"), next.getNow("en").words.entries().map { it.word })
+        assertEquals("never merged into the restored words", 0, next.getNow("ru").words.size)
+    }
+
+    @Test
+    fun `a text file Forget all can neither read nor delete never costs the words learned after it (#750)`() {
+        var unreadable = true
+        var stuck = true
+        val files = mapOf("ru" to stuckFile("ru", { unreadable }, { stuck }))
+        val first = startWith(files)
+        assertFalse("not all of it could be deleted", answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        first.getNow("en").words.add("after", WordSource.HAND, 6L)
+        first.getNow("ru").words.add("после", WordSource.HAND, 6L)
+        first.saver.saveNow()
+        first.await()
+
+        // The next starts: no forget all again, and a backup is not held up by a file that is to be thrown away.
+        repeat(2) {
+            val next = startWith(files)
+            assertEquals(listOf("after"), next.getNow("en").words.entries().map { it.word })
+            assertEquals(listOf("после"), next.getNow("ru").words.entries().map { it.word })
+            assertEquals(setOf("en", "ru"), next.exportTexts().first.keys)
+        }
+
+        // Read again at last, still not deleted: what was forgotten never comes back. Then it goes.
+        unreadable = false
+        assertEquals(listOf("после"), startWith(files).getNow("ru").words.entries().map { it.word })
+        stuck = false
+        assertEquals(listOf("после"), startWith(files).getNow("ru").words.entries().map { it.word })
+        assertFalse(files.getValue("ru").exists())
+        assertFalse("no note is left", File(tmp.root, PersonalStore.TEXT_NOTES_NAME).exists())
+    }
+
+    @Test
+    fun `a file Forget all could not read stays thrown away after a restore that was rolled back (#750)`() {
+        var unreadable = true
+        val files = mapOf("ru" to stuckFile("ru", { unreadable }))
+        val first = startWith(files)
+        assertFalse(answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        // The restore's import, then the rollback's: the restore is never written whole, so [PersonalData.deleteTextsLeft] never runs.
+        repeat(2) { assertTrue(first.importAll(emptyMap(), emptyMap(), emptyMap())) }
+        unreadable = false
+        assertEquals("what was forgotten never comes back", 0, startWith(files).getNow("ru").words.size)
+    }
+
+    @Test
+    fun `a text file Forget all could not read is deleted unread once it can be (#750)`() {
+        var stuck = true
+        val files = mapOf("ru" to stuckFile("ru", { true }, { stuck }))
+        val first = startWith(files)
+        assertFalse(answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        stuck = false
+        assertEquals(0, startWith(files).getNow("ru").words.size)
+        assertFalse(files.getValue("ru").exists())
+        assertFalse("no note is left", File(tmp.root, PersonalStore.TEXT_NOTES_NAME).exists())
+    }
+
+    /** What a build without the store writes for "ru" once the user went back to it: a new file each time. */
+    private fun olderBuildWrites(file: File) {
+        file.writeText("learned-words v1\nw\tновое\thand\t1\t10\t10\t0\n")
+        assertTrue(file.setLastModified(file.lastModified() + 60_000L)) // written later, whatever the disk's clock tells apart
+        write("ru", PersonalStore.MODEL, "personal-model v1\nw\tновое\t2.0\n")
+    }
+
+    @Test
+    fun `files an older build writes after a restore threw an unreadable one away are merged (#750)`() {
+        val real = text("ru", PersonalStore.WORDS)
+        val first = startWith(mapOf("ru" to stuckFile("ru", { true }, { false })))
+        assertTrue(first.importAll(emptyMap(), emptyMap(), emptyMap()))
+        first.deleteTextsLeft()
+        assertFalse("it could not be read, but deleted", real.exists())
+
+        // Russian is not used again here; an older build learns, and the user comes back.
+        olderBuildWrites(real)
+        val ru = startWith(mapOf("ru" to real)).getNow("ru")
+        assertEquals(listOf("новое"), ru.words.entries().map { it.word })
+        assertEquals(2.0, ru.model.wordCount("новое"), 0.0)
+    }
+
+    @Test
+    fun `a file an older build writes in place of one Forget all could not read or delete is merged (#750)`() {
+        val real = text("ru", PersonalStore.WORDS)
+        val first = startWith(mapOf("ru" to stuckFile("ru", { true })))
+        assertFalse(answer<Boolean> { r -> first.forgetAll { r(Result.success(it)) } }.getOrThrow())
+        assertEquals("it stays unread", 0, startWith(mapOf("ru" to stuckAgain(real))).getNow("ru").words.size)
+
+        olderBuildWrites(real)
+        val ru = startWith(mapOf("ru" to real)).getNow("ru")
+        assertEquals(listOf("новое"), ru.words.entries().map { it.word })
+        assertEquals(2.0, ru.model.wordCount("новое"), 0.0)
+    }
+
+    /** [real] as it is, still neither read nor deleted. */
+    private fun stuckAgain(real: File): File = object : File(real.path) {
+        override fun getPath(): String = File(tmp.root, "no-file-ru").path
+        override fun isFile() = real.isFile
+        override fun exists() = real.exists()
+        override fun lastModified() = real.lastModified()
+        override fun length() = real.length()
+        override fun delete() = false
+    }
+
+    @Test
+    fun `a word moved here from another language outlives an older file's deletion of it (#750)`() {
+        val real = text("ru", PersonalStore.WORDS)
+        val old = LearnedWords().apply {
+            add("привет", WordSource.TYPED, 100L)
+            forget("привет", 150L)
+        }
+        for ((at, stays) in listOf(200L to true, 120L to false)) {
+            stores.forEach(PersonalStore::close)
+            tmp.root.listFiles().orEmpty().forEach { it.deleteRecursively() }
+            // The file cannot be read at first: the keyboard goes on without it.
+            val unread = stuckFile("ru", { true })
+            real.writeText(old.toText())
+            val first = startWith(mapOf("ru" to unread))
+            first.getNow("en").words.add("privet", WordSource.TYPED, 100L)
+            assertEquals(PersonalData.Edited.SAVED, answer<PersonalData.Edited> { first.moveWord("en", "privet", "ru", "привет", at, it) }.getOrThrow())
+            assertEquals("a backup has the time too", at, LearnedWords.parse(first.exportTexts(keepLeft = true).first.getValue("ru")).get("привет")!!.asked)
+            first.await()
+
+            val ru = startWith(mapOf("ru" to real)).getNow("ru").words
+            assertFalse("the file was taken in", real.exists())
+            assertEquals("moved at $at", stays, "привет" in ru)
+            assertEquals("moved at $at", !stays, ru.isRemoved("привет"))
+        }
+    }
 }

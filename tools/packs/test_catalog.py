@@ -156,6 +156,12 @@ class CatalogTest(unittest.TestCase):
     def test_a_manifest_is_taken_exactly_where_the_app_takes_it(self):
         self.assertEqual(set(catalog.FORMATS['manifestFields']), set(catalog.MANIFEST_CHECKS))
         self.refused('needs minFormat 6', catalog.read_pack, self.pack(rules={'wordMarks': '·', 'letterMarks': '·'}, format=6, minFormat=5))
+        self.refused('needs minFormat 7', catalog.read_pack, self.pack(rules={'nounCapitals': True}, format=7, minFormat=6))
+        self.refused('needs minFormat 8', catalog.read_pack, self.pack(rules={'elidedParts': ['l']}, format=8, minFormat=7))
+        joints = {'compoundJoints': ['s', 'e']}  # without the capitals, formats 7 and 8 call it broken (#1087)
+        self.refused('needs minFormat 9', catalog.read_pack, self.pack(rules=joints, format=9, minFormat=8))
+        self.assertEqual(catalog.read_pack(self.pack(rules=joints, format=9, minFormat=9))['minFormat'], 9)
+        self.assertEqual(catalog.read_pack(self.pack(rules={'nounCapitals': True, **joints}, format=7, minFormat=7))['minFormat'], 7)
         self.assertEqual(set(catalog.FORMATS['ruleFields']), set(catalog.RULE_CHECKS))
         base = {'format': 1, 'kind': 'language', 'id': 'de', 'version': 1, 'name': 'Deutsch', 'englishName': 'German'}
         for extra, taken in catalog.FORMATS['manifestCases']:

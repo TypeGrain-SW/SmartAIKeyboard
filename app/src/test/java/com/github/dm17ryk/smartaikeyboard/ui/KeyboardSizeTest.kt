@@ -192,7 +192,7 @@ class KeyboardSizeTest {
         assertEquals(full, KeyboardSize.backdropWidthPx(1080, density, OneHandedMode.OFF))
         for (side in listOf(OneHandedMode.LEFT, OneHandedMode.RIGHT)) {
             val narrow = KeyboardSize.backdropWidthPx(1080, density, side)
-            // The same width the keyboard gives its keys (OneHandedController.apply).
+            // The same width the keyboard gives its keys (KeyboardModeController.layOut).
             assertEquals(OneHanded.split(side, row, density).keysPx, narrow)
             assertTrue("$side: $narrow of $full", narrow < full)
         }

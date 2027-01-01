@@ -6,22 +6,31 @@ import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
+import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
 import com.github.dm17ryk.smartaikeyboard.ui.OneHandedStrip
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
 
 /**
- * One-handed mode (#30) in the keyboard: remembers the mode, docks the keyboard body (toolbar, keys
- * and the panels shown in their place) to one side with [OneHandedStrip] on the other, and tells
- * [keys] how narrow its rows are. Off, it keeps the body in the middle of a row wider than the keys
- * may be (#264); one-handed, the strip next to the body on a row of any width (#268). The decisions
- * themselves are in [OneHanded].
+ * The keyboard's mode (#1123) on the screen: remembers the choice for each turn of the screen
+ * ([KeyboardMode], [ScreenTurn]) and lays the keyboard out for it. One-handed (#30), it docks the
+ * keyboard body (toolbar, keys and the panels shown in their place) to one side with [OneHandedStrip]
+ * on the other, next to the body on a row of any width (#268), and tells [keys] how narrow its rows
+ * are. Standard, it keeps the body in the middle of a row wider than the keys may be (#264). The
+ * decisions themselves are in [KeyboardModes] and [OneHanded].
  */
-class OneHandedController(private val context: Context, private val keys: DynamicKeyboardView) {
+class KeyboardModeController(private val context: Context, private val keys: DynamicKeyboardView) {
 
     private val prefs = TypingPrefs(context)
 
-    var mode: OneHandedMode = prefs.oneHanded
+    /** How the screen is held now; the input view is built anew when it turns. */
+    private val turn: ScreenTurn
+        get() = context.resources.displayMetrics.let { ScreenTurn.of(it.widthPixels, it.heightPixels) }
+
+    /** The mode the keyboard is laid out in: the one saved for this turn of the screen, where it can be shown. */
+    var mode: KeyboardMode = savedMode()
         private set
+
+    private fun savedMode(): KeyboardMode = KeyboardModes.shown(prefs.keyboardMode(turn))
 
     /** A strip button changed the mode: the keys must be rebuilt for the new width. */
     var onChanged: () -> Unit = {}
@@ -41,12 +50,12 @@ class OneHandedController(private val context: Context, private val keys: Dynami
         this.row = row
         this.body = body
         strip = OneHandedStrip(context).also { s ->
-            s.onSwap = { change(OneHanded.swap(mode)) }
-            s.onFullWidth = { change(OneHandedMode.OFF) }
+            s.onSwap = { change(KeyboardModes.of(OneHanded.swap(mode.side))) }
+            s.onFullWidth = { change(KeyboardMode.STANDARD) }
             s.feedback = { v -> feedback(v) }
             s.applyTheme(theme)
         }
-        mode = prefs.oneHanded
+        mode = savedMode()
         layOut()
     }
 
@@ -54,28 +63,36 @@ class OneHandedController(private val context: Context, private val keys: Dynami
         strip?.applyTheme(theme)
     }
 
-    /** Picks up a change made in the settings. True when it changed: the caller rebuilds the keys. */
+    /** Picks up a change made in the settings, or a turn of the screen. True when it changed: the caller rebuilds the keys. */
     fun reload(): Boolean {
-        val saved = prefs.oneHanded
+        val saved = savedMode()
         if (saved == mode) return false
         mode = saved
         layOut()
         return true
     }
 
-    /** The tool: on at the side used last, or back to full width. The caller rebuilds the keys. */
-    fun toggle() {
-        set(OneHanded.toggle(mode, prefs.oneHandedSide))
+    /** The One-handed tool: on at the side used last, or back to full width. The caller rebuilds the keys. */
+    fun toggleOneHanded() {
+        set(KeyboardModes.toggleOneHanded(mode, prefs.oneHandedSide))
     }
 
-    private fun change(next: OneHandedMode) {
+    /** A mode picked in the tools panel, kept for this turn of the screen. The caller rebuilds the keys. */
+    fun choose(next: KeyboardMode) {
+        set(next)
+    }
+
+    /** The screen is sideways: the choice made now is the one for sideways. */
+    val sideways: Boolean get() = turn == ScreenTurn.SIDEWAYS
+
+    private fun change(next: KeyboardMode) {
         if (set(next)) onChanged()
     }
 
-    private fun set(next: OneHandedMode): Boolean {
+    private fun set(next: KeyboardMode): Boolean {
         if (next == mode) return false
         mode = next
-        prefs.oneHanded = next
+        prefs.setKeyboardMode(turn, next)
         layOut()
         return true
     }
@@ -93,10 +110,13 @@ class OneHandedController(private val context: Context, private val keys: Dynami
         // less its padding. The strip shares the row by weight, so the layout follows its real width.
         val metrics = context.resources.displayMetrics
         val width = metrics.widthPixels - row.paddingLeft - row.paddingRight
-        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.rowFit)
-        val split = OneHanded.split(mode, width, metrics.density, maxKeys)
+        val window = KeyboardWindow.area(context)
+        val maxKeys = KeyboardSize.maxKeysWidthPx(keys.style, metrics.density, keys.usualRowFit, window.takeIf { mode.side == OneHandedMode.OFF })
+        val split = OneHanded.split(mode.side, width, metrics.density, maxKeys)
         keys.keysWidthPx = split.keysWidthPx
         keys.bottomKeyScale = split.bottomKeyScale
+        // A tablet's own keys (#1124), not in the narrow one-handed keyboard.
+        keys.onTablet = window.tablet && mode.side == OneHandedMode.OFF
         strip.place(row, body, split)
     }
 }

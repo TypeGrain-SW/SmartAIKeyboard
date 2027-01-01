@@ -24,8 +24,10 @@
     <string name="typing_key_preview">Увеличенная буква при нажатии</string>
     <string name="typing_privacy_section">Конфиденциальность</string>
     <string name="typing_incognito_note">Пока режим включён, ничто из набранного не запоминается, а новые копии не попадают в историю буфера обмена. Тот же переключатель есть в инструменте «Инкогнито» в панели всех инструментов.</string>
-    <string name="typing_one_handed_section">Режим одной руки</string>
-    <string name="typing_one_handed_note">Более узкие клавиши у одного края экрана, чтобы печатать одним большим пальцем. Кнопки рядом с ними переносят клавиши на другую сторону или возвращают полную ширину. Есть и в панели всех инструментов.</string>
+    <string name="typing_mode_section">Вид клавиатуры</string>
+    <string name="typing_mode_upright">Экран вертикально</string>
+    <string name="typing_mode_sideways">Экран горизонтально</string>
+    <string name="typing_mode_note">«Слева» и «Справа» делают клавиши уже и сдвигают их к одному краю, чтобы печатать одним большим пальцем. Кнопки рядом с ними переносят клавиши на другую сторону или возвращают полную ширину. Есть и в панели всех инструментов.</string>
     <string name="typing_toolbar_section">Панель инструментов</string>
     <string name="typing_group_tools">Сгруппировать инструменты</string>
     <string name="typing_group_tools_note">Включено: на панели над клавишами показана кнопка с сеткой; нажмите её, чтобы увидеть свои инструменты. Пока вы печатаете, подсказки и сетка делят панель. Выключено: закреплённые инструменты всегда на панели.</string>
@@ -119,6 +121,8 @@
     <string name="learned_change_failed">Не удалось изменить слово.</string>
     <string name="learned_add_title">Добавить слово в язык %1$s</string>
     <string name="learned_already">«%1$s» уже есть в ваших словах.</string>
+    <!-- Add or edit a word: its letters are of no language that is on (#1086) -->
+    <string name="learned_no_language">Ни в одном включённом языке нет таких букв. Сначала включите нужный язык на странице «Языки».</string>
     <plurals name="learned_uses">
         <item quantity="one">%d использование</item>
         <item quantity="few">%d использования</item>

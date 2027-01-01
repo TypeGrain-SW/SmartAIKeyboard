@@ -90,9 +90,12 @@ class LanguagePacksPageTest {
         on, background = { tasks += it },
     )
 
+    /** The background thread and the main one, until neither has work: an answer may bring the next task. */
     private fun run() {
-        while (tasks.isNotEmpty()) tasks.removeFirst().run()
-        idle()
+        do {
+            while (tasks.isNotEmpty()) tasks.removeFirst().run()
+            idle()
+        } while (tasks.isNotEmpty())
     }
 
     private fun sha(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
@@ -268,6 +271,26 @@ class LanguagePacksPageTest {
         assertEquals(1, work.installed("de")?.first)
         assertEquals(null, work.job("de"))
         assertEquals(listOf("en", "he", "ru", "de"), on())
+    }
+
+    @Test
+    fun `a late Cancel is carried out before the next download starts (#1032)`() {
+        val work = LanguagesUi.work!!
+        val french = offer("fr", "Français", "French")
+        work.download(offer("de", "Deutsch", "German"))
+        work.download(french)
+        tasks.removeFirst().run()
+        work.cancel("de")
+        idle()
+        tasks.removeFirst().run()
+        idle()
+        assertEquals("taken back", null, work.installed("de"))
+        assertEquals(null, work.job("de"))
+        assertFalse("the next one has not begun", requests.contains(french.urls.single()))
+        run()
+        assertEquals(listOf("fr"), work.packs().map { it.id })
+        assertEquals(null, work.job("fr"))
+        assertEquals(listOf("en", "he", "ru", "fr"), on())
     }
 
     @Test

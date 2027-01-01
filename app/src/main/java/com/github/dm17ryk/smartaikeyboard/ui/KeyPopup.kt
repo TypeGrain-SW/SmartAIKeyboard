@@ -3,11 +3,12 @@ package com.github.dm17ryk.smartaikeyboard.ui
 import android.content.Context
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.LocaleList
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
-import android.view.View.MeasureSpec
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -42,6 +43,13 @@ class KeyPopup(private val context: Context) {
     private fun rounded(color: Int, radiusDp: Int) = popupTile(color, dp(radiusDp))
 
     // ---- state ----
+    /** The previews, in turns: the last key's may still be fading out as the next one's comes (#894). */
+    private val previews = List(2) { PreviewBubble(context) }
+    private var previewAt = 0
+    /** The letters of each of them, kept from tap to tap (#1120, #1143). */
+    private val previewTiles = List(previews.size) { PreviewTiles() }
+    private val stage = PreviewStage()
+    /** The window of the long-press grid. */
     private var popup: PopupWindow? = null
     private var grid: LinearLayout? = null
     /** Option views by grid position: rows[0] is the row right above the key. */
@@ -53,21 +61,71 @@ class KeyPopup(private val context: Context) {
     /** Preview of a tapped key: one tile above it. */
     fun showSingle(anchor: View, text: String) {
         hideAll()
-        val tile = optionView(text, selected = false).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, PREVIEW_SP * textScale) }
-        val box = LinearLayout(context).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = rounded(this@KeyPopup.background, 10)
-            addView(tile)
-        }
-        box.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-        val w = maxOf(box.measuredWidth, anchor.width)
-        val h = maxOf(box.measuredHeight, (anchor.height * 1.3f).toInt())
+        previewAt = (previewAt + 1) % previews.size
+        val tiles = previewTiles[previewAt]
+        val tile = tiles.of(text)
+        val bubble = previews[previewAt]
+        val (wantW, wantH) = bubble.fill(tile, tiles.ground(), dp(4))
+        val w = maxOf(wantW, anchor.width)
+        val h = maxOf(wantH, previewHeight(anchor.height))
         val screen = Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
         val loc = IntArray(2).also { anchor.getLocationOnScreen(it) }
         val left = if (screen.isEmpty) loc[0] + (anchor.width - w) / 2 else bubbleLeft(loc[0], anchor.width, w, screen.left, screen.right)
-        show(box, anchor, w, h, xOff = left - loc[0])
+        // The bubble stands on the key's top edge, in the coordinates of the keyboard's window.
+        val at = IntArray(2).also { anchor.getLocationInWindow(it) }
+        stage.hold(bubble.box, anchor)
+        bubble.show(x = at[0] + left - loc[0], y = at[1] - h, w, h, elevation = dp(4).toFloat())
     }
+
+    /**
+     * The letters one bubble has shown, each laid out once (#1143): laying one out was half of the work of a tap.
+     * They are made anew when their look changes.
+     */
+    private inner class PreviewTiles {
+        private var look: PreviewLook? = null
+        private val kept = object : LinkedHashMap<String, TextView>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TextView>) = size > KEPT_TILES
+        }
+        private var ground: Drawable? = null
+        private var groundColor = 0
+        private var groundRadius = 0
+
+        fun of(text: String): TextView {
+            val res = context.resources
+            val px = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, PREVIEW_SP * textScale, res.displayMetrics)
+            val now = PreviewLook(textColor, px, res.configuration.locales)
+            if (now != look) { look = now; kept.clear() }
+            return kept.getOrPut(text) { TextView(context).apply { asOption(text, PREVIEW_SP) } }
+        }
+
+        /** The bubble's background in the color set now. */
+        fun ground(): Drawable {
+            val radius = dp(PREVIEW_RADIUS_DP)
+            ground?.let { if (groundColor == background && groundRadius == radius) return it }
+            groundColor = background
+            groundRadius = radius
+            return popupTile(background, radius).also { ground = it }
+        }
+    }
+
+    /** What a preview's letter is laid out with, besides its text. */
+    private data class PreviewLook(val color: Int, val sizePx: Float, val locales: LocaleList)
+
+    private fun previewHeight(keyHeight: Int) = (keyHeight * 1.3f).toInt()
+
+    /**
+     * How far the previews of the [labels] reach, with their shadow, above keys [keyHeight] pixels tall at the scale
+     * set now: a line of them all is as tall as the tallest, whatever fonts they need.
+     */
+    fun previewReach(keyHeight: Int, labels: List<String>): Int {
+        val line = TextView(context).apply { asOption(labels.joinToString(""), PREVIEW_SP) }
+        line.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        return maxOf(line.measuredHeight + 2 * dp(4), previewHeight(keyHeight)) + dp(SHADOW_DP)
+    }
+
+    internal val bubblesForTests: List<View> get() = previews.map { it.box }
+
+    internal val previewForTests: View? get() = previews.firstOrNull { it.shown }?.box
 
     /**
      * Long press: the [options] in a grid of up to [maxColumns] per row ([popupColumns]). Option 0 starts picked
@@ -152,6 +210,14 @@ class KeyPopup(private val context: Context) {
     fun hideAll() {
         popup?.dismiss(); popup = null
         grid = null; rows = emptyList(); cells = emptyList()
+        previews.forEach { it.hide() }
+    }
+
+    /** The keyboard goes away: every bubble goes at once. */
+    fun release() {
+        hideAll()
+        previews.forEach { it.drop() }
+        stage.clear()
     }
 
     // ---- helpers ----
@@ -172,14 +238,19 @@ class KeyPopup(private val context: Context) {
     }
 
     private fun optionView(text: String, selected: Boolean) = TextView(context).apply {
+        asOption(text, OPTION_SP)
+        if (selected) background = rounded(selectedColor, 10)
+    }
+
+    /** Shows [text] at [sp], in the colors and at the scale set now. */
+    private fun TextView.asOption(text: String, sp: Float) {
         this.text = text
         gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, OPTION_SP * textScale)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp * textScale)
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(textColor)
         includeFontPadding = false
         maxLines = 1
-        if (selected) background = rounded(selectedColor, 10)
     }
 
     /**
@@ -223,6 +294,11 @@ class KeyPopup(private val context: Context) {
         private const val OPTION_INSET_DP = 2
         /** The tapped key's preview and the long-press options, at 100% (#386: [textScale] grows them). */
         private const val PREVIEW_SP = 26f
+        private const val PREVIEW_RADIUS_DP = 10
+        /** How many letters a bubble keeps: more than a page of keys has. */
+        private const val KEPT_TILES = 48
+        /** The room the preview's shadow has above it. */
+        private const val SHADOW_DP = 8
         const val OPTION_SP = 22f
         /** The picked option's color, also in lens mode's extra characters (#401). */
         const val SELECTED_COLOR = 0xFF3D7BFF.toInt()

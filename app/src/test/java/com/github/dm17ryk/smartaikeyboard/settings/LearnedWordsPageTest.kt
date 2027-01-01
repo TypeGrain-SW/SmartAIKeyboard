@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.ime.BuiltInLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.LexiconCopies
 import com.github.dm17ryk.smartaikeyboard.ime.installStamp
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
@@ -171,6 +172,89 @@ class LearnedWordsPageTest {
         }
     }
 
+    @Test
+    fun `a Hebrew word added on the English tab goes to Hebrew, and its tab is shown (#1086)`() {
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            assertFalse(add(activity, "שלום").isShowing)
+            assertEquals("the Hebrew tab", listOf("שלום"), wordRows(activity))
+            assertEquals(WordSource.HAND, PersonalData.of(app).getBlocking("he").words.get("שלום")!!.source)
+            assertFalse("שלום" in PersonalData.of(app).getBlocking("en").words)
+        }
+    }
+
+    @Test
+    fun `a Russian word added on the Hebrew tab goes to Russian (#1086)`() {
+        writeWords("he", listOf("שלום"))
+        withPage { activity ->
+            assertFalse(add(activity, "ёжик").isShowing)
+            assertEquals(listOf("ёжик"), wordRows(activity))
+            assertTrue("ёжик" in PersonalData.of(app).getBlocking("ru").words)
+            assertFalse("ёжик" in PersonalData.of(app).getBlocking("he").words)
+        }
+    }
+
+    @Test
+    fun `a word in letters of no language that is on is not added, and the page says so (#1086)`() {
+        KeyboardLanguages(app).setOn("he", false)
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            for (word in listOf("γάτα", "שלום")) {
+                val dialog = add(activity, word)
+                assertTrue("open, to type another", dialog.isShowing)
+                assertEquals(activity.getString(R.string.learned_no_language), fieldOf(dialog).error.toString())
+                dialog.dismiss()
+            }
+            assertEquals(listOf("zorbly"), wordRows(activity))
+            assertEquals(0, PersonalData.of(app).getBlocking("he").words.size)
+        }
+    }
+
+    @Test
+    fun `a word edited to other letters moves to their language with its uses (#1086)`() {
+        writeWords("en", listOf("zorbly", "qwimp"))
+        withPage { activity ->
+            val uses = PersonalData.of(app).getBlocking("en").words.get("zorbly")!!.count
+            pickAction(activity, "zorbly", activity.getString(R.string.learned_edit))
+            assertFalse(submit("שלום").isShowing)
+            assertEquals("the Hebrew tab", listOf("שלום"), wordRows(activity))
+            assertEquals(uses, PersonalData.of(app).getBlocking("he").words.get("שלום")!!.count)
+            val english = PersonalData.of(app).getBlocking("en").words
+            assertFalse("zorbly" in english)
+            assertTrue("it can be brought back", english.isRemoved("zorbly"))
+            // Deleting the Hebrew word could not clear its spelling here.
+            assertNull("the English list names the Hebrew word", english.removedList("").single().note)
+        }
+    }
+
+    @Test
+    fun `a word edited into another language stays in the old list too when the new one is not saved (#1086)`() {
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            pickAction(activity, "zorbly", activity.getString(R.string.learned_edit))
+            PersonalStore.of(app).failingSaves = 1
+            submit("שלום")
+            assertEquals(activity.getString(R.string.learned_change_not_saved), ShadowToast.getTextOfLatestToast())
+            assertEquals("the Hebrew tab", listOf("שלום"), wordRows(activity))
+            // What a phone that stops now has at its next start: the word is not lost.
+            assertTrue("zorbly" in PersonalStore.of(app).loadWords("en")!!)
+            assertTrue("zorbly" in PersonalData.of(app).getBlocking("en").words)
+        }
+    }
+
+    @Test
+    fun `a word edited to letters of no language that is on stays as it was (#1086)`() {
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            pickAction(activity, "zorbly", activity.getString(R.string.learned_edit))
+            val dialog = submit("γάτα")
+            assertTrue(dialog.isShowing)
+            assertEquals(activity.getString(R.string.learned_no_language), fieldOf(dialog).error.toString())
+            dialog.dismiss()
+            assertEquals(listOf("zorbly"), wordRows(activity))
+        }
+    }
+
     /** "alot" learned by use is a known misspelling that is put right; added by hand it is the user's own (#753). */
     @Test
     fun `adding by hand a word learned by use makes it the user's own, saved`() {
@@ -184,6 +268,22 @@ class LearnedWordsPageTest {
             assertFalse("closed: not refused as already learned", add.isShowing)
             assertEquals(WordSource.HAND, PersonalData.of(app).getBlocking("en").words.get("alot")!!.source)
             assertEquals("in the store", WordSource.HAND, PersonalStore.of(app).loadWords("en")!!.get("alot")!!.source)
+        }
+    }
+
+    @Test
+    fun `adding by hand a word that is the user's own already keeps that they asked for it, saved (#750)`() {
+        writeWords("en", listOf("zorbly"))
+        withPage { activity ->
+            val words = PersonalData.of(app).getBlocking("en").words
+            assertTrue(words.insist("zorbly", WordSource.UNDO, 5L))
+            descendants(activity.window.decorView).filterIsInstance<TextView>()
+                .first { it.text.toString() == activity.getString(R.string.learned_add_button) }.performClick()
+            idle()
+            assertTrue("still told that it is there already", submit("zorbly").isShowing)
+            assertEquals("its source stays", WordSource.UNDO, words.get("zorbly")!!.source)
+            assertTrue(words.get("zorbly")!!.asked > 5L)
+            assertEquals("in the store", words.get("zorbly"), PersonalStore.of(app).loadWords("en")!!.get("zorbly"))
         }
     }
 
@@ -593,6 +693,16 @@ class LearnedWordsPageTest {
             .first { it.hint?.toString() == activity.getString(R.string.learned_search_hint) }.setText(text)
         idle()
     }
+
+    /** Adds [word] with the page's button. */
+    private fun add(activity: Activity, word: String): AlertDialog {
+        descendants(activity.window.decorView).filterIsInstance<TextView>()
+            .first { it.text.toString() == activity.getString(R.string.learned_add_button) }.performClick()
+        idle()
+        return submit(word)
+    }
+
+    private fun fieldOf(dialog: AlertDialog) = descendants(dialog.window!!.decorView).filterIsInstance<android.widget.EditText>().first()
 
     /** Types [word] in the latest dialog and taps its action, then waits for the owner. */
     private fun submit(word: String): AlertDialog {

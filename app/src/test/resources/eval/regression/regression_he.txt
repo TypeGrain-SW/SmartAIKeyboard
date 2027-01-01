@@ -14,6 +14,7 @@ he-basic-2 | - | תודנ | fix | תודה | pass | synthetic, neighbour key
 # --- a line of the misspellings table and its neighbours (#1010)
 he-line-1 | - | נוהבת | fix | נוהגת | pass | #1010, one key from the line for a common word
 he-line-2 | - | עוהבת | fix | אוהבת | pass | #1010, the line itself
+he-glued-1 | על | האםכל | fix | האם כל | pass | #1062, all keys right, not "האוכל" with a far key
 he-line-3 | - | בלוקך | keep | - | pass | #1010, a word with an ending behind a prefix
 he-line-4 | - | שלוקך | keep | - | pass | #1010, a word with an ending behind a prefix
 # --- clean and rare valid words stay as typed
@@ -23,3 +24,10 @@ he-rare-1 | - | אווזון | keep | - | pass | heldout_he
 he-rare-2 | - | אווזת | keep | - | pass | heldout_he
 he-rare-3 | - | אדישן | keep | - | pass | heldout_he
 he-rare-4 | - | אולקון | keep | - | pass | heldout_he
+he-period-1 | ^ | איז. | keep | - | pass | #1055, a word cut short with a period, not replaced by "איש"
+# --- היוש (#1065) stays, and the slips of היום next to it are fixed as before
+he-hi-1 | - | היוש | keep | - | pass | #1065
+he-hi-2 | - | היום | keep | - | pass | #1065
+he-hi-3 | - | היופ | fix | היום | pass | #1065, neighbour key, fixed before the word came in
+he-hi-4 | - | היןם | fix | היום | pass | #1065, neighbour key, fixed before the word came in
+he-hi-5 | אז | היוך | suggest | היום | pass | #1065, neighbour key, offered before the word came in

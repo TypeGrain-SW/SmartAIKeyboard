@@ -14,6 +14,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.annotation.VisibleForTesting
 import androidx.core.graphics.ColorUtils
+import com.github.dm17ryk.smartaikeyboard.ui.theme.PicturedGround
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import kotlin.math.PI
@@ -34,7 +35,7 @@ class DeckDrawable(
     private val look: DeckLook,
     private val density: Float,
     private val inBackground: Boolean = false,
-) : Drawable() {
+) : Drawable(), PicturedGround {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var image: Bitmap? = null
     /** The render this drawable waits for off the main thread; null when none. Only its image is shown. */
@@ -53,11 +54,18 @@ class DeckDrawable(
         awaited?.key?.let { if (it.w != bounds.width() || it.h != bounds.height()) awaited = null }
     }
 
+    /** The deck's image, asked for if there is none yet; null for a flat deck and while it is being rendered. */
+    override val picture: Bitmap?
+        get() = if (bounds.isEmpty || DeckTextures.isFlat(look)) null
+        else image ?: imageFor(Key(look, bounds.width(), bounds.height(), density))?.also { image = it }
+
+    override val plainEdge: Int get() = if (DeckTextures.isFlat(look)) look.top else look.bottom
+
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
         if (DeckTextures.isFlat(look)) { canvas.drawColor(look.top); return }
-        val bmp = image ?: imageFor(Key(look, b.width(), b.height(), density))?.also { image = it }
+        val bmp = picture
         if (bmp == null) {
             if (standIn.shader == null) {
                 standIn.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), look.top, look.bottom, Shader.TileMode.CLAMP)
@@ -154,8 +162,10 @@ class DeckDrawable(
             return bmp
         }
 
-        private fun render(key: Key): Bitmap {
-            val (look, w, h, density) = key
+        private fun render(key: Key): Bitmap = render(key.look, key.w, key.h, key.density)
+
+        /** [look] as a picture of [w] x [h] px, made now on this thread and not kept. */
+        internal fun render(look: DeckLook, w: Int, h: Int, density: Float): Bitmap {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             bmp.setPixels(DeckTextures.render(look, w, h, density), 0, w, 0, 0, w, h)
             look.frame?.let { DeckFrames.draw(Canvas(bmp), it, w.toFloat(), h.toFloat(), density) }

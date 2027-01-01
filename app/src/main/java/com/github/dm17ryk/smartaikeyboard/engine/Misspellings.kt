@@ -11,6 +11,7 @@ import java.io.BufferedReader
  * Read from assets/misspell/<lang>.txt, one "wrong<TAB>right" line per word; the right form may
  * hold a space. "#" starts a comment. Lines that do not parse are skipped. A third field lists the words
  * before that make a word of its own a misspelling ([fixAfter], #921): "were" after "think" is "we're".
+ * A line of one word is no word at all and has no right form ([noWords], #1052): it is only taken out.
  *
  * And the endings that a word of the language often loses a letter from ([withEndings], #773, #762):
  * Russian "нарежте" for "нарежьте", "подкидыват" for "подкидывать". Read from assets/misspell/<lang>.endings.
@@ -32,6 +33,13 @@ class Misspellings(
     private val afterWords: Map<String, AfterWord> = emptyMap(),
     /** The right forms with a capital of their own ("I'm"), by the form in lower case ([written]). */
     private val capitals: Map<String, String> = emptyMap(),
+    /**
+     * Words of the dictionary that are no words and have no right form (#1052): garbled text of the subtitles. They are
+     * taken out of it like the misspellings ([leftOut]), so they are never offered; typed, they are unknown words.
+     */
+    val noWords: Set<String> = emptySet(),
+    /** That of the table's language. */
+    private val casing: Casing = Casing.PLAIN,
 ) {
 
     /** A right form (lower case) and the words before that ask for it, [BigramModel.START] for a sentence start. */
@@ -48,23 +56,29 @@ class Misspellings(
     /** A word with its ending put right ([form]), and the [Ending.putIn] of that ending. */
     data class EndingFix(val form: String, val putIn: Boolean)
 
-    private val fixes: Map<String, String> = fixes.mapKeys { it.key.lowercase() }
+    private val fixes: Map<String, String> = fixes.mapKeys { casing.lower(it.key) }
 
     /** The longest wrong ending first. */
     private val endings: List<Ending> = endings.sortedByDescending { it.wrong.length }
 
-    /** The misspelled words (lower case), to take out of the dictionary. */
+    /** The misspelled words (lower case), each with a right form ([fixOf]). */
     val words: Set<String> get() = fixes.keys
+
+    /**
+     * Every word (lower case) to take out of the dictionary when it is loaded ([Lexicon.load]): [words] and [noWords].
+     * The letter model still learns from them ([Languages.charModel]).
+     */
+    val leftOut: Set<String> by lazy { if (noWords.isEmpty()) this.fixes.keys else this.fixes.keys + noWords }
 
     val size: Int get() = fixes.size
 
     /** The right spelling of [word] (lower case, may hold a space); null when it is not in the table. */
-    fun fixOf(word: String): String? = fixes[word.lowercase()]
+    fun fixOf(word: String): String? = fixes[casing.lower(word)]
 
     /** The right spelling of [word], a word of its own, after the word [previous] ("were" after "think": "we're"), or null. */
     fun fixAfter(word: String, previous: String?): String? {
-        val fix = afterWords[word.lowercase()] ?: return null
-        return fix.right.takeIf { previous != null && (if (previous == BigramModel.START) previous else previous.lowercase()) in fix.before }
+        val fix = afterWords[casing.lower(word)] ?: return null
+        return fix.right.takeIf { previous != null && (if (previous == BigramModel.START) previous else casing.lower(previous)) in fix.before }
     }
 
     /** [form] with the capital it always has ("i'm": "I'm"); itself when it has none. */
@@ -95,7 +109,7 @@ class Misspellings(
         val verb = ArrayList<String>()
         val after = HashMap<String, String>()
         for (raw in reader.lineSequence()) {
-            val parts = raw.substringBefore('#').trim().split('\t').map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            val parts = raw.substringBefore('#').trim().split('\t').map { casing.lower(it.trim()) }.filter { it.isNotEmpty() }
             when {
                 parts.size == 2 && parts[0] == VERB -> verb += parts[1].split(' ').filter { it.isNotEmpty() }
                 parts.size == 3 && parts[0] == AFTER -> parts[2].split(' ').filter { it.isNotEmpty() }.forEach { after[it] = parts[1] }
@@ -104,7 +118,7 @@ class Misspellings(
                 parts.size == 3 && parts[2] == FORMS_ONLY -> read += Ending(parts[0], parts[1], putIn = false)
             }
         }
-        return Misspellings(fixes, endings + read, endingWords + alone, verbEndings + verb, formAfter + after, afterWords, capitals)
+        return Misspellings(fixes, endings + read, endingWords + alone, verbEndings + verb, formAfter + after, afterWords, capitals, noWords, casing)
     }
 
     companion object {
@@ -120,19 +134,26 @@ class Misspellings(
         private const val AFTER = "after"
 
         /** A line of three fields, "word<TAB>right<TAB>words before", is a word misspelled only after those ([fixAfter], #921). */
-        fun load(reader: BufferedReader): Misspellings {
+        fun load(reader: BufferedReader, casing: Casing = Casing.PLAIN): Misspellings {
             val fixes = LinkedHashMap<String, String>()
             val after = HashMap<String, AfterWord>()
             val capitals = HashMap<String, String>()
+            val noWords = HashSet<String>()
             for (raw in reader.lineSequence()) {
+                if (raw.indexOf('\t') < 0) {
+                    // One word or nothing: most lines of a table with [noWords], so none of them is split.
+                    val word = raw.substringBefore('#').trim()
+                    if (word.isNotEmpty() && word.indexOf(' ') < 0) noWords += casing.lower(word)
+                    continue
+                }
                 val parts = raw.substringBefore('#').trim().split('\t').map(String::trim)
                 if (parts.size !in 2..3 || parts.any { it.isEmpty() }) continue
-                val right = parts[1].lowercase()
+                val right = casing.lower(parts[1])
                 if (parts.size == 2) fixes[parts[0]] = right
-                else after[parts[0].lowercase()] = AfterWord(right, parts[2].split(' ').filter { it.isNotEmpty() }.toSet())
+                else after[casing.lower(parts[0])] = AfterWord(right, parts[2].split(' ').filter { it.isNotEmpty() }.toSet())
                 if (right != parts[1]) capitals[right] = parts[1]
             }
-            return Misspellings(fixes, afterWords = after, capitals = capitals)
+            return Misspellings(fixes, afterWords = after, capitals = capitals, noWords = noWords, casing = casing)
         }
     }
 }

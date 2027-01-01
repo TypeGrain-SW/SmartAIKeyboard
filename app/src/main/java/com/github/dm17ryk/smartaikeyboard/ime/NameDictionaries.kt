@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.content.Context
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
 import com.github.dm17ryk.smartaikeyboard.engine.LexiconFile
@@ -29,8 +30,8 @@ internal object NameDictionaries {
     fun open(file: File, source: LanguageSource): NameRules? = try {
         val misspellings = Languages.misspellings(source)
         // Checked whole by the keyboard before it was marked so ([LexiconCopies.checkedCopy]).
-        val lexicon = LexiconFile.open(LexiconFile.map(file), misspellings.words, checkBody = false)
-        NameRules(lexicon, Languages.properNouns(source))
+        val lexicon = LexiconFile.open(LexiconFile.map(file), misspellings.leftOut, checkBody = false)
+        NameRules(lexicon, Languages.properNouns(source), Casing.of(source.id))
     } catch (e: IOException) {
         null
     } catch (e: RuntimeException) {

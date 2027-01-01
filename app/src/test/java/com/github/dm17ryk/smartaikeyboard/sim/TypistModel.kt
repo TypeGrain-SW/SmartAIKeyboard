@@ -2,6 +2,8 @@ package com.github.dm17ryk.smartaikeyboard.sim
 
 import java.io.File
 import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.min
 
 /**
  * Where touches land, in key widths from the key centre (x to the right, y down): the mean and the
@@ -53,9 +55,11 @@ internal data class LostBin(val fromMs: Int, val toMs: Int?, val presses: Int, v
  * How often something happens: [count] times in [of] chances. [rate] is what the simulator uses:
  * count/of when there is enough data ([fromData]), otherwise a prior from the guessed typist, capped
  * at (count + 1)/of so that a rate the logs rule out (none in thousands of presses) is not used.
+ * [few]: it happened, but too rarely to say how often ([PublicFit]); [count] is 0 then and not written.
  */
-internal data class Rate(val count: Int, val of: Int, val rate: Double, val fromData: Boolean) {
-    fun toJson(): Map<String, Any?> = linkedMapOf("count" to count, "of" to of, "rate" to rate, "source" to if (fromData) "data" else "prior")
+internal data class Rate(val count: Int, val of: Int, val rate: Double, val fromData: Boolean, val few: Boolean = false) {
+    fun toJson(): Map<String, Any?> = linkedMapOf<String, Any?>("count" to count, "of" to of, "rate" to rate, "source" to if (fromData) "data" else "prior")
+        .apply { if (few) remove("count") }
 
     companion object {
         /** At least this many events before a rate is taken from the data rather than the prior. */
@@ -68,7 +72,55 @@ internal data class Rate(val count: Int, val of: Int, val rate: Double, val from
         }
 
         fun fromJson(m: Map<String, Any?>) =
-            Rate(m.num("count")!!.toInt(), m.num("of")!!.toInt(), m.num("rate")!!, m.str("source") == "data")
+            Rate(m.num("count")?.toInt() ?: 0, m.num("of")!!.toInt(), m.num("rate")!!, m.str("source") == "data", few = m.num("count") == null)
+    }
+}
+
+/**
+ * Where on the keyboard the slips with the space bar happen: counts and rates by place, never the letters.
+ * A place is "left1:bottom": so many key widths beside the middle of the space bar, and the row
+ * ([placeName]), so it means the same on any layout. Null in a [TypistModel] from a fit made before it came.
+ */
+internal data class SpacePlaces(
+    /** The letters that came in place of a space, by the place of their key. */
+    val letterForSpace: Map<String, Int>,
+    /** The letters meant when the space bar was hit in their place, by the place of their key. */
+    val spaceForLetter: Map<String, Int>,
+    /** A space left out (two words glued), per space due after a letter of the row. */
+    val missedAfter: Map<String, Rate>,
+    /** A space too many inside a word, no letter missing, per press of a letter of the row before it. */
+    val extraAfter: Map<String, Rate>,
+) {
+    fun toJson(): Map<String, Any?> = linkedMapOf(
+        "letterForSpace" to letterForSpace.toSortedMap(),
+        "spaceForLetter" to spaceForLetter.toSortedMap(),
+        "missedAfter" to missedAfter.toSortedMap().mapValues { it.value.toJson() },
+        "extraAfter" to extraAfter.toSortedMap().mapValues { it.value.toJson() },
+    )
+
+    companion object {
+        private val PLACE = Regex("(left|middle|right)(\\d*):([a-z]+)")
+
+        /** The place of the key of [ch] on [keyboard]; null when it has none. */
+        fun placeName(keyboard: SimKeyboard, ch: Char): String? {
+            val (x, _) = keyboard.center(ch) ?: return null
+            val widths = Math.round(x - keyboard.space.first).toInt()
+            val side = if (widths < 0) "left${-widths}" else if (widths > 0) "right$widths" else "middle"
+            return "$side:${TypistModel.rowName(keyboard.slot(ch)!!)}"
+        }
+
+        /** How many key widths right of the space bar's middle [place] is, and its row. */
+        fun parse(place: String): Pair<Int, String> {
+            val (side, n, row) = requireNotNull(PLACE.matchEntire(place)) { "no place: ${place.length} chars" }.destructured
+            return (if (side == "middle") 0 else n.toInt() * if (side == "left") -1 else 1) to row
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        fun fromJson(m: Map<String, Any?>): SpacePlaces {
+            fun counts(key: String) = m.obj(key).orEmpty().mapValues { (it.value as Number).toInt() }
+            fun rates(key: String) = m.obj(key).orEmpty().mapValues { Rate.fromJson(it.value as Map<String, Any?>) }
+            return SpacePlaces(counts("letterForSpace"), counts("spaceForLetter"), rates("missedAfter"), rates("extraAfter"))
+        }
     }
 }
 
@@ -125,7 +177,31 @@ internal data class TypistModel(
     val missedSpace: Rate,
     /** Per letter press: touches in the gap between keys that went to the nearest key. */
     val gapPresses: Rate,
+    /** Where the slips with the space bar happen; null in a fit made before it was counted. */
+    val spacePlaces: SpacePlaces? = null,
+    /** Where the presses and the wrong keys landed; null in a fit made before it was counted (#1132). */
+    val touchCounts: TouchCounts? = null,
+    /** The measured shape of the touch; null: too few presses, or an older fit. The touch is a bell curve then. */
+    val touchShape: TouchShape? = null,
 ) {
+    /** What the move from the key before does to a touch: a shift, and a factor on its spread. */
+    class MoveEffect(val shiftX: Double, val shiftY: Double, val scaleX: Double, val scaleY: Double)
+
+    fun effectOf(move: Pair<Double, Double>?): MoveEffect {
+        val shift = moves[Moves.name(move)]
+        val (shiftX, shiftY) = shift?.let { it.mx to it.my } ?: overshootOf(move)
+        return MoveEffect(shiftX, shiftY, shift?.let { it.sx / residual.sx } ?: 1.0, shift?.let { it.sy / residual.sy } ?: 1.0)
+    }
+
+    /** The fitted shift along the direction of travel, for a move with too few presses of its own. */
+    private fun overshootOf(move: Pair<Double, Double>?): Pair<Double, Double> {
+        val (mx, my) = move ?: return 0.0 to 0.0
+        val d = hypot(mx, my)
+        if (d < SAME_KEY) return 0.0 to 0.0
+        val k = overshoot * min(d, MAX_TRAVEL) / d
+        return mx * k to my * k
+    }
+
     /** The offset of [ch] at [slot] of a layout with id [layoutId] (null: a layout without key data). */
     fun offsetFor(layoutId: String?, ch: Char, slot: SimKeyboard.Slot): Offset =
         layoutId?.let { keys["$it:${ch.lowercaseChar()}"] }
@@ -158,13 +234,17 @@ internal data class TypistModel(
             "letterForSpace" to letterForSpace.toJson(),
             "spaceForLetter" to spaceForLetter.toJson(),
             "missedSpace" to missedSpace.toJson(),
-        ),
+        ).apply { spacePlaces?.let { put("places", it.toJson()) } },
         "gapPresses" to gapPresses.toJson(),
-    )
+    ).apply {
+        touchCounts?.let { put("landed", it.toJson()) }
+        touchShape?.let { put("touchShape", it.toJson()) }
+    }
 
     companion object {
         const val FORMAT = 1
         const val MAX_TRAVEL = 4.0
+        private const val SAME_KEY = 0.01
 
         /** The fit committed with the tests (app/src/test/resources/sim/typist_fitted.json). */
         const val RESOURCE = "sim/typist_fitted.json"
@@ -214,6 +294,9 @@ internal data class TypistModel(
                 spaceForLetter = Rate.fromJson(space.obj("spaceForLetter")!!),
                 missedSpace = Rate.fromJson(space.obj("missedSpace")!!),
                 gapPresses = Rate.fromJson(m.obj("gapPresses")!!),
+                spacePlaces = space.obj("places")?.let(SpacePlaces::fromJson),
+                touchCounts = m.obj("landed")?.let(TouchCounts::fromJson),
+                touchShape = m.obj("touchShape")?.let(TouchShape::fromJson),
             )
         }
     }

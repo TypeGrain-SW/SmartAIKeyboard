@@ -73,9 +73,11 @@
     <string name="label_fontcat_handwriting">Рукописный</string>
     <string name="label_fontcat_pixel">Пиксельный</string>
     <string name="label_fontcat_display">Акцидентный</string>
-    <string name="label_onehanded_off">Выкл.</string>
-    <string name="label_onehanded_left">Слева</string>
-    <string name="label_onehanded_right">Справа</string>
+    <string name="label_keyboardmode_standard">Обычный</string>
+    <string name="label_keyboardmode_left">Слева</string>
+    <string name="label_keyboardmode_right">Справа</string>
+    <string name="label_keyboardmode_split">Раздельный</string>
+    <string name="label_keyboardmode_floating">Плавающий</string>
     <string name="label_clipkeep_min_15">15 минут</string>
     <string name="label_clipkeep_hour_1">1 час</string>
     <string name="label_clipkeep_hours_6">6 часов</string>

@@ -63,6 +63,10 @@ data class KeyboardStyle(
     val springPct: Int = 70,
     /** Gap between keys, dp. */
     val gapDp: Int = 4,
+    /** Gap between the rows of keys, dp (#26); [OWN] follows [gapDp], as it always did (see [rowGapShownDp]). */
+    val rowGapDp: Int = OWN,
+    /** Empty space under the keyboard, dp (#26), on top of the room kept for the navigation bar. */
+    val spaceBelowDp: Int = 0,
     /** Key vibration strength; 0 turns it off. */
     val hapticPct: Int = 60,
     /** Vibrate when a key comes back up too, like a switch returning. */
@@ -85,7 +89,11 @@ data class KeyboardStyle(
     val longPressMs: Int = DEFAULT_LONG_PRESS_MS,
     val uppercaseLegends: Boolean = false,
     val showHints: Boolean = true,
+    /** How large the words in the suggestion bar are, and how high the bar is (#27). */
+    val suggestionSize: SuggestionSize = SuggestionSize.DEFAULT,
     val keyPreview: Boolean = true,
+    /** Nothing is written on the character keys of the letters page (#50); the function keys keep their icons. */
+    val blankKeys: Boolean = false,
     /** Shift and Delete use the accent color, like Enter. */
     val accentKeys: Boolean = false,
     /** Letter legends glow in a spectrum from left to right. */
@@ -94,6 +102,8 @@ data class KeyboardStyle(
     val lights: LightEffect = LightEffect.NONE,
     /** Brightness of the lights in percent. */
     val lightPct: Int = 80,
+    /** Speed of the lights that move ([LightEffect.moves], #51) in percent of their own. */
+    val lightSpeedPct: Int = 100,
     /** Start sentences with a capital letter where the field allows it. */
     val autoCaps: Boolean = true,
     /** Two quick spaces after a word type ". ". */
@@ -106,6 +116,8 @@ data class KeyboardStyle(
      */
     val commaKey: Boolean = true,
     val periodKey: Boolean = true,
+    /** On a tablet (#1124): an arrow key at each side of the space bar. A phone never has them. */
+    val tabletKeys: Boolean = true,
     /** Keys look and move like real mechanical keycaps (see [KeycapDrawable]). */
     val mechanical: Boolean = false,
     /** The body drawn around the keys. */
@@ -171,6 +183,15 @@ data class KeyboardStyle(
     /** The height of the key's side in dp, after the user's setting; a round key's metal wall (#434). */
     val depthDp: Float
         get() = if (depthPct == OWN) shape.depthDp else depthPct * MAX_DEPTH_DP / 100f
+
+    /** The gap between the rows in dp: the user's, or a little more than the gap between keys (#26). */
+    val rowGapShownDp: Int get() = if (rowGapDp == OWN) usualRowGapDp else rowGapDp
+
+    /** The gap between the rows that goes with [gapDp]. */
+    val usualRowGapDp: Int get() = gapDp + ROW_GAP_EXTRA_DP
+
+    /** This style with the rows [dp] apart (#26); the usual gap follows [gapDp] again. */
+    fun withRowGap(dp: Int): KeyboardStyle = copy(rowGapDp = if (dp == usualRowGapDp) OWN else dp)
 
     /** The metal drawn for round keys: the chosen one, or the [theme]'s own. */
     val metal: Metal get() = rimColor.metal ?: theme.metal
@@ -406,6 +427,8 @@ data class KeyboardStyle(
         LENS_SPEECH to lensSpeech.toString(),
         SPRING to springPct.toString(),
         GAP to gapDp.toString(),
+        ROW_GAP to rowGapDp.toString(),
+        SPACE_BELOW to spaceBelowDp.toString(),
         HAPTIC to hapticPct.toString(),
         RELEASE_HAPTIC to releaseHaptic.toString(),
         SPACE_HAPTIC_OWN to spaceHapticOwn.toString(),
@@ -416,16 +439,20 @@ data class KeyboardStyle(
         LONG_PRESS to longPressMs.toString(),
         UPPERCASE to uppercaseLegends.toString(),
         HINTS to showHints.toString(),
+        SUGGESTION_SIZE to suggestionSize.name,
         PREVIEW to keyPreview.toString(),
+        BLANK_KEYS to blankKeys.toString(),
         ACCENT_KEYS to accentKeys.toString(),
         GLOW to glowLegends.toString(),
         LIGHTS to lights.name,
         LIGHT_PCT to lightPct.toString(),
+        LIGHT_SPEED to lightSpeedPct.toString(),
         AUTO_CAPS to autoCaps.toString(),
         DOUBLE_SPACE to doubleSpacePeriod.toString(),
         SPACE_CURSOR to spaceCursor.toString(),
         COMMA_KEY to commaKey.toString(),
         PERIOD_KEY to periodKey.toString(),
+        TABLET_KEYS to tabletKeys.toString(),
         MECHANICAL to mechanical.toString(),
         CASE to case.name,
         BACKDROP to backdrop.name,
@@ -488,6 +515,8 @@ data class KeyboardStyle(
         const val LEGACY_LENS_KEY = "lens_key"
         const val SPRING = "spring_pct"
         const val GAP = "gap_dp"
+        const val ROW_GAP = "row_gap_dp"
+        const val SPACE_BELOW = "space_below_dp"
         const val HAPTIC = "haptic_pct"
         const val RELEASE_HAPTIC = "release_haptic"
         const val SPACE_HAPTIC_OWN = "space_haptic_own"
@@ -498,16 +527,20 @@ data class KeyboardStyle(
         const val LONG_PRESS = "long_press_ms"
         const val UPPERCASE = "uppercase_legends"
         const val HINTS = "show_hints"
+        const val SUGGESTION_SIZE = "suggestion_size"
         const val PREVIEW = "key_preview"
+        const val BLANK_KEYS = "blank_keys"
         const val ACCENT_KEYS = "accent_keys"
         const val GLOW = "glow_legends"
         const val LIGHTS = "lights"
         const val LIGHT_PCT = "light_pct"
+        const val LIGHT_SPEED = "light_speed_pct"
         const val AUTO_CAPS = "auto_caps"
         const val DOUBLE_SPACE = "double_space_period"
         const val SPACE_CURSOR = "space_cursor"
         const val COMMA_KEY = "comma_key"
         const val PERIOD_KEY = "period_key"
+        const val TABLET_KEYS = "tablet_keys"
         const val MECHANICAL = "mechanical"
         const val CASE = "case"
         const val BACKDROP = "backdrop"
@@ -555,8 +588,22 @@ data class KeyboardStyle(
         val LEGEND_RANGE = 70..150
         val SPRING_RANGE = 0..100
         val GAP_RANGE = 0..10
+
+        /** The gap between the rows (#26): the usual one is [ROW_GAP_EXTRA_DP] more than the gap between keys. */
+        val ROW_GAP_RANGE = 0..16
+        private const val ROW_GAP_EXTRA_DP = 2
+
+        /** The empty space under the keyboard (#26), in steps of [SPACE_BELOW_STEP]. */
+        val SPACE_BELOW_RANGE = 0..60
+        const val SPACE_BELOW_STEP = 2
+
         val HAPTIC_RANGE = 0..100
         val LIGHT_RANGE = 10..100
+
+        /** The light effects' speed (#51), in steps of [LIGHT_SPEED_STEP]: a quarter to twice their own. */
+        val LIGHT_SPEED_RANGE = 25..200
+        const val LIGHT_SPEED_STEP = 25
+
         val PHOTO_ZOOM_RANGE = 100..400
         val PHOTO_POS_RANGE = 0..100
         val PHOTO_DIM_RANGE = 0..85
@@ -636,6 +683,9 @@ data class KeyboardStyle(
                 lensSpeech = bool(LENS_SPEECH, d.lensSpeech),
                 springPct = int(SPRING, SPRING_RANGE, d.springPct),
                 gapDp = int(GAP, GAP_RANGE, d.gapDp),
+                rowGapDp = ownOr(ROW_GAP, ROW_GAP_RANGE),
+                // To a step of the slider, which takes no other value.
+                spaceBelowDp = int(SPACE_BELOW, SPACE_BELOW_RANGE, d.spaceBelowDp) / SPACE_BELOW_STEP * SPACE_BELOW_STEP,
                 hapticPct = int(HAPTIC, HAPTIC_RANGE, d.hapticPct),
                 releaseHaptic = bool(RELEASE_HAPTIC, d.releaseHaptic),
                 spaceHapticOwn = bool(SPACE_HAPTIC_OWN, d.spaceHapticOwn),
@@ -646,16 +696,21 @@ data class KeyboardStyle(
                 longPressMs = m[LONG_PRESS]?.toIntOrNull()?.let(::longPressStep) ?: d.longPressMs,
                 uppercaseLegends = bool(UPPERCASE, d.uppercaseLegends),
                 showHints = bool(HINTS, d.showHints),
+                suggestionSize = SuggestionSize.byName(m[SUGGESTION_SIZE]),
                 keyPreview = bool(PREVIEW, d.keyPreview),
+                blankKeys = bool(BLANK_KEYS, d.blankKeys),
                 accentKeys = bool(ACCENT_KEYS, d.accentKeys),
                 glowLegends = bool(GLOW, d.glowLegends),
                 lights = LightEffect.byName(m[LIGHTS]),
                 lightPct = int(LIGHT_PCT, LIGHT_RANGE, d.lightPct),
+                // To a step of the slider, which takes no other value.
+                lightSpeedPct = int(LIGHT_SPEED, LIGHT_SPEED_RANGE, d.lightSpeedPct) / LIGHT_SPEED_STEP * LIGHT_SPEED_STEP,
                 autoCaps = bool(AUTO_CAPS, d.autoCaps),
                 doubleSpacePeriod = bool(DOUBLE_SPACE, d.doubleSpacePeriod),
                 spaceCursor = bool(SPACE_CURSOR, d.spaceCursor),
                 commaKey = bool(COMMA_KEY, d.commaKey),
                 periodKey = bool(PERIOD_KEY, d.periodKey),
+                tabletKeys = bool(TABLET_KEYS, d.tabletKeys),
                 mechanical = bool(MECHANICAL, d.mechanical),
                 case = KeyboardCase.byName(m[CASE]),
                 backdrop = Backdrop.byName(m[BACKDROP]),

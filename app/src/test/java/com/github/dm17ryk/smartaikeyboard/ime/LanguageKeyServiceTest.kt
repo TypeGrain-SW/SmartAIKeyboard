@@ -16,6 +16,8 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,7 +34,12 @@ class LanguageKeyServiceTest {
 
     @After
     fun tearDown() {
-        if (::keyboard.isInitialized) keyboard.close()
+        if (::keyboard.isInitialized) {
+            val loads = own("correctors") as CorrectorRepository
+            keyboard.close()
+            // A dictionary still loading asks for the packs, and would keep this test's folder of them for the next test.
+            for (name in listOf("worker", "background")) assertTrue(name, executor(loads, name).awaitTermination(60, TimeUnit.SECONDS))
+        }
         TestPacks.clear(ctx)
         ctx.getSharedPreferences(TypingPrefs.FILE, Context.MODE_PRIVATE).edit().clear().commit()
     }
@@ -114,6 +121,8 @@ class LanguageKeyServiceTest {
     @Test
     fun `the language key does not step between languages of one page`() {
         spanish()
+        assertEquals("on another page: after those of the next switches (#979)", listOf("he", "ru", "en", "es"), KeyboardLanguage.readyOrder(languages.pages(), 1))
+        assertEquals("on this page: each word is read in it too (#980)", listOf("en", "es", "he", "ru"), KeyboardLanguage.readyOrder(languages.pages(), 0))
         start("en")
         assertEquals(listOf("he", "ru", "en"), List(3) { press(SpecialKey.LANG_NEXT) })
         assertEquals(Triple("Русский", "English", "עברית"), peek())
@@ -192,6 +201,9 @@ class LanguageKeyServiceTest {
 
     private fun own(name: String): Any? =
         LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(keyboard.service)
+
+    private fun executor(of: CorrectorRepository, name: String): ExecutorService =
+        CorrectorRepository::class.java.getDeclaredField(name).apply { isAccessible = true }.get(of) as ExecutorService
 
     private companion object {
         const val AZERTY_SLIP = "wzre"

@@ -254,8 +254,9 @@ tasks.named("preBuild") { dependsOn(fetchLlmNative) }
 
 // The PC typing simulator (#250): tools in the unit tests (sim/SimTools.kt), run on their own with
 // their settings passed as system properties; the normal test run skips them.
-//   ./gradlew :app:fitTypist -PsimLogs=<folder of Debug-mode *.jsonl> [-PsimFitOut=<file>]
+//   ./gradlew :app:fitTypist -PsimLogs=<folder of Debug-mode *.jsonl> [-PsimFitOut=<file>] [-PsimFitReport=<file>]
 //   ./gradlew :app:simulate [-PsimLangs=uk,de] [-PsimProfile=compare] [-PsimSeed=98] [-PsimSentences=300]
+//     [-PsimShapes=all] [-PsimFit=<file>] [-PsimTexts=<folder of tools/talk>] [-PsimThreads=1]
 fun registerSimTool(name: String, testMethod: String, what: String, paths: List<String>, settings: List<String>) =
     tasks.register<Test>(name) {
         group = "verification"
@@ -272,8 +273,8 @@ fun registerSimTool(name: String, testMethod: String, what: String, paths: List<
         settings.forEach { p -> (findProperty(p) as String?)?.let { systemProperty(p, it) } }
         if (testMethod == "simulate") systemProperty("simRun", "true")
     }
-registerSimTool("fitTypist", "fitTypist", "Fits the simulated typist to Debug-mode logs (-PsimLogs=<dir>).", listOf("simLogs", "simFitOut"), emptyList())
-registerSimTool("simulate", "simulate", "Runs the typing simulator (-PsimLangs, -PsimProfile, -PsimSeed, -PsimSentences).", emptyList(), listOf("simLangs", "simProfile", "simSeed", "simSentences"))
+registerSimTool("fitTypist", "fitTypist", "Fits the simulated typist to Debug-mode logs (-PsimLogs=<dir>).", listOf("simLogs", "simFitOut", "simFitReport"), emptyList())
+registerSimTool("simulate", "simulate", "Runs the typing simulator (-PsimLangs, -PsimProfile, -PsimSeed, -PsimSentences, -PsimShapes, -PsimFit, -PsimTexts, -PsimThreads).", listOf("simFit", "simTexts"), listOf("simLangs", "simProfile", "simSeed", "simSentences", "simShapes", "simThreads"))
 
 /**
  * Collects the change notes (changes/ *.md at the repository root, #223) into the asset
@@ -445,6 +446,9 @@ tasks.withType<Test>().configureEach {
         // 100 test classes so Robolectric's per-class state does not pile up in one heap.
         maxHeapSize = "2g"
         forkEvery = 100
+        // A failed test's message in the log, not only the line it failed at: a second attempt on CI replaces the
+        // report of the first (#1183).
+        testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         testPart?.let { (part, parts) ->
             val pinned = file("test-parts.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }
                 .associate { line -> line.substringAfter(" ").trim() to line.substringBefore(" ").toInt() }

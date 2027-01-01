@@ -34,6 +34,9 @@ PARTS = {'test': range(0, 5), 'tune': range(5, 10), 'train': range(10, 100)}
 MIN_WORDS = 4
 COMMON_WORDS = 200
 MIN_COMMON = 0.2  # of the words of a sentence
+# Georgian words have so many endings that the 200 commonest are few: 0.2 threw 71% of its words away, nearly all in good
+# sentences. Hardly another language has its letters, so little is needed to know it.
+MIN_COMMON_OF = {'ka': 0.05}
 MAX_FOREIGN = 0.25
 # Of every script a language of sources.tsv is written in: Arabic, Armenian, Syriac, N'Ko, Indian, Tibetan, Burmese,
 # Ethiopic, Canadian, Khmer, Mongolian, Balinese, Santali, Chinese, Lisu, Vai, Bamum, Javanese and Meitei ones.
@@ -52,10 +55,13 @@ def without_italics(line):
     """The line without the marks of bold, and with IN_ITALICS for every text in italics. An apostrophe right before or
     behind italics is told from bold: "l'''Iliade''" is "l'" and a title."""
     out, bold, opened, end = [], False, None, 0
-    for match in make_words.QUOTES.finditer(line):
+    runs = list(make_words.QUOTES.finditer(line))
+    for i, match in enumerate(runs):
         out.append(line[end:match.start()])
         run, before, end = len(match.group()), line[:match.start()][-1:], match.end()
-        if run == 3 and not bold and before.isalpha():
+        # "H'''2'''O" is bold inside a word: the next mark is that of bold, too.
+        inside = opened is None and i + 1 < len(runs) and len(runs[i + 1].group()) == 3
+        if run == 3 and not bold and before.isalpha() and not inside:
             out.append("'")
             run = 2
         elif run == 4 or run > 5:
@@ -77,7 +83,8 @@ def sentence(text, letters, cache):
     out, end, quoted = [], 0, False
     text = letters.cased(text)
     for match in letters.token.finditer(text):
-        if out and out[-1] != PART and PARTING.search(text[end:match.start()] + ' '):
+        gap = text[end:match.start()]
+        if out and out[-1] != PART and PARTING.search(gap + ' '):
             out.append(PART)
         end = match.end()
         raw = match.group()
@@ -91,7 +98,7 @@ def sentence(text, letters, cache):
             cache[raw] = word
         # A hyphen that stands alone and single quotes around words part the sentence, as other signs do. A quote sign
         # that none opened is an apostrophe ("un po' di").
-        opens = bool(word) and raw[0] == "'" != word[0]
+        opens = bool(word) and (raw[0] == "'" != word[0] or gap.endswith('‘'))
         closes = bool(word) and (quoted or opens) and raw[-1] == "'" != word[-1]
         if out and out[-1] != PART and (opens or not word):
             out.append(PART)
@@ -157,7 +164,7 @@ def is_prose(line, letters, common):
         return False
     if sum(w.isupper() and len(w) > 1 for w in words) * 2 > len(words):
         return False
-    return sum(letters.lowered(w) in common for w in words) >= MIN_COMMON * len(words)
+    return sum(letters.lowered(w) in common for w in words) >= MIN_COMMON_OF.get(letters.lang, MIN_COMMON) * len(words)
 
 
 def article(wikitext, letters, common, cache):

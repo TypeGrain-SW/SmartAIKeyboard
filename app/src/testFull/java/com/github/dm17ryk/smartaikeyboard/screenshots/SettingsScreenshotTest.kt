@@ -100,11 +100,14 @@ import com.github.dm17ryk.smartaikeyboard.engine.pack.PackCatalog
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
 import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpResponse
 import com.github.dm17ryk.smartaikeyboard.llm.download.NetworkRule
 import com.github.dm17ryk.smartaikeyboard.packs.PackStore
 import com.github.dm17ryk.smartaikeyboard.settings.LanguagePackWork
 import java.util.Locale
+import org.junit.After
+import org.junit.Before
 
 /**
  * A page of Settings in an image; [crash] keeps a crash first, so home shows its card. [highlight]
@@ -264,6 +267,9 @@ enum class SettingsScreen(
     HOME_RU("home_ru", null, russian = true),
     KEYS_REALISM_RU("keys_realism_ru", SettingsPage.KEYS, atRes = R.string.look_keycaps, russian = true),
     TYPING_RU("typing_ru", SettingsPage.TYPING, russian = true),
+    /** The keyboard's mode (#1123), a choice for the screen upright and one for sideways; the same in Russian. */
+    TYPING_MODE("typing_mode", SettingsPage.TYPING, atRes = R.string.typing_mode_section),
+    TYPING_MODE_RU("typing_mode_ru", SettingsPage.TYPING, atRes = R.string.typing_mode_section, russian = true),
     /** Typing's start language and one-handed rows, in Russian (#604): the translated enum labels and the note. */
     TYPING_LANG_RU("typing_lang_ru", SettingsPage.TYPING, atRes = R.string.currency_key_section, russian = true),
     /** The top of Keys & look, in Russian (#604): the theme and case rows with translated names. */
@@ -593,6 +599,17 @@ data class SettingsCase(val screen: SettingsScreen, val device: Device, val look
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class SettingsScreenshotTest(private val case: SettingsCase) {
+    /** Robolectric is no arm64 device: these pages are those of one that can run the model (#1126). */
+    @Before
+    fun aDeviceThatRunsTheModel() {
+        NativeLlm.obstacleSource = { null }
+    }
+
+    @After
+    fun theRealDevice() {
+        NativeLlm.obstacleSource = null
+    }
+
 
     @get:Rule
     val relay = RelayShown()
@@ -907,6 +924,9 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
             // Keys & look's lens mode settings (#401): the phone, light, Hebrew, and Russian.
             val lens = listOf(Look.LIGHT, Look.RTL).map { SettingsCase(SettingsScreen.KEYS_LENS, Device.PHONE, it) } +
                 SettingsCase(SettingsScreen.KEYS_LENS_RU, Device.PHONE, Look.LIGHT)
+            // Typing's Keyboard mode (#1123): the phone, light, dark and Hebrew, and Russian.
+            val mode = listOf(Look.LIGHT, Look.DARK, Look.RTL).map { SettingsCase(SettingsScreen.TYPING_MODE, Device.PHONE, it) } +
+                SettingsCase(SettingsScreen.TYPING_MODE_RU, Device.PHONE, Look.LIGHT)
             // Settings in Russian (#604): the phone, light.
             val russian = listOf(SettingsScreen.HOME_RU, SettingsScreen.KEYS_REALISM_RU, SettingsScreen.TYPING_RU, SettingsScreen.KEYS_RU, SettingsScreen.KEYS_FONTS_RU, SettingsScreen.TYPING_LANG_RU)
                 .map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
@@ -953,7 +973,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 SettingsScreen.TOKEN_GUIDE_FORM, SettingsScreen.TOKEN_GUIDE_GENERATE, SettingsScreen.TOKEN_GUIDE_END,
                 SettingsScreen.KEYS_FONTS, SettingsScreen.TYPING, SettingsScreen.TYPING_SPACE_KEYS, SettingsScreen.TYPING_LONG_PRESS, SettingsScreen.TYPING_AUTO_SPACE, SettingsScreen.BACKUP,
                 SettingsScreen.KEYS_SIZE, SettingsScreen.KEYS_ROUND, SettingsScreen.KEYS_LETTERS, SettingsScreen.KEYS_SKINS, SettingsScreen.KEYS_SKINS_NEWYEAR, SettingsScreen.KEYS_SKIN_ACCENTS, SettingsScreen.MOVE_CARD,
-                SettingsScreen.TYPING_CLIPBOARD, SettingsScreen.TYPING_CLIPBOARD_RU,
+                SettingsScreen.TYPING_CLIPBOARD, SettingsScreen.TYPING_CLIPBOARD_RU, SettingsScreen.TYPING_MODE, SettingsScreen.TYPING_MODE_RU,
                 SettingsScreen.TYPING_CURRENCY, SettingsScreen.TYPING_CURRENCY_ONE, SettingsScreen.SOUND,
                 SettingsScreen.MY_SOUNDS, SettingsScreen.MY_SOUNDS_DRAFT, SettingsScreen.MY_SOUNDS_RU,
                 SettingsScreen.SOUND_PART, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT, SettingsScreen.SOUND_PART_CUT_RU,
@@ -984,7 +1004,7 @@ class SettingsScreenshotTest(private val case: SettingsCase) {
                 .flatMap { s -> Device.FEW.flatMap { d -> Look.LIGHT_DARK.map { SettingsCase(s, d, it) } } }
             // Help & feedback in Hebrew: a page of English and Hebrew rows under the back arrow (#269, #274).
             val helpRtl = listOf(SettingsCase(SettingsScreen.HELP, Device.PHONE, Look.RTL))
-            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + learnedNames + homeCards + mySounds + languages +
+            return home + rest + helpRtl + helpUs + spotlight + emoticons + feedback + themes + debugRtl + guideSteps + models + fonts + update + obtainium + typing + mode + clipboard + spaceKeys + longPress + autoSpace + backup + size + round + letters + skins + logsSent + homeDebug + neverSuggest + currency + move + sound + toolbarButtons + lens + russian + learnedNames + homeCards + mySounds + languages +
                 listOf(SettingsScreen.MY_SOUNDS_RU, SettingsScreen.SOUND_PART_RU, SettingsScreen.SOUND_PART_CUT_RU, SettingsScreen.SOUND_CUT_RU, SettingsScreen.SOUND_CUT_DRAG_RU, SettingsScreen.SOUND_CUT_HAND_RU, SettingsScreen.SOUND_CUT_LEFT_RU).map { SettingsCase(it, Device.PHONE, Look.LIGHT) }
         }
     }

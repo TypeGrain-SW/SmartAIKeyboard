@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -24,6 +25,12 @@ internal class SimKeyboard(
     private val edgeKeysAsLetters: Boolean = false,
     /** The width a typist's scatter is measured in for every key (null: the key's own width). */
     private val scatterUnit: Double? = null,
+    /** That of the page's language: "İ" is typed on the Turkish key i (#1100). */
+    val casing: Casing = Casing.PLAIN,
+    /** The keys as a tablet draws them (#1124); null: this class's own places, as on a phone. */
+    private val drawn: DrawnKeys? = null,
+    /** How many of this keyboard's rows a finger's scatter over one row of the phone upright covers (rows of another height). */
+    val scatterRows: Double = 1.0,
 ) {
 
     sealed interface Hit {
@@ -42,6 +49,9 @@ internal class SimKeyboard(
         .filter { it.isNotEmpty() }
 
     val width: Double = physicalWidth ?: rows.maxOf { it.size }.toDouble()
+
+    val spaceStart = width * (drawn?.spaceStart ?: SPACE_START)
+    val spaceEnd = width * (drawn?.spaceEnd ?: SPACE_END)
 
     private val centers: Map<Char, Pair<Double, Double>> = buildMap {
         rows.forEachIndexed { r, row ->
@@ -62,7 +72,7 @@ internal class SimKeyboard(
     val letters: List<Char> get() = rows.flatten()
 
     /** Centre of the space bar. */
-    val space: Pair<Double, Double> = width / 2 to rows.size * ROW_HEIGHT + SPACE_ROW_EXTRA
+    val space: Pair<Double, Double> = (if (drawn == null) width / 2 else (spaceStart + spaceEnd) / 2) to rows.size * ROW_HEIGHT + SPACE_ROW_EXTRA
 
     /** Where the letters of the last row start and end: between Shift (if any) and Delete. */
     val lastRowStart: Double = left(rows.lastIndex)
@@ -72,9 +82,9 @@ internal class SimKeyboard(
     val shift: Pair<Double, Double>? = if (shiftKey) lastRowStart / 2 to rows.lastIndex * ROW_HEIGHT else null
     val delete: Pair<Double, Double> = (lastRowEnd + width) / 2 to rows.lastIndex * ROW_HEIGHT
 
-    fun center(ch: Char): Pair<Double, Double>? = centers[ch.lowercaseChar()]
+    fun center(ch: Char): Pair<Double, Double>? = centers[casing.lower(ch)]
 
-    fun slot(ch: Char): Slot? = slots[ch.lowercaseChar()]
+    fun slot(ch: Char): Slot? = slots[casing.lower(ch)]
 
     /** Width of the key of [ch] (keys of the last row are narrower), in key widths of a full row. */
     fun keyWidth(ch: Char): Double? = slot(ch)?.let { keyWidth(it.row) }
@@ -82,10 +92,17 @@ internal class SimKeyboard(
     /** The width a typist's scatter on the key of [ch] is measured in. */
     fun scatterWidth(ch: Char): Double? = keyWidth(ch)?.let { scatterUnit ?: it }
 
-    /** The letters whose centres are within [NEIGHBOUR_DISTANCE] of the centre of [ch]. */
+    /** A phone's key width here: the measure of what a finger does beside the space bar. */
+    val reach: Double get() = scatterUnit ?: 1.0
+
+    /**
+     * The letters whose centres are within [NEIGHBOUR_DISTANCE] of the centre of [ch]; on [drawn] keys as if the
+     * widest row's were one unit wide, so a key has the same neighbours on a wide keyboard (#1132).
+     */
     fun neighbours(ch: Char): List<Char> {
         val (x, y) = center(ch) ?: return emptyList()
-        return centers.filter { (c, p) -> c != ch.lowercaseChar() && hypot(p.first - x, p.second - y) <= NEIGHBOUR_DISTANCE }
+        val unit = if (drawn == null) 1.0 else width / rows.maxOf { it.size }
+        return centers.filter { (c, p) -> c != casing.lower(ch) && hypot((p.first - x) / unit, p.second - y) <= NEIGHBOUR_DISTANCE }
             .keys.toList()
     }
 
@@ -94,7 +111,7 @@ internal class SimKeyboard(
         return when {
             r < 0 -> Hit.Off
             // The space row is the bottom edge of the keyboard: a press that overshoots down still lands on it.
-            r >= rows.size -> if (x >= width * SPACE_START && x <= width * SPACE_END) Hit.Space else Hit.Off
+            r >= rows.size -> if (x in spaceStart..spaceEnd) Hit.Space else Hit.Off
             else -> {
                 val keyWidth = keyWidth(r)
                 val i = floor((x - left(r)) / keyWidth).toInt()
@@ -106,12 +123,14 @@ internal class SimKeyboard(
     }
 
     private fun isLast(r: Int) = r == rows.lastIndex && rows.size > 1
-    private fun left(r: Int) = when {
+    private fun left(r: Int): Double = when {
+        drawn != null -> drawn.rows[r].first * width
         !isLast(r) || !shiftKey -> 0.0
         edgeKeysAsLetters -> keyWidth(r)
         else -> EDGE_KEYS_WIDTH
     }
-    private fun keyWidth(r: Int) = when {
+    private fun keyWidth(r: Int): Double = when {
+        drawn != null -> drawn.rows[r].second * width
         !isLast(r) -> width / rows[r].size
         // Shift and Delete as wide as a letter, as KeyGeometry.large lays them out.
         shiftKey && edgeKeysAsLetters -> width / (rows[r].size + 2)
@@ -128,5 +147,20 @@ internal class SimKeyboard(
         const val SPACE_ROW_EXTRA = 0.1
         /** Keys side by side or diagonally next to each other in the next row. */
         const val NEIGHBOUR_DISTANCE = 1.6
+    }
+}
+
+/** Letter rows and a space bar as drawn, in shares of the keyboard's width: each row's left edge and key width. */
+internal class DrawnKeys(val rows: List<Pair<Double, Double>>, val spaceStart: Double, val spaceEnd: Double) {
+    companion object {
+        /** Every row fills the width with equal keys, Shift (if any) and Delete beside the last one's letters. */
+        fun phoneRows(letters: List<Int>, shiftKey: Boolean, spaceStart: Double, spaceEnd: Double) = DrawnKeys(
+            letters.mapIndexed { r, count ->
+                val before = if (r == letters.lastIndex && shiftKey) 1 else 0
+                val key = 1.0 / (before + count + if (r == letters.lastIndex) 1 else 0)
+                before * key to key
+            },
+            spaceStart, spaceEnd,
+        )
     }
 }

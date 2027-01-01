@@ -46,6 +46,15 @@ object LayoutChecks {
      */
     const val MAX_LETTER_ASPECT = 1.7f
 
+    /**
+     * The same for a tablet turned sideways (#1124) and only for it. The owner's principle: a key stands at the
+     * same share of the width however the tablet is held, where a phone has it, and sideways the keys take 85%
+     * of the window while the keyboard keeps to half of its height. The widest are the keys of a row of nine
+     * (English "asdf", Shift to Delete); this is what they need and no more. One-handed mode there, phones and
+     * tablets held upright keep [MAX_LETTER_ASPECT].
+     */
+    const val MAX_TABLET_SIDEWAYS_ASPECT = 2.25f
+
     /** Rounding: a view may stick out of its parent by this many px. */
     private const val SLACK_PX = 1
 
@@ -53,7 +62,7 @@ object LayoutChecks {
      * The keys of a page in [container]: each row inside the container, each key inside its row, each
      * label inside its key, and every key at least the minimum size.
      */
-    fun keys(container: LinearLayout, density: Float): List<String> {
+    fun keys(container: LinearLayout, density: Float, maxAspect: Float = MAX_LETTER_ASPECT): List<String> {
         val problems = mutableListOf<String>()
         val rows = (0 until container.childCount).map { container.getChildAt(it) }
         problems += outside(container, rows)
@@ -73,9 +82,9 @@ object LayoutChecks {
                 if (key.width < minWidth * density - SLACK_PX) {
                     problems += "$name: ${dp(key.width, density)}dp wide, less than $minWidth"
                 }
-                if (!bottomRow && isLetter(key) && key.width > MAX_LETTER_ASPECT * key.height + SLACK_PX) {
+                if (!bottomRow && isLetter(key) && key.width > maxAspect * key.height + SLACK_PX) {
                     problems += "$name: ${dp(key.width, density)}x${dp(key.height, density)}dp, more than " +
-                        "$MAX_LETTER_ASPECT times as wide as tall"
+                        "$maxAspect times as wide as tall"
                 }
                 if (key is GapFrame && key.childCount > 0) problems += outside(key, listOf(key.getChildAt(0))).map { "$name: $it" }
                 problems += clipped(key).map { "row $r: $it" }
@@ -84,6 +93,14 @@ object LayoutChecks {
         }
         return problems
     }
+
+    /** The most a letter key of the page in [container] is as wide as tall, as [keys] measures it. */
+    fun widestLetter(container: LinearLayout): Float = (0 until container.childCount)
+        .mapNotNull { container.getChildAt(it) as? ViewGroup }
+        .dropLast(1) // the bottom row, as in [keys]
+        .flatMap { row -> (0 until row.childCount).map { row.getChildAt(it) } }
+        .filter { it.height > 0 && isLetter(it) }
+        .maxOfOrNull { it.width.toFloat() / it.height } ?: 0f
 
     /** A key that types one letter, digit or sign: its label is one character (Shift, Delete and "{&=" are not). */
     private fun isLetter(key: View): Boolean = descendants(key)

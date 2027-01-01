@@ -4,7 +4,10 @@
     <string name="ai_checking_phone">Checking this phone…</string>
     <string name="ai_intro">Styles run on the phone with a language model, on the NPU when the phone has one. The Translate panel uses it for languages Google\'s packs do not cover, or when you pick AI. Nothing you write leaves the phone.</string>
     <string name="ai_this_phone">This phone: %1$s</string>
-    <string name="ai_cannot_run">This phone cannot run the on-device model: it needs Android 14 or newer and a 64-bit ARM processor.</string>
+    <string name="ai_cannot_run">The on-device model engine could not be loaded on this device.</string>
+    <string name="ai_needs_android">This device cannot run the on-device model: it needs Android 14 or newer.</string>
+    <string name="ai_needs_arm64">This device cannot run the on-device model: it needs a 64-bit ARM processor.</string>
+    <string name="ai_cpu_too_old">The processor of this device is too old for the model.</string>
     <string name="ai_change_model">Change model</string>
     <string name="ai_change_model_desc">Use another model, download the default or add your own</string>
     <string name="ai_try_it">Try it</string>

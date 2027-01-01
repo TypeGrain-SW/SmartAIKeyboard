@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
@@ -11,6 +12,7 @@ import android.view.Display
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
+import kotlin.math.roundToInt
 
 /**
  * The area the keyboard's window spans (#263): the display it is on, less its navigation bar and
@@ -27,9 +29,27 @@ object KeyboardWindow {
     /**
      * A width and a height in px, and the navigation bar's height at the display's bottom edge, where the
      * keyboard keeps room for it under its keys; null where the display is not known: a caller then
-     * takes its own window's.
+     * takes its own window's. [tablet]: the display's shorter side is [TABLET_MIN_DP] or more (#1124).
      */
-    data class Area(val widthPx: Int, val heightPx: Int, val navBottomPx: Int? = null)
+    data class Area(val widthPx: Int, val heightPx: Int, val navBottomPx: Int? = null, val tablet: Boolean = false) {
+        /** A tablet turned sideways (#1124): wider keys, and the whole keyboard in half of the screen. */
+        val wideTablet: Boolean get() = tablet && widthPx > heightPx
+
+        /**
+         * The height the rows are fitted to ([KeyboardSize.windowFit]). On a tablet turned sideways the room
+         * for the navigation bar under the keys counts too: half of this height and the bar are half of the screen.
+         */
+        val rowsPx: Int get() = if (wideTablet) heightPx - (navBottomPx ?: 0) else heightPx
+    }
+
+    private fun isTablet(widthPx: Int, heightPx: Int, context: Context): Boolean =
+        (minOf(widthPx, heightPx) / context.resources.displayMetrics.density).roundToInt() >= TABLET_MIN_DP
+
+    /** The smallest width in dp from which a window is a tablet's: Android's own line (sw600dp). */
+    const val TABLET_MIN_DP = 600
+
+    /** Whether [config] is a tablet's, whichever way it is turned (#1118). */
+    fun isTablet(config: Configuration): Boolean = config.smallestScreenWidthDp >= TABLET_MIN_DP
 
     /** The area for [context]: an activity, or the input method service. */
     fun area(context: Context): Area = largestWindow(context) ?: displayArea(context)
@@ -45,6 +65,7 @@ object KeyboardWindow {
             .getOrNull() ?: return null
         if (metrics.bounds.isEmpty) return null
         return fromLargestWindow(metrics.bounds, metrics.windowInsets)
+            .copy(tablet = isTablet(metrics.bounds.width(), metrics.bounds.height(), context))
     }
 
     /**
@@ -72,7 +93,7 @@ object KeyboardWindow {
             ?.getDisplay(Display.DEFAULT_DISPLAY)
         if (display == null) {
             val own = context.resources.displayMetrics
-            return Area(own.widthPixels, own.heightPixels)
+            return Area(own.widthPixels, own.heightPixels, tablet = isTablet(own.widthPixels, own.heightPixels, context))
         }
         val apps = DisplayMetrics().also { display.getMetrics(it) }
         val real = DisplayMetrics().also { display.getRealMetrics(it) }
@@ -80,7 +101,7 @@ object KeyboardWindow {
             null -> navBottomUnknownCutout(real.heightPixels, apps.heightPixels, systemNavBarPx())
             else -> navBottomFrom(real.heightPixels, apps.heightPixels, cutout)
         }
-        return Area(apps.widthPixels, apps.heightPixels, nav)
+        return Area(apps.widthPixels, apps.heightPixels, nav, isTablet(real.widthPixels, real.heightPixels, context))
     }
 
     /**

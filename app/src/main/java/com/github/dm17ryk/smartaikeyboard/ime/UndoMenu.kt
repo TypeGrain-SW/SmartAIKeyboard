@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.layout.LetterCase
 
 /** Only the enum name goes to the debug log. The correction label belongs to the open popup alone. */
@@ -20,7 +21,7 @@ internal enum class UndoItem(val label: Int, val icon: Int) {
 }
 
 /** One live read at open. Recheck it before applying a choice, since the editor can change under a popup. */
-internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, fix: Boolean, report: Boolean = false) {
+internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, fix: Boolean, report: Boolean = false, private val casing: Casing = Casing.PLAIN) {
     val selected = field != null && field.selStart != field.selEnd
     val target = field?.let {
         if (selected) it.selStart until it.selEnd
@@ -55,8 +56,8 @@ internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, f
 
     /** Change only cased letters. Leading quotes, uncased scripts and combining marks stay in place. */
     fun nextCase(): String {
-        val lower = text.lowercase()
-        val upper = text.uppercase()
+        val lower = casing.lower(text)
+        val upper = casing.upper(text)
         if (text == upper) return lower
         // Step by code point: letters such as Deseret or Adlam are two chars each. A lower-case letter
         // with no capital (ª, º) is passed over, or Case would change nothing and stick there.
@@ -82,5 +83,5 @@ internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, f
 
     /** The title-case form of the letter [cp] at [at] of [s]: "Ss" for ß, "ǅ" for ǆ. */
     private fun titleOf(s: String, at: Int, cp: Int): String =
-        if (Character.charCount(cp) == 1) s[at].titlecase() else String(Character.toChars(Character.toTitleCase(cp)))
+        if (Character.charCount(cp) == 1) casing.title(s[at]) else String(Character.toChars(Character.toTitleCase(cp)))
 }

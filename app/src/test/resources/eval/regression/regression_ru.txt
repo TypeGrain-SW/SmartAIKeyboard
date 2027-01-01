@@ -29,8 +29,14 @@ ru-glued-6 | ^ | чтотыпредлагаешь | fix | что ты предл
 ru-glued-7 | ^ | вдорогк | fix | в дороге | gap | #414, the pair is not frequent enough to be read with a slip
 ru-glued-8 | ^ | самамвыздлравливай | fix | сама выздоравливай | gap | #414, a letter for the space and a slip in a rare pair
 ru-glued-9 | ^ | может-быть | suggest | может быть | pass | #414, #621, a hyphen typed for the space is only offered as two words
+ru-glued-414a | ^ | яввзову | fix | я вызову | pass | #414, a one-letter word glued to a word with a slip, the pair is not frequent
+ru-glued-414b | ^ | этусчоду | suggest | эту воду | pass | #414, a letter for the space and a slip in a pair that is not frequent
 ru-glued-10 | ^ | какионп | suggest | как она | pass | #756, not split into the rare word "иона"
 ru-glued-11 | ^ | Тыде | fix | Ты же | pass | #756, a frequent pair one near key away, not two words never seen together
+ru-glued-12 | ^ | теже | fix | те же | pass | #1062, all keys right, not "тебе" with a far key
+ru-glued-13 | говорит | теже | fix | те же | pass | #1062, after a verb
+ru-glued-14 | ^ | таже | fix | та же | pass | #1062
+ru-glued-15 | ^ | туже | keep | - | pass | #1062, a word
 ru-misspell-1 | - | вобщем | fix | в общем | pass | #205
 ru-misspell-2 | - | сдесь | fix | здесь | pass | #205
 ru-phone-1 | - | неного | fix | немного | pass | phone session 2026-12-08
@@ -51,6 +57,7 @@ ru-rare-word-4 | keys | ге | fix | не | pass | #657, debug log 2026-12-22: a
 ru-particle-1 | кожебрюн | де | keep | - | pass | #899, a particle of a name after a word the dictionary lacks | learned: жн>же
 ru-particle-2 | так | де | fix | же | pass | #899, a slip after an ordinary word is still fixed | learned: жн>же
 ru-rare-word-5 | keys | фа | keep | - | pass | #657, a rare two-letter word (a note) after an English word stays
+ru-rare-word-6 | бета | бету | keep | - | pass | #918, a rare word stays, another form of it before | learned: берк>беру
 # --- left alone, with the right word on the strip
 ru-tie-1 | - | ноч | suggest | ночь | pass | tie of two words, left to the user
 # --- clean and rare valid words stay as typed
@@ -99,6 +106,13 @@ ru-hyphen-3 | - | так-же | fix | так же | pass | #621, the hyphen alon
 ru-hyphen-4 | - | что-бы | fix | чтобы | pass | #621, almost always meant as the one word
 ru-hyphen-5 | как | всеже | fix | все же | pass | #621, two words typed together became the hyphenated misspelling
 ru-hyphen-6 | как | вмежн | suggest | всё же | pass | #621, debug log 2026-12-20: two slips; the strip offered the misspelling, it offers the two words now
+# --- families of adjectives that were missing (#1044)
+ru-adj-1 | - | заморская | keep | - | pass | #1044, no form was in the list
+ru-adj-2 | - | дубайский | keep | - | pass | #1044, no form was in the list
+ru-adj-3 | - | кобачковая | fix | кабачковая | pass | #1044
+ru-adj-4 | - | шаманское | fix | шампанское | pass | #1044, a rare adjective left out for it
+ru-adj-5 | - | падежом | keep | - | pass | #1044, not падежном
+
 # --- known gaps, each with its issue
 ru-hyphen-7 | как | вмежн | fix | всё же | gap | #621, two slips in two words typed together: one slip is the most a glued pair is searched for; on the phone "важен" went in
 ru-abbrev-1 | что | тв | fix | ты | pass | #508, an abbreviation beats a one-slip fix in context
@@ -120,13 +134,16 @@ ru-junk-1 | - | делаешы | fix | делаешь | pass | #1016, a misspell
 ru-junk-2 | что | ёто | fix | это | pass | #1016, э read as ё in the source text
 ru-lost-4 | - | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
 ru-lost-5 | на | большу | fix | большую | pass | #895, a last letter lost, the longer word leads
+ru-lost-6 | что | приехат | fix | приехать | pass | #895, a last letter lost, over a far key that leads by little
+ru-lost-7 | - | отлични | fix | отлично | pass | #895, a far key that leads by more stays the fix
 ru-farkey-4 | - | отлични | fix | отлично | pass | #895, no rare longer word
 ru-farkey-5 | - | благодатя | fix | благодаря | pass | #895, no rare longer word
 ru-farkey-6 | - | прято | fix | прямо | pass | #895, no rare longer word
+ru-farkey-7 | - | дкзайну | fix | дизайну | pass | #1114, the next words need a slip more
 ru-hyphen-lost-1 | и | чтотто | fix | что-то | pass | #895, a doubled letter in a word with a particle
 ru-hyphen-lost-2 | и | гдет | fix | где-то | pass | #895, the particle with its last letter lost
 ru-farkey-1 | - | мома | fix | мама | pass | #924, no rare word one neighbour key away
-ru-farkey-3 | - | чеоно | fix | черно | gap | #923, no rule won ten to one
+ru-farkey-3 | - | чеоно | fix | черно | gap | #923, only the touches tell it from "верно" (FarKeyReadingTest)
 ru-sound-3 | - | улици | fix | улицы | pass | #906, и for ы after ц
 ru-sound-4 | - | жызнь | fix | жизнь | pass | #906, ы for и after ж
 ru-sound-5 | - | машына | fix | машина | pass | #906, ы for и after ш
@@ -150,4 +167,6 @@ ru-sound-22 | для | месяци | fix | месяцы | pass | #1019, no glue
 ru-hyphen-lost-3 | и | почемутто | fix | почему-то | pass | #1018, a doubled letter in a word with a particle
 ru-hyphen-lost-4 | - | почемутто | fix | почему-то | pass | #1018, a doubled letter in a word with a particle
 ru-hyphen-lost-5 | - | почемут | fix | почему | pass | #1018, почему-то is second on the strip
+ru-period-1 | черная | кож. | suggest | код | pass | #1055, a word cut short with a period, not replaced by "код"
+ru-period-2 | сумка | кож. | keep | - | pass | #1055, "кожа" and "кожи" are on the strip
 ru-sound-2 | - | коректный | fix | корректный | gap | #497, a doubled consonant lost

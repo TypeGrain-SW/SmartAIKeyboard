@@ -10,9 +10,11 @@ import com.github.dm17ryk.smartaikeyboard.ime.ClipPastes
 import com.github.dm17ryk.smartaikeyboard.ime.ClipTime
 import com.github.dm17ryk.smartaikeyboard.ime.ClipStore
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
-import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardModes
+import com.github.dm17ryk.smartaikeyboard.ime.ScreenTurn
 import com.github.dm17ryk.smartaikeyboard.ime.StartLanguage
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
+import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -68,7 +70,7 @@ fun typingPage(host: SettingsHost): PageContent {
         addAutoSpace(ctx)
         addCurrencyKey(ctx)
         addStartLanguage(ctx)
-        addOneHanded(ctx)
+        addKeyboardMode(ctx)
         addIncognito(ctx)
         addClipboard(ctx)
         addToolbar(host)
@@ -116,6 +118,10 @@ private fun LinearLayout.addSpaceKeys(host: SettingsHost) {
     addView(ctx.switch(ctx.getString(R.string.comma_key_switch), host.style.commaKey) { host.update(host.style.copy(commaKey = it)) })
     addView(ctx.switch(ctx.getString(R.string.period_key_switch), host.style.periodKey) { host.update(host.style.copy(periodKey = it)) })
     addView(ctx.note(ctx.getString(R.string.space_keys_note)))
+    // Only a tablet has them (#1124): a phone's settings do not speak of keys it never shows.
+    if (!KeyboardWindow.area(ctx).tablet) return
+    addView(ctx.switch(ctx.getString(R.string.tablet_keys_switch), host.style.tabletKeys) { host.update(host.style.copy(tabletKeys = it)) })
+    addView(ctx.note(ctx.getString(R.string.tablet_keys_note)))
 }
 
 /**
@@ -182,13 +188,17 @@ private fun LinearLayout.addIncognito(ctx: Context) {
     addView(ctx.note(R.string.typing_incognito_note))
 }
 
-/** One-handed mode (#30): off, or the keys docked to the left or right. */
-private fun LinearLayout.addOneHanded(ctx: Context) {
+/** The keyboard's mode (#1123), one choice for the screen upright and one for sideways, as in the tools panel. */
+private fun LinearLayout.addKeyboardMode(ctx: Context) {
     val prefs = TypingPrefs(ctx)
-    val modes = OneHandedMode.entries
-    addView(ctx.section(R.string.typing_one_handed_section))
-    addView(ctx.choiceRow(modes.map { it.label(ctx) }, modes.indexOf(prefs.oneHanded)) { i -> prefs.oneHanded = modes[i] })
-    addView(ctx.note(R.string.typing_one_handed_note))
+    val modes = KeyboardModes.BUILT
+    addView(ctx.section(R.string.typing_mode_section))
+    for (turn in ScreenTurn.entries) {
+        addView(ctx.subheading(if (turn == ScreenTurn.UPRIGHT) R.string.typing_mode_upright else R.string.typing_mode_sideways))
+        val shown = KeyboardModes.shown(prefs.keyboardMode(turn))
+        addView(ctx.choiceRow(modes.map { it.label(ctx) }, modes.indexOf(shown)) { i -> prefs.setKeyboardMode(turn, modes[i]) })
+    }
+    addView(ctx.note(R.string.typing_mode_note))
 }
 
 /**

@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.sim
 
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageRules
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
@@ -32,7 +33,13 @@ internal class SimLanguage(
 
     val corrector: Corrector by lazy(buildCorrector)
 
-    fun keyboard() = SimKeyboard(letterRows, shiftKey)
+    /** One more corrector, for a keyboard of another shape. */
+    fun newCorrector(): Corrector = buildCorrector()
+
+    /** This language with other [texts] to type. */
+    fun typing(texts: List<String>) = SimLanguage(code, letterRows, shiftKey, texts, layoutId, buildCorrector)
+
+    fun keyboard() = SimKeyboard(letterRows, shiftKey, casing = Casing.of(code))
 
     companion object {
         val testDir: File = File(TestData.resourceDir, "sim/lang")
@@ -44,6 +51,9 @@ internal class SimLanguage(
 
         fun testOnly(): List<String> =
             testDir.listFiles { f -> File(f, "layout.xml").isFile }?.map { it.name }?.sorted().orEmpty()
+
+        /** A language whose words are not in the app: from a pack (#980). */
+        fun add(language: SimLanguage) { loaded[language.code] = language }
 
         fun load(code: String): SimLanguage = loaded.getOrPut(code) {
             if (code in TestData.shippedLanguages) shipped(code) else testOnly(code)

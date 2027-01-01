@@ -59,6 +59,30 @@ data class LanguageRules(
      * too, but is kept as typed.
      */
     val letterMarks: String = "",
+    /**
+     * Whether every noun has a capital (German, Luxembourgish, #1033): a capital inside a sentence then tells no name,
+     * and the word is corrected like one in small letters. The pack's names list has the nouns.
+     */
+    val nounCapitals: Boolean = false,
+    /**
+     * The letters written between the nouns of one word (German "s", "n", "en", "es": "Gewichtseinheit"), where the
+     * language joins nouns freely; none between them is always right. A word made so counts as known ([NounRules],
+     * #1033). null: the language makes no such words. Without
+     * [nounCapitals] (Danish "s", "e": "fødselsdagskage", #1087) any word but the commonest may be a part.
+     */
+    val compoundJoints: List<String>? = null,
+    /** Letters written out as others where the keyboard lacks them (German "ae" for "ä", "ss" for "ß", #1033). */
+    val digraphs: Map<String, String> = emptyMap(),
+    /**
+     * Those letters of [digraphs] that are only offered for a word the list has with them written out: "weiss" is
+     * right in Switzerland, so "weiß" never replaces it.
+     */
+    val offeredLetters: String = "",
+    /**
+     * The short words written onto the next one with an apostrophe, without it (French "l", "d", "qu": "l'homme",
+     * Italian "dell": "dell'acqua", #1051): what stands behind one is a word to correct ([correctBehind]).
+     */
+    val elidedParts: List<String> = emptyList(),
 ) {
     /**
      * Whether [word] keeps the spelling rules: false for a word ending in a [nonFinalLetters] letter. A word the

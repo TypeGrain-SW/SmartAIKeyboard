@@ -22,7 +22,10 @@ internal fun LlmFailure.panelText(context: Context): String {
             LlmFailure.Kind.NOT_STARTED -> R.string.panel_error_not_started
             LlmFailure.Kind.STOPPED -> R.string.panel_error_stopped
             LlmFailure.Kind.PROCESS_STOPPED -> R.string.panel_error_process_stopped
-            LlmFailure.Kind.UNSUPPORTED -> R.string.panel_error_unsupported
+            LlmFailure.Kind.UNSUPPORTED -> R.string.ai_cannot_run
+            LlmFailure.Kind.OLD_ANDROID -> R.string.ai_needs_android
+            LlmFailure.Kind.NOT_ARM64 -> R.string.ai_needs_arm64
+            LlmFailure.Kind.OLD_CPU -> R.string.ai_cpu_too_old
             LlmFailure.Kind.NOT_LOADED -> R.string.panel_error_not_loaded
             LlmFailure.Kind.FAILED, LlmFailure.Kind.OTHER -> R.string.panel_error_failed
         },

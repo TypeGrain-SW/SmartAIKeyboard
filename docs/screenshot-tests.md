@@ -94,6 +94,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard letters (Hebrew) | all 7 | right to left |
 | Keyboard letters (Russian; Hebrew right to left) with their corner hints (#266) | phone, split screen | large font, largest font |
 | Keyboard: Russian letters, digits, symbols, one-handed, emoji panel, tools panel, open tool row, editing panel | phone, phone turned, large tablet turned | light, dark |
+| Keyboard: the choice of modes (#1123), `keyboard/modes/` | phone, phone turned, large tablet turned; phone | light, dark; right to left |
 | Keyboard: tools panel (#267) | split screen; phone | light; right to left, large font |
 | Keyboard: tools panel in Russian, with the translated tool names (#600) | split screen; phone | light; large font |
 | Keyboard: open tool row (#289) | phone | right to left |
@@ -123,6 +124,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: lens mode on the top letter row, the lens beside the finger, `keyboard/lens_top_en/`; a held key's extra characters picked with the lens, `lens_extras_en/` (#401) | phone | light |
 | Settings: Keys & look's lens mode settings, the lens's offset above the finger, its hold time (#682) and Speak the key in focus (#401), `settings/keys_lens/`; in Russian, `settings/keys_lens_ru/` | phone | light, right to left; light |
 | Settings in Russian (#604): the home list, Keys & look (top, Realism and fonts) and Typing, every label and theme enum name from the strings, `settings/home_ru/`, `settings/keys_ru/`, `settings/keys_realism_ru/`, `settings/keys_fonts_ru/`, `settings/typing_ru/`, `settings/typing_lang_ru/` | phone | light |
+| Settings: Typing's Keyboard mode, upright and sideways (#1123), `settings/typing_mode/`; in Russian, `settings/typing_mode_ru/` | phone | light, dark, right to left; light |
 | Settings home | all 7 | light, dark, right to left, large font |
 | Settings home in Debug mode: Done and Send logs under the try field (#85), `settings/home_debug/` | phone | light, dark, right to left |
 | Settings home with its announcement (the new key sounds, a Carved stone keys picture) and a "Did you know?" tip above the categories (#181), `settings/home_cards/`; every other Settings image has both cards closed | phone | light, dark, right to left |

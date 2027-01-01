@@ -25,7 +25,7 @@ python -m venv .venv
 - `--min-est N` changes the least expected count of an added form (default `MIN_EST`).
 - `--fill-min N` changes the least uses of a lexeme whose paradigm is filled (default `FILL_MIN_USES`).
 
-The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `drop/<lang>.txt`, `yo/<lang>.txt`, `letter_pairs/<lang>.txt`, `as_typed/<lang>.txt`,
+The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `drop/<lang>.txt`, `yo/<lang>.txt`, `adjectives/<lang>.txt`, `letter_pairs/<lang>.txt`, `as_typed/<lang>.txt`,
 `misspell/<lang>.txt`, `spelling/<lang>.txt`, the pinned packages and the second dictionary pinned by
 its hash, so a run gives the same file every time. Run it again on its own output and it
 makes the same file: the lines after the `#generated` line are the generated ones, dropped and made
@@ -93,6 +93,11 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
 - `yo/<lang>.txt`: words the list has only with "е" where "ё" is right ("чёрно", #1017), read by hand, one per
   line. Each is added with "ё" and `GENERATED_MIN_COUNT`; the "е" spelling stays.
   Words after a tab are words before it ("на"): `--write` adds those pairs to `<lang>.bigrams.txt` with the least count.
+- `adjectives/<lang>.txt`: families of adjectives the list has no form of, or only some ("заморский", #1044), one
+  lemma per line. Each adds the case forms every adjective has, no short forms or comparatives, with
+  `GENERATED_MIN_COUNT`, in "е" and "ё". A lemma the morphology does not know ("дубайский") is marked `new` after a
+  tab and gets the forms of the adjectives that end alike. The head of the file says how the families were chosen;
+  the texts used for that (Wikipedia, Tatoeba) only chose the words. A new family needs the sweep below as well.
 - A verbal noun the morphology knows ("печатание", "вырезание") is added for a verb of the list
   ("печатать"), sized by the median share such nouns have of their verb where the list has both.
 - `seeds/<lang>.txt`: lemmas checked by hand that the list has no form of ("стилизация",
@@ -104,6 +109,10 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   adjective (#595). A third column `form` (`техпаспортом<TAB>50<TAB>form`) adds that word as it is,
   with no paradigm: forms written by hand of a word neither dictionary has (#703), or forms the
   second dictionary lacks of a word the list has ("печеньке", "бизнесам").
+  Since #788 the seeds also hold 1,325 everyday words the list had no form of: base words whose missing forms are seen 30
+  times or more together in the full FrequencyWords 2018 list, in both dictionaries, read by hand. Their size is those uses,
+  so they get the forms both dictionaries have (as #703 fills a paradigm). Each form was measured before it went in: the times
+  it is typed and changed against the slips of common words that land on it; those that cost more are in `exclude`.
 - Real words one spelling slip from a word of the list (#848): a form of 10 letters or more that the
   list lacks and that becomes a word of the list with one letter written for another, as
   `assets/spelling/<lang>.txt` has it, before its last 4 letters ("митрополия" and "метрополия").
@@ -115,7 +124,9 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   `GENERATED_MIN_COUNT` and, like every generated form, scores as the rarest corpus word.
   The forms the second dictionary lacks, words or misspellings, are not added: `--write` puts them at
   the end of `assets/spelling/<lang>.txt`, after the `REAL_WORDS_MARKER` line, and the keyboard's
-  rule for a slip in a rarer word leaves them as typed (`SpellingSlips.realWords`).
+  rule for a slip in a rarer word leaves them as typed (`SpellingSlips.realWords`). With them go the real
+  forms of 6 to 9 letters one vowel (е/и, о/а) from a word of the list, in either dictionary or not, for
+  the keyboard's rule for one such vowel (#1122, `Corrector.isClearSoundAlike`): "интраверт", "парезы".
   After them it copies `as_typed/<lang>.txt`, comments included: real words kept by hand that
   neither dictionary has, so the step cannot find them ("бритонский"). A real word one slip from a
   word that writers almost always mean as that word ("в кротчайшие сроки") goes into

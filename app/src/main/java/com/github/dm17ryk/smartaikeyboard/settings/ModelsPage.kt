@@ -18,6 +18,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelEntry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.llm.ModelRegistry
 import com.github.dm17ryk.smartaikeyboard.llm.ModelStore
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogQuery
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogStore
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.PhonePicks
@@ -101,9 +102,12 @@ fun modelsPage(host: SettingsHost): PageContent {
         val phone = ModelImporter.phone(ctx)
         picksBox.removeAllViews()
         val picks = PhonePicks.picks(shown, phone, CatalogUi.filters.quant)
-        picksBox.addView(picksSection(ctx, picks, phone, all.isEmpty(), installed = { onPhone(registry, it) }) { pick ->
-            downloadQuant(host, pick.model, pick.quant)
-        })
+        // Picks are offers to download (#1126).
+        if (NativeLlm.obstacle() == null) {
+            picksBox.addView(picksSection(ctx, picks, phone, all.isEmpty(), installed = { onPhone(registry, it) }) { pick ->
+                downloadQuant(host, pick.model, pick.quant)
+            })
+        }
         listBox.removeAllViews()
         if (all.isNotEmpty()) listBox.addView(modelCards(ctx, shown, phone, onOpen = { model ->
             CatalogUi.openRepo = model.repo
@@ -164,6 +168,7 @@ fun modelsPage(host: SettingsHost): PageContent {
     val root = ctx.column {
         addView(ctx.note(ctx.getString(R.string.models_intro, ModelEntry.DEFAULT.name)))
         addView(notice)
+        cannotRunText(ctx)?.let { addView(ctx.note(it)) }
         addView(status)
         addView(search, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(controls, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))

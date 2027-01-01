@@ -167,7 +167,7 @@ class CorrectorTest {
             TestData.corrector("en", withAbbreviations = true).correct("CSS", "the").kept,
         )
         assertEquals(Corrector.Kept.NAME, en.correct("GOP").kept)
-        assertEquals(listOf("none", "cost", "farSlips", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "unpairedSplit", "blocked", "form", "offered"),
+        assertEquals(listOf("none", "cost", "farSlips", "otherScript", "typed", "short", "margin", "known", "stretched", "abbreviation", "name", "prefixed", "rareSplit", "shortSplit", "shortTail", "unpairedSplit", "blocked", "form", "offered", "otherLanguage"),
             Corrector.Kept.entries.map { it.tag })
     }
 
@@ -1123,12 +1123,19 @@ class CorrectorTest {
             assertNull("$previous сво: ${r.suggestions}", r.autoCorrection)
             assertEquals("$previous сво", Corrector.Kept.KNOWN, r.kept)
         }
-        // One rule for every language: "and rim" is not "and rima", "מה שתו" not "מה שתום".
-        for ((c, previous, typed) in listOf(Triple(en, "and", "rim"), Triple(he, "מה", "שתו"))) {
+        // One rule for every language: "the ide" is not "the idea", "המשטרה עצר" not "המשטרה עצרה".
+        for ((c, previous, typed) in listOf(Triple(en, "the", "ide"), Triple(he, "המשטרה", "עצר"))) {
             assertTrue(typed, c.isKnown(typed))
             val r = c.correct(typed, previous)
             assertNull("$previous $typed: ${r.suggestions}", r.autoCorrection)
             assertEquals("$previous $typed", Corrector.Kept.KNOWN, r.kept)
+        }
+        // "and rim" was not "and rima", nor "מה שתו" "מה שתום": those names no longer lead there at all (#1119).
+        for ((c, previous, typed) in listOf(Triple(en, "and", "rim"), Triple(he, "מה", "שתו"))) {
+            assertTrue(typed, c.isKnown(typed))
+            val r = c.correct(typed, previous)
+            assertNull("$previous $typed: ${r.suggestions}", r.autoCorrection)
+            assertEquals("$previous $typed", Corrector.Kept.TYPED, r.kept)
         }
     }
 
@@ -1277,12 +1284,13 @@ class CorrectorTest {
         val paris = enNames.correct("paris", "to")
         assertEquals("Paris", paris.autoCorrection)
         assertTrue(paris.capitalized)
-        // The word one key away is a name only too: "tim" is not "tom" (Tom), but would be were "tom" a word.
-        assertEquals("Tim", enNames.correct("tim", "but").autoCorrection)
+        // The word one key away is a name only too: "tim" is not "tom" (Tom), but would be were "tom" a word. After "whether":
+        // the pairs have Tom no more often than ordinary text has (#1119), so not after "but".
+        assertEquals("Tim", enNames.correct("tim", "whether").autoCorrection)
         val names = TestData.properNouns("en")
         val noTom = TestData.corrector("en", names = ProperNouns(listOf("Tim", "Jim").map { ProperNouns.Entry(it, ambiguous = false) }))
         assertTrue(names.isName("tom"))
-        assertEquals("tom", noTom.correct("tim", "but").autoCorrection)
+        assertEquals("tom", noTom.correct("tim", "whether").autoCorrection)
     }
 
     @Test

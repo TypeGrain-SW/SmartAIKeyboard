@@ -140,6 +140,7 @@ class LearningJunkTest {
         s.onCommitted = { learner.onCommitted(it) }
         s.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
         s.rejectedHere = learner::rejectedHere
+        s.onTakenBack = learner::takenBack
         s.wasDictated = learner::wasDictated
         s.undoneWasDictated = learner::undoneWasDictated
     }
@@ -170,6 +171,114 @@ class LearningJunkTest {
         send()
         assertFalse(ru.isKnown("клавиаткрв"))
         assertNull(store.get("клавиаткрв"))
+    }
+
+    /** The word typed in this field, its correction undone, deleted by hand to the last letter. */
+    private fun undoAndDelete(word: String) {
+        type("$word ")
+        assertFalse("$word was corrected", editor.toString() == "$word ")
+        session.onBackspace { editor.deleteBefore(1) } // undoes the correction
+        assertEquals(word, editor.toString())
+        repeat(word.length) { session.onBackspace { editor.deleteBefore(1) } }
+        assertEquals("", editor.toString())
+    }
+
+    @Test
+    fun `a word whose correction was undone stays when it is deleted and typed again (#1078)`() {
+        undoAndDelete("клавиаткрв")
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+        type("и Клавиаткрв ")
+        assertEquals("клавиаткрв и Клавиаткрв ", editor.toString())
+        // Nothing is learned from it, and another field starts afresh.
+        assertFalse(ru.isKnown("клавиаткрв"))
+        send()
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
+
+    @Test
+    fun `a word whose correction was undone is not replaced by another word either (#1078)`() {
+        undoAndDelete("клавиаткрв")
+        assertTrue(learner.rejectedHere("клавиаткрв", "клавиатура"))
+        assertTrue(learner.rejectedHere("клавиаткрв", "клавиатуре"))
+        assertFalse(learner.rejectedHere("клавиаткрв", "Клавиаткрв"))
+        assertFalse(learner.rejectedHere("клавиаткр", "клавиатура"))
+    }
+
+    @Test
+    fun `an undo kept holds for every other word too (#1078)`() {
+        type("клавиаткрв ")
+        session.onBackspace { editor.deleteBefore(1) }
+        assertFalse("not before it is kept: Redo may still come", learner.rejectedHere("клавиаткрв", "клавиатура"))
+        type(" ")
+        assertTrue(learner.rejectedHere("клавиаткрв", "клавиатура"))
+        assertTrue(learner.rejectedHere("клавиаткрв", "клавиатуре"))
+    }
+
+    /** "т" is "и" after "что": the user goes back, deletes the "и" and types the "т" again (#918). */
+    @Test
+    fun `a word typed again in place of its correction stays (#918)`() {
+        type("что т вот ")
+        assertEquals("что и вот ", editor.toString())
+        repeat(6) { session.onBackspace { editor.deleteBefore(1) } }
+        assertEquals("что ", editor.toString())
+        type("т ")
+        assertEquals("что т ", editor.toString())
+        type("что т ")
+        assertEquals("it holds for the field", "что т что т ", editor.toString())
+        assertTrue(learner.rejectedHere("т", "и"))
+        send()
+        assertFalse("another field starts afresh", learner.rejectedHere("т", "и"))
+    }
+
+    @Test
+    fun `a longer word typed again over what is left of its correction stays (#918)`() {
+        type("клавиаткрв да ")
+        assertEquals("клавиатура да ", editor.toString())
+        repeat(7) { session.onBackspace { editor.deleteBefore(1) } }
+        assertEquals("клавиат", editor.toString())
+        type("крв ")
+        assertEquals("клавиаткрв ", editor.toString())
+    }
+
+    /** The same slip made again elsewhere in the field is no word typed again in its place. */
+    @Test
+    fun `the same slip made twice is corrected twice (#918)`() {
+        type("что т что т ")
+        assertEquals("что и что и ", editor.toString())
+        type("да ")
+        repeat(3) { session.onBackspace { editor.deleteBefore(1) } }
+        type("что т ")
+        assertEquals("что и что и что и ", editor.toString())
+    }
+
+    /** The cursor put into the "и", and "т" picked from its strip. */
+    @Test
+    fun `a word picked back over its correction is not corrected again (#918)`() {
+        type("что т ")
+        assertEquals("что и ", editor.toString())
+        learner.onReplaced(CommittedWord("и", "т", corrected = false, touches = null, picked = true), "что ", fieldStart = true, fix = "и" to "т")
+        assertTrue(learner.rejectedHere("т", "и"))
+        assertFalse(learner.rejectedHere("и", "т"))
+        type("что т ")
+        assertEquals("что и что т ", editor.toString())
+    }
+
+    /** The third field in which it is kept learns the word; the user then fixes it by hand before sending. */
+    @Test
+    fun `a word learned by picking it back is forgotten when it is fixed after all (#918)`() {
+        repeat(2) {
+            type("клавиаткрв ")
+            undoKept()
+            send(readable = false)
+        }
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+        learner.onReplaced(CommittedWord("клавиатура", "клавиаткрв", corrected = false, touches = null, picked = true), "", fieldStart = true, fix = "клавиатура" to "клавиаткрв")
+        assertTrue(ru.isKnown("клавиаткрв"))
+        send() // the text reads "клавиатура"
+        assertFalse(ru.isKnown("клавиаткрв"))
     }
 
     @Test

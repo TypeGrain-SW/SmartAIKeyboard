@@ -6,9 +6,8 @@ package com.github.dm17ryk.smartaikeyboard.ui
  * [ToolsGridView]).
  *
  * - **Columns** follow the width: as many tiles as fit at [MIN_TILE_WIDTH_SP] each, at most one per
- *   tool, then spread evenly over the rows they need (15 tools in 2 rows are 8 + 7, not 11 + 4). A
- *   phone held upright gets 4 columns, a phone turned 8, a small tablet 5, a large tablet turned one row of
- *   all 15.
+ *   tool, then spread evenly over the rows they need (16 tools in 2 rows are 8 + 8, not 11 + 5). A
+ *   phone held upright gets 4 columns, a small tablet upright 6, a phone turned or a larger tablet 8.
  * - **Rows** share the height the panel has above its bottom bar: each gets an equal part, at most
  *   [MAX_TILE_HEIGHT_DP] and at least the smallest height a tile can have. When the rows still do not
  *   fit (a short window), the tiles keep that smallest height and the grid scrolls.

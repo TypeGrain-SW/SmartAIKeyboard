@@ -66,6 +66,10 @@ class VoiceTyping(
     private var source: SpeechSource? = null
     private var questions = mutableListOf<() -> Unit>()
 
+    /** The language the user was last listened to in ("tr-TR"); null before that. The keyboard's own may have changed since. */
+    var spoken: String? = null
+        private set
+
     /** What the recognizers said last, while the keyboard runs: with the language in it, listening starts at once. */
     private val known = mutableMapOf<SpeechSource, SpeechSupport.Known>()
 
@@ -139,6 +143,7 @@ class VoiceTyping(
         if (!mayListen(route.source)) return cancel()
         val mine = run
         source = route.source
+        spoken = route.language
         val started = VoiceSession(service, timer, route.source, route.language, object : VoiceSession.Listener {
             override fun onListening() {
                 if (mine == run && state !is State.Finishing) tell(State.Listening(""))

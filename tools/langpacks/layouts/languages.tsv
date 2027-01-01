@@ -6,7 +6,7 @@ asa	Asu	Latn	qwerty		unchecked		no table names the language; plain QWERTY is ass
 ast	Asturian	Latn	qwerty-es	a=á|e=é|h=ḥ|i=í|l=ḷ|n=ñ|o=ó|u=ú ü	unchecked		FlorisBoard has plain QWERTY; taken as Spanish for its ñ
 az	Azerbaijani	Latn	qwerty-az	c=ç|e=ə|g=ğ|i=ı|o=ö|s=ş|u=ü	checked	CLDR 42 windows, AOSP	
 bas	Basaa	Latn	qwerty	a=á à â ǎ ā a᷆ a᷇|b=ɓ|e=é è ê ě ē e᷆ e᷇ ɛ ɛ́ ɛ̀ ɛ̂ ɛ̌ ɛ̄ ɛ᷆ ɛ᷇|i=í ì î ǐ ī i᷆ i᷇|n=ń ǹ ŋ|o=ó ò ô ǒ ō o᷆ o᷇ ɔ ɔ́ ɔ̀ ɔ̂ ɔ̌ ɔ̄ ɔ᷆ ɔ᷇|u=ú ù û ǔ ū u᷆ u᷇	unchecked		no table names the language; plain QWERTY is assumed
-be	Belarusian	Cyrl	jcuken-be		checked	CLDR 42 android, CLDR 42 windows, AOSP	
+be	Belarusian	Cyrl	jcuken-be	е=ё	checked	CLDR 42 android, CLDR 42 windows, AOSP	
 bem	Bemba	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 bez	Bena	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 bg	Bulgarian	Cyrl	bulgarian-phonetic bulgarian-bds	и=ѝ	checked	CLDR 42 android, AOSP	
@@ -21,7 +21,7 @@ cgg	Chiga	Latn	qwerty		unchecked		no table names the language; plain QWERTY is a
 cs	Czech	Latn	qwertz qwerty	a=á|c=č|d=ď|e=ě é|i=í|n=ň|o=ó|r=ř|s=š|t=ť|u=ů ú|y=ý|z=ž	checked	CLDR 42 android, CLDR 42 windows	
 cv	Chuvash	Cyrl	jcuken-ru	а=ӑ|е=ӗ|с=ҫ|у=ӳ	unchecked		no table names the language
 cy	Welsh	Latn	qwerty	a=á à â ä|e=é è ê ë|i=í ì î ï|o=ó ò ô ö|u=ú ù û ü|w=ẃ ẁ ŵ ẅ|y=ý ỳ ŷ ÿ	unchecked		no table names the language; plain QWERTY is assumed
-da	Danish	Latn	qwerty-da	a=å æ|o=ø	checked	CLDR 42 android, CLDR 42 windows	
+da	Danish	Latn	qwerty-da	a=å æ|e=é|o=ø	checked	CLDR 42 android, CLDR 42 windows	
 dav	Taita	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 de	German	Latn	qwertz qwertz-de	a=ä|o=ö|s=ß|u=ü	checked	CLDR 42 android, CLDR 42 windows	
 dje	Zarma	Latn	qwerty	a=ã|e=ẽ|n=ɲ ŋ|o=õ|s=š|z=ž	unchecked		no table names the language; plain QWERTY is assumed
@@ -111,7 +111,7 @@ naq	Nama	Latn	qwerty	a=â|i=î|o=ô|u=û|x=ǀ ǁ ǂ ǃ	unchecked		no table names
 nb	Norwegian Bokmål	Latn	qwerty-nb	a=å æ à|e=é|o=ø ò ó ô	checked	CLDR 42 windows, FlorisBoard	CLDR 42 has plain QWERTY for phones
 nd	North Ndebele	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 nds	Low German	Latn	qwertz qwertz-de	a=å ä|o=ö|u=ü	unchecked		no table names the language; its country's usual layout, by our judgement
-nl	Dutch	Latn	qwerty azerty	a=á ä|e=é ë|i=ï í|j=j́|o=ó ö|u=ü ú	checked	CLDR 42 android, CLDR 42 windows	
+nl	Dutch	Latn	qwerty azerty	a=á ä à â|c=ç|e=é ë è ê|i=ï í î|j=j́|o=ó ö ô|u=ü ú û	checked	CLDR 42 android, CLDR 42 windows	
 nn	Norwegian Nynorsk	Latn	qwerty-nb	a=à å æ|e=é è ê|o=ó ò ô ø	checked	FlorisBoard	
 nnh	Ngiemboon	Latn	qwerty	a=á à â ǎ|c=ʼ|e=é è ê ě ɛ ɛ́ ɛ̀ ɛ̂ ɛ̌|i=í ì|m=ḿ|n=ń ŋ|o=ó ò ô ǒ ɔ ɔ́ ɔ̀ ɔ̂ ɔ̌|u=ú ù û ǔ ʉ ʉ́ ʉ̀ ʉ̂ ʉ̌|w=ẅ|y=ÿ	unchecked		no table names the language; plain QWERTY is assumed
 nus	Nuer	Latn	qwerty	a=ä a̱|e=ë e̱ ɛ ɛ̈ ɛ̱ ɛ̱̈|g=ɣ|i=ï i̱|n=ŋ|o=ö o̱ ɔ ɔ̈ ɔ̱	unchecked		no table names the language; plain QWERTY is assumed

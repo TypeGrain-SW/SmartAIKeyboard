@@ -1,0 +1,42 @@
+# Mixed messages in two languages with the same letters (#980), tuning set: Russian and Ukrainian, written by hand for this project; no user text.
+# Every word has its language after a ~.
+привет,~ru ти~uk вже~uk вдома~uk или~ru ещё~ru едешь~ru
+мама~uk сказала,~uk що~uk ужин~ru готов~ru
+я~ru завтра~ru приеду~ru на~uk вокзал~uk о~uk сьомій~uk
+дякую~uk за~uk допомогу,~uk очень~ru выручил~ru
+купи~ru хліб~uk і~uk молоко~uk по~ru дороге~ru
+зустрінемося~uk біля~uk метро~uk после~ru работы~ru
+он~ru говорит,~ru що~uk не~uk має~uk часу~uk
+сьогодні~uk дуже~uk холодно,~uk одевайся~ru теплее~ru
+мы~ru вчера~ru были~ru в~uk гостях~uk у~uk бабусі~uk
+можеш~uk надіслати~uk мне~ru этот~ru файл~ru
+у~ru нас~ru всё~ru хорошо,~ru не~uk хвилюйся~uk
+я~uk зараз~uk на~uk роботі,~uk позвоню~ru вечером~ru
+давай~ru зробимо~uk це~uk завтра~uk утром~ru
+де~uk ти~uk поклав~uk мои~ru ключи~ru
+надо~ru купить~ru квитки~uk на~uk потяг~uk
+діти~uk граються~uk надворі~uk с~ru собакой~ru
+спасибо,~ru все~uk було~uk дуже~uk смачно~uk
+погода~uk чудова,~uk пойдём~ru гулять~ru
+он~ru живёт~ru на~uk сусідній~uk вулиці~uk много~ru лет~ru
+скільки~uk коштує~uk этот~ru телефон~ru
+я~ru не~ru понимаю,~ru чому~uk вона~uk мовчить~uk
+треба~uk поговорити~uk с~ru врачом~ru
+скоро~ru будет~ru новий~uk рік~uk і~uk свята~uk
+вибач,~uk я~uk забув~uk про~ru твою~ru просьбу~ru
+мы~ru ждём~ru тебя~ru біля~uk входу~uk в~uk лікарню~uk
+завтра~uk маю~uk іспит,~uk надо~ru учиться~ru
+передай~ru вітання~uk своїй~uk родині~uk от~ru меня~ru
+хочу~uk кави,~uk а~ru ты~ru что~ru будешь~ru
+этот~ru фильм~ru мені~uk не~uk сподобався~uk
+вже~uk пізно,~uk пора~ru спать~ru
+документы~ru лежат~ru на~uk столі~uk в~uk кімнаті~uk
+поїзд~uk запізнюється~uk на~ru полчаса~ru
+я~ru думаю,~ru він~uk має~uk рацію~uk в~ru этом~ru
+напиши~uk мені~uk адресу~uk нового~ru магазина~ru
+сегодня~ru праздник,~ru вітаю~uk тебе~uk
+візьми~uk парасольку,~uk будет~ru дождь~ru
+она~ru работает~ru вчителькою~uk в~uk школі~uk недалеко~ru
+немає~uk світла,~uk интернет~ru тоже~ru пропал~ru
+расскажи,~ru як~uk пройшла~uk зустріч~uk с~ru ними~ru
+їдемо~uk в~uk гори~uk на~ru выходных~ru

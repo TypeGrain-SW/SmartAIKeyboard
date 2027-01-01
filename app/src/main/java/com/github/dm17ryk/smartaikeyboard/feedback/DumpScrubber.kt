@@ -100,6 +100,9 @@ object DumpScrubber {
         "keyboard_resize" to mapOf("from" to N, "pct" to N),
         "clip_paste" to mapOf("chars" to N),
         "image_clip" to mapOf("width" to N, "height" to N, "bytes" to N),
+        // How long a new copy took (#1079), in ms: read off the main thread, shown on it, saved off it.
+        "clip_times" to mapOf("read" to N, "show" to N),
+        "clip_saved" to mapOf("ms" to N),
         // The toolbar's Undo and Redo (#367): what was taken back (history, correction, none) and the steps left; never text.
         "undo_menu" to mapOf("item" to ID),
         "undo_tap" to mapOf("what" to ID, "undo" to N, "redo" to N),
@@ -183,6 +186,8 @@ object DumpScrubber {
             // A word finished while the corrector loaded, checked once it came (#285): fixed, kept, changed.
             "late" to ID,
         ),
+        // A word finished while the corrector loaded that could not be checked once it came (#641): its length only.
+        "word_deferred" to mapOf("len" to N, "n" to N, LANG),
         // That word's capitals taken back: a letter came right after its period ("i.e.", #370).
         "name_lowered" to mapOf("n" to N, LANG),
         // The word being typed was gone from before the cursor when a key came (the app's Send, #392): its length only.

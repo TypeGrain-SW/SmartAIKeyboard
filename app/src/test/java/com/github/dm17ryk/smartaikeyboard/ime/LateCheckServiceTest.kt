@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.inputmethodservice.InputMethodService
+import android.os.Looper
 import android.text.InputType
 import android.text.Selection
 import android.view.inputmethod.BaseInputConnection
@@ -16,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +26,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * The keyboard's side of the late check (#285): the dictionary finishing to load while the editor has
@@ -99,9 +102,26 @@ class LateCheckServiceTest {
         report()
         assertEquals("a far ", field.text.toString())
         assertEquals(2, lateEvents().size)
-        // And it is undone like any correction.
+        // And it is undone like any correction, once the user can have seen it (#1056).
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500))
         press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
         assertEquals("a fsr", field.text.toString())
+    }
+
+    @Test
+    fun `Delete a third of a second after a late correction only deletes (#1056)`() {
+        // A plain Delete goes out as a key event, which does not reach this field: its text stays (LateCheckSessionTest sees it go).
+        for ((after, left) in listOf(300L to "a far ", 1500L to "a fsr")) {
+            field.setText("")
+            report()
+            loadedLang(null)
+            type("a fsr ")
+            loaded()
+            assertEquals("a far ", field.text.toString())
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(after))
+            press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+            assertEquals("$after ms", left, field.text.toString())
+        }
     }
 
     @Test
@@ -137,7 +157,98 @@ class LateCheckServiceTest {
         assertTrue(lateEvents().isEmpty())
     }
 
+    @Test
+    fun `no late fix goes in under a panel that has read the text (#1003)`() {
+        for ((name, panel) in panels) for (pending in listOf(false, true)) {
+            words.clear()
+            field.setText("")
+            report()
+            loadedLang(null)
+            type(if (pending) "a fsr" else "a fsr ")
+            if (pending) pressQuietly(' ')
+            call(panel.first)
+            loaded()
+            if (pending) report()
+            assertEquals("$name open, $pending", "a fsr ", field.text.toString())
+            call(panel.second)
+            idle()
+            report()
+            assertEquals("$name closed, $pending", "a far ", field.text.toString())
+            assertEquals(listOf("kept", "fixed"), lateEvents().map { it["late"] })
+        }
+    }
+
+    @Test
+    fun `words left before the dictionary loads are learned once it is there (#1003)`() {
+        val before = uses("hello")
+        type("hello far ")
+        Selection.setSelection(field.text, 0)
+        report()
+        loaded()
+        assertEquals("not before the message ends", before, uses("hello"), 0.0)
+        service.onFinishInput()
+        assertEquals(before + 1, uses("hello"), 0.0)
+    }
+
+    @Test
+    fun `a field closed before the dictionary loads is learned from once it is there (#1003)`() {
+        val before = uses("hello")
+        type("hello far ")
+        service.onFinishInput()
+        loaded()
+        assertEquals(before + 1, uses("hello"), 0.0)
+        loaded()
+        assertEquals("once", before + 1, uses("hello"), 0.0)
+    }
+
+    @Test
+    fun `words left are forgotten in a private field, and when the dictionary cannot be loaded (#1003)`() {
+        val before = uses("hello")
+        type("hello far ")
+        service.onFinishInput()
+        service.onStartInput(EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }, false)
+        loaded()
+        assertEquals("a password field came", before, uses("hello"), 0.0)
+
+        service.onFinishInput()
+        field.setText("")
+        service.onStartInput(info, false)
+        report()
+        loadedLang(null)
+        type("hello far ")
+        service.onFinishInput()
+        call("correctorLoaded", "en", null, 5L)
+        loaded()
+        assertEquals("no dictionary", before, uses("hello"), 0.0)
+    }
+
+    @Test
+    fun `words left are learned when their dictionary is loaded in the background after a language switch (#1003)`() {
+        val before = uses("hello")
+        type("hello far ")
+        call("switchLang", 1)
+        service.onFinishInput()
+        assertEquals(before, uses("hello"), 0.0)
+        // English is not on the keys any more: it is loaded ahead, once typing pauses (#976).
+        idleUntil("English loaded in the background") {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CorrectorRepository.PAUSE_MS))
+            correctors.loaded("en") != null
+        }
+        idle()
+        assertTrue("the keys stay in the other language", correctors.get("en") == null)
+        assertEquals(before + 1, uses("hello"), 0.0)
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    private fun uses(word: String): Double = english.personal!!.wordCount(word)
+
+    /** The panels that read the field when they open: how each is opened and closed. */
+    private val panels = mapOf(
+        "style" to ("openStyle" to "closeStyle"),
+        "translate" to ("openTranslate" to "closeTranslate"),
+        "draw me" to ("drawMe" to "closeArt"),
+    )
 
     private fun lateEvents() = words.filter { it["late"] != null }
 
@@ -203,7 +314,7 @@ class LateCheckServiceTest {
     private fun field(name: String): Any? =
         LlmKeyboardService::class.java.getDeclaredField(name).apply { isAccessible = true }.get(service)
 
-    private fun call(name: String, vararg args: Any) {
+    private fun call(name: String, vararg args: Any?) {
         val method = LlmKeyboardService::class.java.declaredMethods
             .firstOrNull { it.name == name && it.parameterCount == args.size }
             ?: error("LlmKeyboardService has no method $name with ${args.size} arguments")

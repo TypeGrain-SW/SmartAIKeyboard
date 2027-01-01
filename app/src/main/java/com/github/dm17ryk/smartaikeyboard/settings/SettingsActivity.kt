@@ -24,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
+import androidx.lifecycle.ViewModelProvider
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
@@ -92,8 +93,19 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     /** The feedback form was opened from the home list's Feedback row (#116): Back returns to the list. */
     private var feedbackFromHome = false
 
+    /** What is typed in the search on the home list (#60), and where its results led. */
+    private val search by lazy { ViewModelProvider(this)[SettingsSearch::class.java] }
+
     /** Back from a page to the page it was opened from, or to the home list. */
     private fun goBack() {
+        if (page == null || page == search.opened) {
+            // From a result back to the results; from the results to the usual list.
+            if (page == null && !search.aside) search.text = ""
+            if (page == null) scroll.scrollTo(0, 0)
+            search.aside = false
+            show(null)
+            return
+        }
         // The first-run step opened by itself goes on to the typing logs' step (#455), not home.
         if (page == SettingsPage.HELP_US && stepFromHome && FirstRunHelp.shouldOpenLogs(this)) {
             show(SettingsPage.LOGS_STEP)
@@ -132,13 +144,32 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
      */
     override fun openAt(page: SettingsPage, label: String?) {
         show(page)
-        if (label == null) return
+        if (label != null) pointOut { it.findSetting(label) }
+    }
+
+    /** The setting itself, or while the page does not show it, what brings it ([SearchEntry.within]). */
+    override fun openFound(entry: SearchEntry) {
+        scroll.hideKeyboard()
+        if (entry.page == null) search.aside = true
+        show(entry.page)
+        if (entry.page != null) search.opened = entry.page
+        if (entry.wholePage) return
+        pointOut(brief = true) { root ->
+            root.findShown(entry.title(this)) ?: if (entry.within != 0) root.findShown(getString(entry.within)) else null
+        }
+    }
+
+    override fun searchChanged() {
+        backToHome.isEnabled = page != null || search.active
+    }
+
+    private fun pointOut(brief: Boolean = false, find: (View) -> View?) {
         val root = content?.root ?: return
         // After show()'s own scroll to the top, which is posted before this.
         root.doOnLayout {
             scroll.post {
                 if (content?.root !== root) return@post // another page opened meanwhile
-                root.findSetting(label)?.let { spotlight(scroll, it) }
+                find(root)?.let { spotlight(scroll, it, brief) { find(root) } }
             }
         }
     }
@@ -296,6 +327,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         style = StylePrefs.load(this)
         shown = WeakReference(this)
         setContentView(buildScreen())
+        StatusBarIcons.fit(this)
         onBackPressedDispatcher.addCallback(this, backToHome)
         renderPreview()
         val landing = Landing.of(intent.getStringExtra(EXTRA_PAGE), intent.getStringExtra(EXTRA_HIGHLIGHT), CrashRelay.available)
@@ -447,12 +479,13 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             feedbackFromHome = page == null
         }
         page = target
+        if (target == null) search.opened = null
         if (target == SettingsPage.FEEDBACK) FeedbackDraft.report?.let { reported = it.result }
         stepFromHome = false // set again by the caller that opens the step by itself
         // Which page opened, by name only: the test guide (#223) counts it as that feature tried, also
         // while the keyboard's last field (a password or private one) keeps DebugLog paused.
         if (target != null) DebugLog.textFreeEvent("settings_${target.name.lowercase()}")
-        val built = if (target == null) homePage(this) { show(it) } else buildPage(target, this)
+        val built = if (target == null) homePage(this, search) { show(it) } else buildPage(target, this)
         content = built
         scroll.removeAllViews()
         // The sides are PageScrollView's: wider on a tablet.
@@ -469,7 +502,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         showHomeIcon(target == null)
         placePreview(onTop = target?.previewOnTop == true)
         setPreviewShown(target?.preview == true)
-        backToHome.isEnabled = target != null
+        searchChanged()
     }
 
     /**

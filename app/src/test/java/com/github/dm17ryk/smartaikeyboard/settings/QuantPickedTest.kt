@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImport
 import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
+import com.github.dm17ryk.smartaikeyboard.llm.NativeLlm
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.CatalogFixtures
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.ModelDetails
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.ModelFile
@@ -40,6 +41,7 @@ class QuantPickedTest {
 
     @Before
     fun setUp() {
+        NativeLlm.obstacleSource = { null } // a device that can run the model (#1126)
         ModelImporter.phoneForTests = ModelImport.Phone(freeBytes = 40 * CatalogFixtures.GB, totalRamBytes = 8 * CatalogFixtures.GB)
         ModelDownloads.queueForTests = DownloadQueue(
             store = object : QueueStore {
@@ -57,6 +59,7 @@ class QuantPickedTest {
 
     @After
     fun tearDown() {
+        NativeLlm.obstacleSource = null
         ModelDownloads.queueForTests = null
         ModelImporter.phoneForTests = null
     }

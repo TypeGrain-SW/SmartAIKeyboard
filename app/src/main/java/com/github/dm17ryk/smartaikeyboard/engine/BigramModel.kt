@@ -25,6 +25,8 @@ class BigramModel private constructor(
     internal val pairs: PairTable,
     /** The endings seen after each word, for the pairs the data lacks ([formLogProb], #416). */
     internal val endings: Endings,
+    /** That of the language, for the word before ([contextId]). */
+    private val casing: Casing,
 ) {
     private val startId get() = lexicon.size
 
@@ -33,7 +35,7 @@ class BigramModel private constructor(
 
     /** Context id for [previous] ([START] at a sentence start); null when the word is unknown. */
     fun contextId(previous: String): Int? =
-        if (previous == START) startId else lexicon.rank(previous.lowercase())
+        if (previous == START) startId else lexicon.rank(casing.lower(previous))
 
     /**
      * [contextId] of [previous], already looked up in [dictionary] as [id] ([WordIndex.ABSENT]: not
@@ -173,19 +175,30 @@ class BigramModel private constructor(
         const val START = "<s>"
 
         /**
+         * In the text of the pairs, in place of the second word: how often words that are not named were seen after the
+         * first, and how many different ones (tools/dict_pairs, #1119).
+         */
+        private const val OTHERS = "*"
+        private const val KINDS = "#"
+
+        /**
          * The pairs and endings compiled into [lexicon]'s file (#644 stage 2), read through its map;
          * null when [lexicon] is not mapped or its file holds no pairs (the caller reads the text).
          */
-        fun compiled(lexicon: Lexicon): BigramModel? {
+        fun compiled(lexicon: Lexicon, casing: Casing = Casing.PLAIN): BigramModel? {
             val compiled = (lexicon.store as? MappedLexiconStore)?.compiledPairs() ?: return null
-            return BigramModel(lexicon, compiled.pairs, compiled.endings)
+            return BigramModel(lexicon, compiled.pairs, compiled.endings, casing)
         }
 
-        /** Reads `previous word<TAB>count` lines; pairs with a word missing from [lexicon] are skipped. */
-        fun load(reader: BufferedReader, lexicon: Lexicon): BigramModel {
+        /**
+         * Reads `previous word<TAB>count` lines; pairs with a word missing from [lexicon] are skipped. [OTHERS] and [KINDS]
+         * add to what was counted after the first word, and to no word.
+         */
+        fun load(reader: BufferedReader, lexicon: Lexicon, casing: Casing = Casing.PLAIN): BigramModel {
             val contexts = lexicon.size + 1 // the extra slot is START
             val total = IntArray(contexts)
             val types = IntArray(contexts)
+            val others = IntArray(contexts)
             val pairs = LongIntMap(1 shl 16)
             reader.forEachLine { line ->
                 val space = line.indexOf(' ')
@@ -195,14 +208,24 @@ class BigramModel private constructor(
                 // idOf, not rank: no boxed id for each of the millions of lookups (#644).
                 val a = if (first == START) contexts - 1 else lexicon.idOf(first)
                 if (a < 0) return@forEachLine
-                val b = lexicon.idOf(line.substring(space + 1, tab))
-                if (b < 0) return@forEachLine
+                val second = line.substring(space + 1, tab)
+                val b = lexicon.idOf(second)
+                if (b < 0 && second != OTHERS && second != KINDS) return@forEachLine
                 val count = line.substring(tab + 1).trim().toIntOrNull() ?: return@forEachLine
+                if (b < 0) {
+                    if (second == KINDS) {
+                        types[a] += count
+                    } else {
+                        total[a] += count
+                        others[a] += count
+                    }
+                    return@forEachLine
+                }
                 pairs.add(key(a, b), count)
                 total[a] += count
                 types[a]++
             }
-            return BigramModel(lexicon, HeapPairs(pairs, total, types), Endings.build(lexicon, pairs, total))
+            return BigramModel(lexicon, HeapPairs(pairs, total, types), Endings.build(lexicon, pairs, total, others), casing)
         }
 
         internal fun key(a: Int, b: Int): Long = (a.toLong() shl 32) or b.toLong()

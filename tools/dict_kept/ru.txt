@@ -1,0 +1,22 @@
+# Real words of the full FrequencyWords 2018 list the cleaning took for typos (#788), read by hand: word<TAB>its count.
+# Words left out, as they would take more fixes from a common word than they give (README.md): дюже мена оной просо прядке
+этак	131
+есмь	90
+всуе	73
+убудет	71
+каюк	67
+трак	60
+враз	48
+всея	48
+простоя	40
+быту	33
+быта	31
+оного	29
+квас	26
+бузу	25
+всею	25
+деньгу	23
+слет	23
+трот	23
+какою	20
+чтут	20

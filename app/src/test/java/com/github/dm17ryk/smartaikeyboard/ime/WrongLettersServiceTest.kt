@@ -131,6 +131,28 @@ class WrongLettersServiceTest {
         assertEquals("ru", language())
     }
 
+    /** In a Russian message "на" typed before the page is changed back: "yf" is not made an English word (#978). */
+    @Test
+    fun `a word of the message's other language typed on this page is left alone`() {
+        type("ghbdtn")
+        settle() // the lists are looked in
+        repeat(6) { press(SpecialKey.DELETE) }
+        letters("ru")
+        type("скинь")
+        press(SpecialKey.SPACE)
+        type("мне")
+        press(SpecialKey.SPACE)
+        letters("en")
+        type("link")
+        press(SpecialKey.SPACE)
+        type("yf")
+        settle()
+        press(SpecialKey.SPACE)
+        assertEquals("скинь мне link yf ", edit.text.toString())
+        letters("ru")
+        type("н")
+        assertEquals("мне", (field("session") as AutocorrectSession).wordBefore().said)
+    }
     @Test
     fun `a learned word of the other language is offered`() {
         letters("ru")

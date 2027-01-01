@@ -8,8 +8,10 @@ import android.os.Process
 import android.util.Log
 import com.github.dm17ryk.smartaikeyboard.engine.Abbreviations
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.KeyGeometry
+import com.github.dm17ryk.smartaikeyboard.engine.TabletKeys
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageSource
 import com.github.dm17ryk.smartaikeyboard.engine.Languages
@@ -111,6 +113,9 @@ class CorrectorRepository(
      */
     var onLoaded: (lang: String, corrector: Corrector?, ms: Long) -> Unit = { _, _, _ -> }
 
+    /** Called on the main thread when a language not in use was loaded ahead (#976) and is still there: words may wait for it (#1003). */
+    var onLoadedAhead: (lang: String, corrector: Corrector) -> Unit = { _, _ -> }
+
     /** Shifts every correction decision: negative = gentler, positive = bolder (the user's setting). */
     @Volatile private var strength = 0.0
     /** False: suggest from the built-in dictionary only, ignoring what was learned about the user. */
@@ -185,6 +190,7 @@ class CorrectorRepository(
             (listOfNotNull(corrector) + held.all()).forEach { old ->
                 // Words still on their way to it must not bring the removed ones back.
                 old.onWordLearned = { _, _, _ -> }
+                old.onWordAsked = {}
                 old.onWordUsed = {}
                 old.onWordForgotten = {}
                 old.personal = null
@@ -342,10 +348,13 @@ class CorrectorRepository(
         val shiftKey: Boolean,
         val standardKeysAcross: Int? = null,
         val rowStretch: Double = 1.0,
+        /** Where a tablet draws the keys (#1124); null on a phone and on the large keys layout. */
+        val tablet: TabletKeys? = null,
     ) {
         val large: Boolean get() = standardKeysAcross != null
 
         fun geometry(): KeyGeometry = standardKeysAcross?.let { KeyGeometry.large(letterRows, shiftKey, it, rowStretch) }
+            ?: tablet?.let { KeyGeometry.tablet(letterRows, shiftKey, it, rowStretch) }
             ?: KeyGeometry.standard(letterRows, shiftKey, rowStretch)
     }
 
@@ -621,6 +630,7 @@ class CorrectorRepository(
             }
             held.addUnused(lang, built)
         }
+        main.post { if (!closed) loaded(lang)?.let { onLoadedAhead(lang, it) } }
         if (before != null) measured[lang] = (before - settledHeap()).coerceAtLeast(MB)
         return leavesRoom()
     }
@@ -743,7 +753,7 @@ class CorrectorRepository(
         // The misspellings are left out of the dictionary: never suggested, always put right. The
         // words come from the file compiled at build time, mapped off the heap (#644); read into the
         // heap whole only when no copy of it can be mapped (#698). The APK has no text of them.
-        val lexicon = if (language is PackSource) packLexicon(language, misspellings.words, lang, gen) else Languages.lexicon(
+        val lexicon = if (language is PackSource) packLexicon(language, misspellings.leftOut, lang, gen) else Languages.lexicon(
             language, misspellings,
             fallBack = { _, error ->
                 // Fixed texts with the language only, so crash dumps keep them (DumpScrubber.TEMPLATES);
@@ -771,13 +781,14 @@ class CorrectorRepository(
         if (lexicon.isMapped && !lexicon.inHeap) inHeap -= lang else inHeap += lang
         // From the same compiled file, mapped or read into the heap with the words (#644 stage 2).
         val bigrams = Languages.bigrams(language, lexicon)
-        val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it) } ?: Abbreviations.EMPTY
+        val casing = Casing.of(lang)
+        val abbreviations = language.open(LanguageEntry.ABBREVIATIONS)?.use { Abbreviations.load(it, casing) } ?: Abbreviations.EMPTY
         val properNouns = Languages.properNouns(language)
-        val spellingSlips = language.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it) } ?: SpellingSlips.EMPTY
+        val spellingSlips = language.open(LanguageEntry.SPELLING)?.use { SpellingSlips.load(it, casing) } ?: SpellingSlips.EMPTY
         stopIfCancelled()
         val built = Languages.buildCorrector(
             language.rules, lexicon, wanted.letterRows, wanted.shiftKey, bigrams = bigrams, abbreviations = abbreviations,
-            misspellings = misspellings, properNouns = properNouns, spellingSlips = spellingSlips,
+            misspellings = misspellings, properNouns = properNouns, spellingSlips = spellingSlips, casing = casing,
             geometry = keys?.takeIf { it.first == wanted }?.second ?: wanted.geometry(),
         )
         stopIfCancelled()
@@ -798,8 +809,9 @@ class CorrectorRepository(
             // Its uses so far (a word typed often was counted before it joined), plus the one being
             // put in now when it was learned before the message was finished (a pick, an undo).
             val uses = personal.wordCount(word).roundToInt() + if (inUse) 1 else 0
-            if (learned.add(word, source, clock(), count = uses) || learned.insist(word, source, clock(), inUse)) saveLearned(lang, learned)
+            if (learned.askFor(word, source, clock(), count = uses, inUse) != LearnedWords.Asked.NOTHING) saveLearned(lang, learned)
         }
+        built.onWordAsked = { word -> if (learned.ask(word, clock())) saveLearned(lang, learned) }
         built.onWordUsed = { word -> if (learned.bump(word, clock())) saveLearned(lang, learned) }
         built.onWordForgotten = { word -> if (learned.remove(word, RemovedReason.FIXED, clock())) saveLearned(lang, learned) }
         built.mayLearn = { word -> !learned.isRemoved(word) }
@@ -875,7 +887,7 @@ class CorrectorRepository(
      * language's list, when it is loaded.
      */
     fun noteUsed(lang: String, word: String) {
-        if (word in blocked) return
+        if (blocked.contains(word, Casing.of(lang))) return
         val learned = learnedWords[lang] ?: return
         if (learned.bump(word, clock())) saveLearned(lang, learned)
     }
@@ -958,18 +970,20 @@ class CorrectorRepository(
          * the word lists mapped off the heap (#644), after the names of #653: ru 50.4, en 49.0, he 28.3;
          * with the helpers keeping ids instead of words (#667): ru 48.9, en 47.3, he 25.8; with the word
          * pairs mapped from the same file as well (#687, CorrectorFootprintTest `FOOTPRINT=pairs`, "pairs
-         * and corrector, compiled"): ru 12.3, en 11.9, he 11.1. Measure again when a language's files grow.
+         * and corrector, compiled"): ru 12.3, en 11.9, he 11.1. Measured
+         * 2026-12-31 with the letter model in the file too (#644 stage 3, FOOTPRINT=inheap, "mapped"): ru 11.0, en 5.9, he 4.7.
+         * Measure again when a language's files grow.
          */
-        private val CORRECTOR_MB = mapOf("ru" to 13L, "en" to 12L, "he" to 12L)
+        private val CORRECTOR_MB = mapOf("ru" to 12L, "en" to 6L, "he" to 5L)
 
         /**
          * The same with the compiled file read whole into the heap, as a language takes whose copy
          * cannot be mapped ([inHeap], #698): CorrectorFootprintTest's "read into the heap"
-         * (`FOOTPRINT=inheap`), measured 2026-12-22: ru 59.3, en 51.0, he 31.1, rounded up (en to 52,
-         * as 51.0 is rounded). It was ru 88, en 72, he 46 when such a language read its text, which
+         * (`FOOTPRINT=inheap`), measured 2026-12-31 with the letter model in the file (#644 stage 3): ru 81.0, en 48.9, he 29.6,
+         * rounded up (ru to 82, as 81.0 is rounded); 2026-12-22 it was ru 59.3, en 51.0, he 31.1, with a smaller Russian list. It was ru 88, en 72, he 46 when such a language read its text, which
          * the APK no longer carries. The words of a language pack are never read into the heap (#993).
          */
-        private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 60L, "en" to 52L, "he" to 32L)
+        private val CORRECTOR_IN_HEAP_MB = mapOf("ru" to 82L, "en" to 49L, "he" to 30L)
 
         /** The same for a language only a pack has, its words mapped (#993): a list as large as the Russian one, and some more. */
         private const val PACK_MB = 16L
@@ -1002,8 +1016,8 @@ class CorrectorRepository(
 
         /**
          * The heap left over that others may be held with while [lang] is built (#625): its corrector ([size])
-         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 39 MB, en 38 MB, he 38 MB with the word list
-         * and its pairs mapped; ru 86, en 78, he 58 MB when its file is read into the heap ([inHeap]).
+         * plus [BUILD_MARGIN_MB] and [KEYBOARD_ROOM_MB]: ru 38 MB, en 32 MB, he 31 MB with the word list
+         * and its pairs mapped; ru 108, en 75, he 56 MB when its file is read into the heap ([inHeap]).
          * A language not measured counts as [PACK_MB].
          */
         fun need(lang: String, inHeap: Boolean = false): Long = size(lang, inHeap) + (BUILD_MARGIN_MB + KEYBOARD_ROOM_MB) * MB

@@ -61,6 +61,29 @@ class FarKeyReadingTest {
     }
 
     @Test
+    fun `a lost last letter goes before a far key that leads by little (#895)`() {
+        for ((context, typed, meant) in listOf(
+            Triple("что", "приехат", "приехать"), // not "приехал", л for т
+            Triple("что", "преподават", "преподавать"),
+        )) for (touches in listOf(null, centred(typed))) {
+            val r = ru.correct(typed, context, touches)
+            assertEquals("$typed after $context: $r", meant, r.autoCorrection)
+        }
+        // The word before asks for the other word by far: it stays.
+        assertEquals("сказал", ru.correct("сказат", "том").autoCorrection)
+        assertEquals("больше", ru.correct("большу", "гораздо").autoCorrection)
+    }
+
+    @Test
+    fun `where the word stays, the one that lost its last letter leads the strip (#895)`() {
+        for (context in listOf("это", "она", "вы")) {
+            val r = ru.correct("большу", context)
+            assertNull("after $context: $r", r.autoCorrection)
+            assertEquals("after $context: $r", "большую", r.suggestions.first().text)
+        }
+    }
+
+    @Test
     fun `a common word one far key away stays the fix where a rare longer word is near (#895)`() {
         for (touches in listOf(false, true)) for ((typed, meant, contexts) in listOf(
             Triple("отлични", "отлично", listOf(null, BigramModel.START, "и", "на")), // not "отличник"
@@ -70,6 +93,39 @@ class FarKeyReadingTest {
             val r = ru.correct(typed, context, if (touches) centred(typed) else null)
             assertEquals("$typed after $context: $r", meant, r.autoCorrection)
         }
+    }
+
+    /** The letters of [word] hit in the middle, but the one [at], hit [dx] key widths beside it. */
+    private fun beside(word: String, at: Int, dx: Float): List<Touch?> = word.indices.map { Touch(if (it == at) dx else 0f, 0f) }
+
+    @Test
+    fun `a word one neighbour key away goes before a common one a slip farther that leads by little (#923)`() {
+        for (context in listOf(null, BigramModel.START)) for (dx in listOf(-0.4f, -0.3f)) {
+            val r = ru.correct("чеоно", context, beside("чеоно", 2, dx))
+            assertEquals("after $context: $r", "черно", r.autoCorrection) // о for р, not "верно", ч for в as well
+        }
+        assertEquals("почитать", ru.correct("почитатб", "стоит", beside("почитатб", 7, 0.4f)).autoCorrection) // not "прочитать"
+    }
+
+    @Test
+    fun `with fewer corrections set the nearer word must lead the typed one as any does (#923)`() {
+        val gentle = TestData.corrector("ru")
+        var kept = 0
+        for (step in 1..40) {
+            gentle.strength = -step / 4.0
+            val r = gentle.correct("чеоно", null, beside("чеоно", 2, -0.4f))
+            assertNotEquals("at ${gentle.strength}: $r", "верно", r.autoCorrection)
+            val near = r.candidates().first { it.text == "черно" }
+            if (r.autoCorrection == null) kept++
+            else assertTrue("at ${gentle.strength}: $r", near.score - r.typedScore >= -gentle.strength)
+        }
+        assertTrue("kept $kept times", kept in 1..39) // both sides of the bar are seen
+    }
+
+    @Test
+    fun `a common word that leads by far still goes in over a neighbour key (#923)`() {
+        assertEquals("очень", ru.correct("осннь", "она", beside("осннь", 3, 0.4f)).autoCorrection) // not "осень"
+        assertEquals("нужно", ru.correct("нудго", "мне", beside("нудго", 3, 0.3f)).autoCorrection) // not "нудно"
     }
 
     @Test
@@ -162,5 +218,57 @@ class FarKeyReadingTest {
         val result = Corrector.Result("мома", listOf(first), "сома", false, -15.0, unlisted = put)
         assertEquals(listOf(first, put), result.candidates())
         assertEquals(listOf(first), result.copy(autoCorrection = null).candidates())
+    }
+
+    @Test
+    fun `a long word with one far key goes in where the next words need a slip more (#1114)`() {
+        val cases = listOf(
+            "ru" to listOf(Triple("дкзайну", null, "дизайну"), Triple("экзахен", "сдал", "экзамен"), Triple("срмдство", "одно", "средство")),
+            "en" to listOf(Triple("tezcher", "our", "teacher"), Triple("valujble", "leave", "valuable")),
+            "he" to listOf(Triple("משסמשים", "אתם", "משתמשים")),
+        )
+        for ((language, words) in cases) for ((typed, context, meant) in words) for (touches in listOf(null, centred(typed))) {
+            val r = RegressionSet.corrector(language).correct(typed, context, touches)
+            assertEquals("$typed after $context: $r", meant, r.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `a far key is only offered where another word is one slip away too, or the word is short (#1114)`() {
+        for ((typed, context, first) in listOf(
+            Triple("отэуда", BigramModel.START, "откуда"), // or "оттуда"
+            Triple("хорошде", "занял", "хорошие"), // or "хорошее"
+            Triple("школж", "все", "школы"), // five letters
+        )) {
+            val r = ru.correct(typed, context, centred(typed))
+            assertNull("$typed after $context: $r", r.autoCorrection)
+            assertEquals("$typed after $context: $r", first, r.suggestions.first().text)
+        }
+    }
+
+    @Test
+    fun `a likelier word one far key away goes in before one that needs two changes or another length (#1134)`() {
+        val he = RegressionSet.corrector("he")
+        val r = he.correct("תודח", BigramModel.START, centred("תודח"))
+        assertEquals(r.toString(), "תודה", r.autoCorrection) // not "תודיע", a letter replaced and one added
+        for ((language, typed, context) in listOf(Triple("ru", "личцо", "я"), Triple("en", "worvd", "the"))) {
+            val word = RegressionSet.corrector(language).correct(typed, context, centred(typed))
+            assertEquals("$typed after $context: $word", mapOf("личцо" to "лично", "worvd" to "world")[typed], word.autoCorrection)
+        }
+    }
+
+    @Test
+    fun `the touches of real taps, a little off the middle, change nothing in that (#1134)`() {
+        // From the log of a tablet: "תודה" leads "תודיעי", a longer form of the "תודיע" it goes in before, by just under the lead asked for.
+        val taps = listOf(Touch(0.09f, -0.03f), Touch(-0.01f, -0.03f), Touch(-0.01f, -0.03f), Touch(-0.02f, -0.03f))
+        val r = RegressionSet.corrector("he").correct("תודח", BigramModel.START, taps)
+        assertEquals(r.toString(), "תודה", r.autoCorrection)
+    }
+
+    @Test
+    fun `a word of another length that leads or nearly leads a far key still goes in (#1134)`() {
+        assertEquals("всецело", ru.correct("вецело", "зрения", centred("вецело")).autoCorrection) // not "весело"
+        val en = RegressionSet.corrector("en")
+        assertEquals("sugar", en.correct("suar", "all", centred("suar")).autoCorrection) // not "star"
     }
 }

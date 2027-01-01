@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_pack  # noqa: E402
 import make_words  # noqa: E402
 import pack_words  # noqa: E402
 import read_text  # noqa: E402
@@ -77,6 +78,20 @@ class ReadText(unittest.TestCase):
                                 letters('fr'), {'est', 'de', 'il', 'en'}, {})
         self.assertEqual(len(got), 3)
 
+    def test_bold_inside_a_word_is_no_italics(self):
+        for wiki, want in (("a H'''2'''O b ''Troya'' c", 'a H2O b  @  c'), ("de w'''oor'''d is", 'de woord is')):
+            self.assertEqual(read_text.without_italics(wiki), want.replace('@', read_text.IN_ITALICS))
+
+    def test_a_closing_curly_quote_parts(self):
+        self.assertEqual(read_text.sentence('Dijo ‘Hola’ Ana y se fue.', letters('es'), {}), 'Dijo | Hola | Ana y se fue')
+        self.assertEqual(read_text.sentence('Hij kijkt ’s avonds foto’s', letters('nl'), {}), "Hij kijkt 's avonds foto's")
+
+    def test_a_template_in_italics_behind_an_apostrophe_loses_no_text(self):
+        wiki = "Il lit l'''{{lang|el|Iliade}}'' de son père. Il est à Paris, ''Titre'' est de lui."
+        got = read_text.article(wiki, letters('fr'), {'est', 'de', 'il', 'à'}, {})
+        self.assertEqual(len(got), 2)
+        self.assertIn('Il est à Paris', got[1])
+
     def test_a_sentence_may_end_with_any_closing_quote(self):
         for text in ('Dijo ‘la casa es de Ana.’', 'Dijo «la casa es de Ana. »', 'Dijo »la casa es de Ana.«', 'Dijo “la casa es de Ana.”'):
             self.assertEqual(len(read_text.article(text, letters('es'), {'la', 'es', 'de'}, {})), 1, text)
@@ -105,6 +120,9 @@ class ReadText(unittest.TestCase):
         self.assertFalse(read_text.is_prose('Pérez Gómez Ruiz Soto Vega', es, common))  # a list
         self.assertFalse(read_text.is_prose('la · · es de', es, common))  # another language
         self.assertFalse(read_text.is_prose('LA CASA ES DE ANA', es, common))
+        ten = 'და ' + 'სახლი ' * 9
+        self.assertTrue(read_text.is_prose(ten.strip(), letters('ka'), {'და'}))  # one common word in ten is enough there
+        self.assertFalse(read_text.is_prose('es ' + 'casa ' * 9, es, {'es'}))
 
     def test_an_article_gives_sentences_without_titles_in_italics(self):
         wiki = "== La lista ==\n* La casa es de Ana.\nLa casa de ''The Wall'' es de Ana. La casa es de"
@@ -118,6 +136,12 @@ class Words(unittest.TestCase):
         self.assertEqual(cleaned('la casa\nla casa', 'la casa\nuna choza', pages=4)[1]['choza'], 'rare')
         self.assertIn('choza', cleaned('la casa\nla casa', 'la casa\nuna choza')[0])
         self.assertEqual(dropped, {})
+
+    def test_a_small_wikipedia_needs_a_word_less_often(self):
+        self.assertEqual((pack_words.limits(29 * 10 ** 6), pack_words.limits(22 * 10 ** 6)), ((12, 5), (6, 3)))
+        wiki = forms('sage ' * 2 + '\n#\n' + 'sage ' * 2 + '\n#\n' + 'sage ' * 3 + '\n#\n')
+        for least, why in ((None, 'rare'), ((6, 3), None), ((8, 3), 'rare'), ((6, 4), 'rare')):
+            self.assertEqual(pack_words.Cleaner(forms(''), wiki, .5, least=least).reason('sage'), why, least)
 
     def test_a_single_letter_that_is_no_word(self):
         kept, dropped = cleaned('sol y mar\nel plan B', 'sol y mar')
@@ -169,6 +193,54 @@ class Words(unittest.TestCase):
         self.assertNotIn('for', pack_words.Cleaner(talk, wiki, 0.5).clean())
         self.assertNotIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'ö'}).clean())
         self.assertIn('for', pack_words.Cleaner(talk, wiki, 0.5, marked={'é'}).clean())
+
+    def test_a_swedish_letter_with_a_key_is_no_accent(self):
+        words = {'far': 1, 'får': 200, 'ide': 1, 'idé': 200}
+        cleaner = pack_words.Cleaner(forms('', 'sv'), forms('', 'sv'), .5, marked=make_pack.hidden_letters('sv'))
+        self.assertEqual(cleaner.accents(words), {'ide': 'accent idé'})
+
+    def test_a_belarusian_word_without_the_dots_of_its_letter(self):
+        words = {'сення': 1, 'сёння': 200, 'лес': 100, 'лёс': 200, 'мой': 1, 'мои': 200}
+        cleaner = pack_words.Cleaner(forms('', 'be'), forms('', 'be'), .5, marked=make_pack.hidden_letters('be'))
+        self.assertEqual(cleaner.accents(words), {'сення': 'accent сёння'})
+        self.assertEqual(pack_words.plain_letters('ёй', make_pack.hidden_letters('bg')), 'ёй')
+
+    def test_a_turkish_word_without_its_letters_or_with_an_english_capital(self):
+        words = {'cok': 1, 'çok': 200, 'aldi': 1, 'aldı': 200, 'ılk': 1, 'ilk': 200, 'ısım': 1, 'isim': 200, 'kışı': 1, 'kişi': 200, 'sac': 1, 'saç': 200}
+        cleaner = pack_words.Cleaner(forms('', 'tr'), forms('', 'tr'), .5, marked=make_pack.hidden_letters('tr'), own=pack_words.OWN_WORDS['tr'])
+        self.assertEqual(cleaner.accents(words), {'cok': 'accent çok', 'aldi': 'accent aldı', 'ılk': 'accent ilk', 'ısım': 'accent isim'})
+        self.assertEqual(pack_words.plain_letters('ışı', {'ş'}), 'ısı')  # only where the language's letters have it
+
+    def test_a_stock_name_without_capitals_counts_by_wikipedia_alone(self):
+        talk, wiki = forms('ტომი სახლი', 'ka'), forms('სახლი ' * 9 + 'ტომი', 'ka', 300)
+        cleaner = pack_words.Cleaner(talk, wiki, 0.5, lang='ka')
+        self.assertTrue(cleaner.is_talked_name('ტომი'))
+        self.assertFalse(cleaner.is_talked_name('სახლი'))
+        self.assertAlmostEqual(cleaner.frequency('ტომი'), wiki.share('ტომი'))
+        self.assertAlmostEqual(cleaner.frequency('სახლი'), (talk.share('სახლი') + wiki.share('სახლი')) / 2)
+
+    def test_the_joined_form_of_a_name(self):
+        text = '\n'.join(['o Tomun evi'] * 9 + ['o Tom-un evi'] * 2 + ['o Tom gəldi'] * 9 + ['bu bir-biri idi'] * 3 + ['bu birbiri idi'] * 9)
+        cleaner = pack_words.Cleaner(forms(text, 'az'), forms('', 'az'), .5, lang='az')
+        self.assertEqual(cleaner.joined(['tom', 'tom-un', 'tomun', 'bir-biri', 'birbiri']), {'tom-un': 'joined tomun'})
+        # Left out as a name of too few pages, the joined form comes back; one that Tatoeba hardly has does not count.
+        kept = cleaner.clean()
+        self.assertEqual(('tomun' in kept, 'tom-un' in kept), (True, False))
+        text = '\n'.join(['o Tom-un evi'] * 2 + ['o Tom gəldi'] * 9)
+        cleaner = pack_words.Cleaner(forms(text, 'az'), forms('\n'.join(['o Tomun evi'] * 100), 'az'), .5, lang='az')
+        kept = cleaner.clean()
+        self.assertEqual(('tomun' in kept, 'tom-un' in kept), (False, True))
+
+    def test_an_azerbaijani_word_without_its_letters(self):
+        words = {'ile': 1, 'ilə': 200, 'artiq': 1, 'artıq': 200, 'cin': 1, 'çin': 200}
+        cleaner = pack_words.Cleaner(forms('', 'az'), forms('', 'az'), .5, marked=make_pack.hidden_letters('az'), own=pack_words.OWN_WORDS['az'], lang='az')
+        self.assertEqual(cleaner.accents(words), {'ile': 'accent ilə', 'artiq': 'accent artıq'})
+
+    def test_an_albanian_word_without_its_dots(self):
+        words = {'eshte': 10, 'është': 200, 'nje': 10, 'një': 200, 'vajze': 1, 'vajzë': 200, 'nisen': 10, 'nisën': 200, 'boten': 1, 'botën': 200, 'te': 10, 'të': 200, 'per': 10, 'për': 200}
+        cleaner = pack_words.Cleaner(forms('', 'sq'), forms('', 'sq'), .5, marked=make_pack.hidden_letters('sq'), lang='sq')
+        # "vajze" is a form of "vajzë" and "nisen" one of the same verb, "te" is a word; "nje" is none
+        self.assertEqual(cleaner.accents(words), {'eshte': 'accent është', 'nje': 'accent një', 'boten': 'accent botën', 'per': 'accent për'})
 
     def test_a_korean_word_of_one_sign(self):
         self.assertIn('꽃', cleaned('이 집', '이 꽃 좋다', lang='ko')[0])
@@ -234,6 +306,91 @@ class Words(unittest.TestCase):
                     f.write('La casa es de Ana\n%s\n#\n' % own)
             found = pack_words.forms_of(paths, pack_words.lowering('es'))
         self.assertEqual((found.count['casa'], found.pages['casa'], found.count['mesa'], found.count['perro']), (1, 1, 1, 1))
+
+    def test_a_polish_ending_without_its_hook_is_another_form(self):
+        def dropped(plain, accented, lang):
+            text = ('to jest %s tutaj\n' % accented * 70 + 'to jest %s tutaj\n#\n' % plain) * 20
+            return cleaned('to jest tutaj\n' * 50, text, lang=lang)[1].get(plain)
+        self.assertIsNone(dropped('realista', 'realistą', 'pl'))
+        self.assertEqual(dropped('wiec', 'więc', 'pl'), 'accent więc')
+        self.assertEqual(dropped('citta', 'città', 'it'), 'accent città')
+
+    def test_a_latvian_ending_without_its_macron_is_another_form(self):
+        self.assertTrue(pack_words.other_ending('kopuma', 'kopumā'))  # "of the total", "in the total"
+        self.assertFalse(pack_words.other_ending('vel', 'vēl'))
+        self.assertFalse(pack_words.other_ending('lidz', 'līdz'))
+
+    def test_a_word_that_another_language_has_too_stays_at_home(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('costa mille lire in tutto\nil film Gone with the wind\ncosta lire | oggi\nLire\n#\n')
+            kept = {w: 1 for w in 'costa mille in tutto il film oggi'.split()}
+            self.assertEqual(pack_words.at_home([path], {'lire': .5, 'with': .5}, kept, pack_words.lowering('it')), {'lire'})
+
+    def test_a_sentence_of_two_parts_of_a_dump_says_once_where_a_word_is_at_home(self):
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [os.path.join(folder, name) for name in ('1.txt', '2.txt')]
+            good = ['%s with costa\n' % ('il ' * n + 'film') for n in range(1, 13)]
+            for path, text in zip(paths, (good + ['%s with · ora\n' % ('il ' * n + 'film') for n in range(1, 14)], good)):
+                with open(path, 'w', encoding='utf-8') as f:
+                    f.write(''.join(text))
+            kept = {w: 1 for w in 'costa il film ora'.split()}
+            self.assertEqual(pack_words.at_home(paths, {'with': .5}, kept, pack_words.lowering('it')), set())
+
+    def test_a_loan_word_that_is_a_title_too_needs_more_neighbours(self):
+        cleaner = pack_words.Cleaner(forms('', 'ro'), forms('un studio mare\nla Studio mare\nun The mare\nun Premier mare\n' * 3
+                                                            + 'un Premier mare\nun premier mare\nun studio mare\n' * 3, 'ro'), .5)
+        cleaner.dropped = dict.fromkeys(['studio', 'the', 'premier'], 'foreign')
+        self.assertEqual(cleaner.doubtful(), {'studio': .65, 'premier': .9})
+
+    def test_a_word_of_its_own_is_no_slip_and_lacks_no_accent(self):
+        words = {'koken': 10 ** 7, 'kokken': 1, 'makken': 1, 'maken': 10 ** 7}
+        cleaner = pack_words.Cleaner(forms('', 'nl'), forms('', 'nl'), .5, own=pack_words.OWN_WORDS['nl'])
+        self.assertEqual(cleaner.slips(words), {'makken': 'slip double: maken'})
+        cleaner = pack_words.Cleaner(forms('', 'hu'), forms('', 'hu'), .5, own=pack_words.OWN_WORDS['hu'])
+        self.assertEqual(cleaner.accents({'torok': 1, 'török': 900, 'viz': 1, 'víz': 900}), {'viz': 'accent víz'})
+        # Lithuanian "saule" is "with the sun", "saulė" the sun; "galbut" is only "galbūt" without its sign.
+        cleaner = pack_words.Cleaner(forms('', 'lt'), forms('', 'lt'), .5, own=pack_words.OWN_WORDS['lt'])
+        self.assertEqual(cleaner.accents({'saule': 1, 'saulė': 900, 'galbut': 1, 'galbūt': 900}), {'galbut': 'accent galbūt'})
+
+    def test_a_word_of_its_own_is_not_foreign_and_no_code(self):
+        for own in (pack_words.OWN_WORDS['da'], ()):
+            why = {'films': 'foreign', 'house': 'foreign', 'ask': 'code', 'ddr': 'code', 'mag': 'rare'}
+            cleaner = pack_words.Cleaner(forms('en', 'da'), forms('en ' + ' '.join(why), 'da'), .5, own=own)
+            cleaner.reason = why.get
+            self.assertEqual(sorted(cleaner.clean()), ['ask', 'en', 'films'] if own else ['en'])
+            self.assertEqual(cleaner.dropped, {w: r for w, r in why.items() if not own or w not in ('films', 'ask')})
+
+    def test_estonian_words_that_other_languages_have_too_stay(self):
+        # "tool" is a chair, "king" a shoe and "mai" the month; "house" is English only.
+        why = dict.fromkeys(['tool', 'king', 'mai', 'house'], 'foreign')
+        cleaner = pack_words.Cleaner(forms('ja', 'et'), forms('ja ' + ' '.join(why), 'et'), .5, own=pack_words.OWN_WORDS['et'])
+        cleaner.reason = why.get
+        self.assertEqual((sorted(cleaner.clean()), cleaner.dropped), (['ja', 'king', 'mai', 'tool'], {'house': 'foreign'}))
+
+    def test_only_a_foreign_word_in_small_letters_is_looked_at_again(self):
+        def of(text):
+            counts = pack_words.Counts()
+            counts.add([line + '\n' for line in text], pack_words.lowering('it'))
+            return pack_words.Forms(counts, pack_words.lowering('it'))
+        text = ['costa mille lire in tutto', '#', 'la Music costa mille in tutto', '#'] * 30 + ['costa mille in tutto'] * 300
+        french = of(['a lire Music'] * 40)
+        asked = []
+
+        def at_home(words, kept):
+            asked.append(words)
+            return words
+        cleaner = pack_words.Cleaner(of(['costa mille in tutto la'] * 30), of(text), .7, [french])
+        self.assertIn('lire', cleaner.clean(at_home))
+        self.assertEqual(asked, [{'lire': .5}])
+        self.assertNotIn('lire', cleaner.dropped)
+        self.assertEqual(cleaner.dropped['music'], 'foreign')
+
+    def test_the_elided_part_is_a_word_of_its_own_too(self):
+        rows = pack_words.with_elided([('il', 9), ("s'est", 5), ("s'agit", 4), ("o'brien", 3), ('eau', 2)], ['s', 'l'])
+        self.assertEqual(rows, [('il', 9), ('s', 9), ("s'est", 5), ("s'agit", 4), ("o'brien", 3), ('eau', 2)])
+        self.assertEqual(pack_words.with_elided([('a', 1)], ()), [('a', 1)])
 
     def test_a_name_with_an_apostrophe_is_a_name(self):
         cleaner = pack_words.Cleaner(forms("це В'єтнам\n" * 9, 'uk'), forms("це В'єтнам\nце книга", 'uk', 30), 0.5)

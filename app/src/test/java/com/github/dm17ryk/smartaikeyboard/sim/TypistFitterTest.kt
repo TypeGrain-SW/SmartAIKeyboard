@@ -821,6 +821,49 @@ class TypistFitterTest {
     }
 
     @Test
+    fun `slips with the space bar are counted by place, never by letter (#1132)`() {
+        val log = fillerLog()
+        repeat(40) { "да".forEach { c -> log.key(c.toString()) }; log.key("SPACE"); log.word("да") }
+        // Three times "и" (above the middle of the bar) and once "м" (left of it) for a space.
+        repeat(3) { "привет".forEach { c -> log.key(c.toString()) }; log.key("SPACE"); log.word("даидом", "да дом", corrected = true) }
+        log.word("дамдом", "да дом", corrected = true)
+        // Glued after a letter of the middle row ("а"), three times.
+        repeat(3) { log.word("датам", "да там", corrected = true) }
+        // A space too many after "и" (bottom row), and the bar hit for the "м" of "думал".
+        log.event("""{"e":"merge","parts":["при","вет"],"merged":"привет"}""")
+        log.event("""{"e":"merge","parts":["ду","ал"],"merged":"думал"}""")
+        val m = fitOf(log.lines)
+        val p = m.spacePlaces!!
+        assertEquals(mapOf("middle:bottom" to 3, "left1:bottom" to 1), p.letterForSpace)
+        assertEquals(mapOf("left1:bottom" to 1), p.spaceForLetter)
+        assertEquals(3, p.missedAfter.getValue("middle").count)
+        assertEquals(1, p.extraAfter.getValue("bottom").count)
+        // Chances: every space typed, all of them after a letter, and the three missed.
+        assertEquals(log.lines.count { "\"SPACE\"" in it } + 3, p.missedAfter.values.sumOf { it.of })
+        // The rows together miss as many as all spaces do.
+        assertEquals(3, m.missedSpace.count)
+        val all = p.missedAfter.values.sumOf { it.of * if (it.fromData) it.rate else 0.0 }
+        assertEquals(m.missedSpace.rate * p.missedAfter.values.sumOf { it.of }, all, 1e-9)
+
+        val json = Json.write(m.toJson())
+        assertEquals(emptyList<String>(), FitPrivacy.problems(Json.parse(json)))
+        @Suppress("UNCHECKED_CAST")
+        val back = TypistModel.fromJson(Json.parse(json) as Map<String, Any?>)
+        assertEquals(p.letterForSpace, back.spacePlaces!!.letterForSpace)
+        assertEquals(json, Json.write(back.toJson()))
+        assertTrue(FitReport.text(m, null).contains("missed after the middle"))
+    }
+
+    @Test
+    fun `a fit made before the places of the space slips came still reads (#1132)`() {
+        val old = fitOf(fillerLog().lines).copy(spacePlaces = null)
+        val json = Json.write(old.toJson())
+        assertFalse("places" in json)
+        @Suppress("UNCHECKED_CAST")
+        assertNull(TypistModel.fromJson(Json.parse(json) as Map<String, Any?>).spacePlaces)
+    }
+
+    @Test
     fun `the privacy guard catches text in a fit`() {
         assertEquals(1, FitPrivacy.problems(mapOf("touch" to mapOf("n" to 3, "word" to "hello"))).size)
         assertEquals(1, FitPrivacy.problems(mapOf("two words" to 1)).size)
@@ -833,13 +876,44 @@ class TypistFitterTest {
     }
 
     @Test
+    fun `what goes into the repository has no dates and no count under five (#1132)`() {
+        fun rate(n: Int) = Rate.of(n, 1000, 0.002)
+        val m = SimTypists.model.copy(
+            source = mapOf("from" to "2026-01-01", "to" to "2026-01-02", "words" to 100),
+            lost = listOf(LostBin(0, 80, 0, 1, 0.1), LostBin(80, 120, 5, 26, 0.2), LostBin(120, null, 900, 9, 0.01)),
+            substitutionDirections = mapOf("E" to 9, "N" to 2),
+            spacePlaces = SpacePlaces(
+                mapOf("left1:bottom" to 7, "middle:bottom" to 13, "right3:bottom" to 1, "right1:bottom" to 9, "middle:top" to 2), mapOf("middle:bottom" to 4),
+                mapOf("top" to rate(20), "middle" to rate(30)), mapOf("top" to rate(4), "middle" to rate(7), "bottom" to rate(3)),
+            ),
+        )
+        val clean = PublicFit.of(m)
+        assertTrue(PublicFit.problems(Json.parse(Json.write(m.toJson()))).size >= 9)
+        assertEquals(emptyList<String>(), PublicFit.problems(Json.parse(Json.write(clean.toJson()))))
+        assertEquals(mapOf("words" to 100), clean.source)
+        val p = clean.spacePlaces!!
+        assertEquals(mapOf("left1:bottom" to 7, "middle:bottom" to 13, "right1:bottom" to 10), p.letterForSpace)
+        assertEquals(emptyMap<String, Int>(), p.spaceForLetter)
+        assertEquals(m.spacePlaces!!.missedAfter, p.missedAfter)
+        assertEquals(listOf(14), p.extraAfter.values.map { it.count }.distinct())
+        assertEquals(listOf(0 to 120, 120 to null), clean.lost.map { it.fromMs to it.toMs })
+        assertEquals(27, clean.lost[0].lost)
+        assertEquals((0.1 + 31 * 0.2) / 32, clean.lost[0].p, 1e-9)
+    }
+
+    @Test
     fun `the committed fit is statistics only and has real data behind it`() {
         val file = File(TestData.resourceDir, TypistModel.RESOURCE)
         assertEquals(emptyList<String>(), FitPrivacy.problems(Json.parse(file.readText(Charsets.UTF_8))))
+        assertEquals("no dates, no thin counts", emptyList<String>(), PublicFit.problems(Json.parse(file.readText(Charsets.UTF_8))))
         val model = TypistModel.read(file)
         assertTrue((model.source["touchPoints"] as Number).toInt() >= 1000)
         assertTrue(model.keyHeight > 1.0)
         assertTrue(model.global.sx in 0.05..0.5 && model.global.sy in 0.05..0.5)
+        assertTrue("with the places of the space slips", model.spacePlaces!!.letterForSpace.isNotEmpty())
+        // The older fit, kept for the gate whose numbers were made with it.
+        assertEquals(emptyList<String>(), FitPrivacy.problems(Json.parse(Json.write(SimTypists.modelOf20261211.toJson()))))
+        assertEquals(4181, (SimTypists.modelOf20261211.source["touchPoints"] as Number).toInt())
     }
 
     @Test

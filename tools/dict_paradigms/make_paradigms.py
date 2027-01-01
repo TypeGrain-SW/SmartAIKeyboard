@@ -114,6 +114,8 @@ SEED_AS_IS = 'form'
 # seeded lexeme. For every lexeme it added about a thousand forms and cost the keyboard 1.2 points of
 # the "space for letter + one slip" eval (50.9% against 52.2%), so the other lexemes keep what they had.
 YO_COMPLETION = True
+# A line "lemma<TAB>new" of adjectives/<lang>.txt: an adjective the morphology does not know (#1044).
+ADJECTIVE_NEW = 'new'
 RARE_GROUP = re.compile('наи|Supr|Cmp2')
 # Uses the list must show of a lexeme, over all its forms, before the forms it lacks are filled in from the
 # morphology, where the second dictionary has them too (#703): "знахарь" brings "знахари", "санкционировать"
@@ -134,7 +136,14 @@ SLIP_TWIN_MIN_LENGTH = 10
 # typed word is often another form; Corrector.Config.spellingSlipRareEnding), and the forms one ending
 # letter apart ("аборигенам", "аборигеном") would add some four thousand words for nothing.
 SLIP_TWIN_ENDING = 4
-# A second dictionary such a form must be in as well, per language: a Hunspell dictionary (word list and
+# The keyboard also puts an unknown word shorter than SLIP_TWIN_MIN_LENGTH right for one vowel written by its
+# sound, when no other word is near (#1122, Corrector.isClearSoundAlike: "дезайн"). The real forms of that
+# kind ("интраверт", "парезы") are too many to add as words: they are only left as typed, with the words of
+# REAL_WORDS_MARKER. These are that rule's letters, length and ending; before a last "ся" the ending is longer.
+SOUND_ALIKE_VOWELS = {'е': 'и', 'и': 'е', 'о': 'а', 'а': 'о'}
+SOUND_ALIKE_MIN_LENGTH = 6
+SOUND_ALIKE_ENDING = 3
+SOUND_ALIKE_REFLEXIVE = 'ся'# A second dictionary such a form must be in as well, per language: a Hunspell dictionary (word list and
 # affix file), pinned by commit and SHA-256, read with spylls (requirements.txt) and kept in CACHE. The
 # morphology dictionary has some misspellings as words ("преумножить", "непреступный", "намериваться"),
 # and a misspelling added would stay as typed. Used only to choose forms: no word of it is copied.
@@ -158,6 +167,8 @@ REAL_WORDS_NOTE = [
     '# dictionary word, and that the second dictionary of the tool lacks: real words or misspellings, so they are',
     '# not added to the dictionary, and the rarer words\' slip rule leaves them as typed (#848). Shared under',
     '# CC BY-SA 4.0 (a later version of the license); see NOTICE.txt.',
+    '# Also every form of 6 to 9 letters it has and the dictionary lacks, one vowel (е/и, о/а) before the last',
+    '# 3 letters from a dictionary word: the rule for one such vowel leaves them as typed (#1122).',
 ]
 # Heads the words of tools/dict_paradigms/as_typed/<lang>.txt, written after the ones found.
 HAND_NOTE = '# Kept by hand in tools/dict_paradigms/as_typed (not OpenCorpora data), copied with its comments:'
@@ -296,6 +307,13 @@ class RussianMorphology:
                 return p
         return None
 
+    def adjective(self, lemma, guess):
+        """A parse of the adjective [lemma]: the dictionary's or, with [guess], one after the words that end alike."""
+        for p in self.morph.parse(lemma):
+            if p.normal_form == lemma and p.tag.POS == 'ADJF' and p.tag == p.normalized.tag and (p.is_known or guess):
+                return p
+        return None
+
     def participle_forms(self, word):
         """[(form, adjective slot, addable)] of the participle paradigm [word] is the masculine nominative
         of ("обновлённый": all cases, numbers and genders of the same voice and tense), each slot named
@@ -410,6 +428,25 @@ def slip_twins(m, words, known, left_out, slips):
     return sorted(out)
 
 
+def sound_alikes(m, words, known, left_out, slips):
+    """The forms of the morphology dictionary, spelt as found and with "е" for "ё", not [known] (folded) nor [left_out], that
+    become one of [words] with one vowel of SOUND_ALIKE_VOWELS changed where the keyboard's rule changes it
+    (#1122). Only the slips the language has in [slips]."""
+    folded = {m.fold(w) for w in words}
+    out = set()
+    for form in m.all_forms():
+        spelling, form = form, m.fold(form)
+        if not SOUND_ALIKE_MIN_LENGTH <= len(form) < SLIP_TWIN_MIN_LENGTH or form in known or form in left_out:
+            continue
+        ending = SOUND_ALIKE_ENDING + (len(SOUND_ALIKE_REFLEXIVE) if form.endswith(SOUND_ALIKE_REFLEXIVE) else 0)
+        for i, ch in enumerate(form[:-ending]):
+            meant = SOUND_ALIKE_VOWELS.get(ch)
+            if meant in slips.get(ch, ()) and form[:i] + meant + form[i + 1:] in folded:
+                out.update((spelling, form))
+                break
+    return out
+
+
 def drop_junk(lang, corpus, second):
     """[corpus] without the words of drop/<lang>.txt (#829, #703): corpus words that are no word, with no
     one word they stand for. A word the second dictionary has, in either case, is never dropped."""
@@ -450,6 +487,25 @@ def yo_words(m, lang, words, left_out):
     wrong = [w for w in out if 'ё' not in w or m.fold(w) not in words or m.fold(w) in left_out]
     if wrong:
         sys.exit(f'{path}: not the "ё" spelling of a word of the list, or in exclude/{lang}.txt: {", ".join(wrong)}')
+    return out
+
+
+def adjective_forms(m, lang):
+    """The forms of the adjectives of adjectives/<lang>.txt (#1044), chosen by use and read by hand: the case forms
+    every adjective has (group None: no short forms, no comparatives), with "е" and with "ё". Stops on a line that
+    is no adjective's lemma, or that the morphology does not know and is not marked ADJECTIVE_NEW."""
+    path = os.path.join(HERE, 'adjectives', f'{lang}.txt')
+    out, wrong = set(), []
+    for lemma, flag in read_pairs(path):
+        p = m.adjective(lemma, flag == ADJECTIVE_NEW)
+        if p is None:
+            wrong.append(lemma)
+            continue
+        for form, _, addable, group in m.forms(p):
+            if addable and group is None:
+                out |= {form, m.fold(form)}
+    if wrong:
+        sys.exit(f'{path}: not the lemma of an adjective the morphology knows: {", ".join(wrong)}')
     return out
 
 
@@ -544,6 +600,7 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
     if lang not in BACKENDS:
         sys.exit(f'{lang}: no morphology backend')
     m = BACKENDS[lang]()
+    adjectives = adjective_forms(m, lang)
     corpus, _ = read_dict(dict_path)
     second = second_dictionary(lang)
     corpus = drop_junk(lang, corpus, second)
@@ -709,6 +766,10 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
     filled = fill_paradigms(m, lexemes, known | {m.fold(w) for w in out}, excluded | misspelt, second, fill_min)
     for word in filled:
         out[word] = max(out.get(word, 0), GENERATED_MIN_COUNT)
+    adjectives = sorted(w for w in adjectives
+                        if w not in exact and w not in out and m.fold(w) not in excluded | misspelt)
+    for word in adjectives:
+        out[word] = GENERATED_MIN_COUNT
     found = slip_twins(m, set(corpus) | set(out), known | {m.fold(w) for w in out}, excluded | misspelt,
                        read_slips(spelling_path(lang)))
     # Only those the second dictionary has too, in either spelling: it writes "е" for "ё".
@@ -722,10 +783,13 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
     yo = [w for w in yo_words(m, lang, exact | set(out), excluded) if w not in exact and w not in out]
     for word in yo:
         out[word] = GENERATED_MIN_COUNT
+    alike = sound_alikes(m, set(corpus) | set(out), known | {m.fold(w) for w in out}, excluded | misspelt,
+                         read_slips(spelling_path(lang)))
+    real_words = sorted(alike | set(real_words))
     if verbose:
         print(f'{lang}: {len(corpus)} corpus words, {len(lexemes)} lexemes, derivation ratio {ratio:.3f} '
               f'({len(ratios)} pairs, {derived} derived lexemes added), {len(seeds)} seeds, '
-              f'{len(filled)} forms filling paradigms, '
+              f'{len(filled)} forms filling paradigms, {len(adjectives)} forms of adjectives, '
               f'{len(twins)} real forms one spelling slip from a word, {len(real_words)} more left as typed; '
               f'{len(yo)} words with their "ё"; '
               f'{len(out)} forms to add', file=sys.stderr)

@@ -163,6 +163,19 @@ class BlockedWordsTest {
     }
 
     @Test
+    fun `the log hides a word as any language reads it, in every case (#1110)`() {
+        for (written in listOf("Irmak", "ırmak")) {
+            val list = BlockedWords.of(emptyList(), listOf(written))
+            for (typed in listOf("ırmak", "Irmak", "IRMAK")) {
+                assertEquals("$written: $typed", "*****", list.mask(typed))
+                assertEquals("$written: $typed", "***", list.mask(typed.take(3), prefixes = true))
+                assertTrue("$written: $typed", list.startsWord(typed.take(2)) && list.beginsWithWord(typed + "lar"))
+            }
+        }
+        assertFalse("not in the list of another word", "Irmak" in BlockedWords.of(emptyList(), listOf("ırmak")))
+    }
+
+    @Test
     fun `an empty list matches nothing and the words never show in its text`() {
         assertTrue(BlockedWords.of(emptyList()).isEmpty)
         assertFalse("damn" in BlockedWords.EMPTY)

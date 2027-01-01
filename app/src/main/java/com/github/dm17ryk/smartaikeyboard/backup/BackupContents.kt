@@ -106,6 +106,8 @@ object BackupContents {
                 TypingPrefs.KEY_LANGUAGES to STRING,
                 TypingPrefs.KEY_LANGUAGE_LAYOUTS to STRING,
                 TypingPrefs.KEY_SHARED_PAGE to BOOLEAN,
+                TypingPrefs.KEY_MODE_UPRIGHT to STRING,
+                TypingPrefs.KEY_MODE_SIDEWAYS to STRING,
                 TypingPrefs.KEY_ONE_HANDED to STRING,
                 TypingPrefs.KEY_ONE_HANDED_SIDE to STRING,
                 TypingPrefs.KEY_CLIPBOARD to BOOLEAN,
@@ -138,7 +140,8 @@ object BackupContents {
         ),
         EmojiPrefs.FILE to Include(mapOf(EmojiPrefs.RECENT to STRING, EmojiPrefs.TONES to STRING)),
         // The user's Never suggest words (#45), one per line: the user's own list, kept out of Android backup.
-        NeverSuggest.FILE to Include(mapOf(NeverSuggest.KEY_WORDS to STRING)),
+        // An older version reads only KEY_WORDS and skips the words as written (#1110), a key it does not know.
+        NeverSuggest.FILE to Include(mapOf(NeverSuggest.KEY_WORDS to STRING, NeverSuggest.KEY_WRITTEN to STRING)),
         StylePanelController.OWN_PREFS to Leave("instructions typed in Fix & style: private text, also kept out of Android backup"),
         ArtChoices.FILE to Leave("picture art's choices per app name the apps used; kept out of Android backup"),
         AppLanguages.FILE to Leave("the language of each app names the apps used; kept out of Android backup"),

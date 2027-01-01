@@ -148,6 +148,29 @@ class SplitCorrectionTest {
     }
 
     @Test
+    fun `nor is it dropped in a pair that is not frequent (#414)`() {
+        assertAuto(ru, "я вызову", "яввзову", BigramModel.START) // в for ы; was "вызову"
+        assertAuto(ru, "и луной", "илуноц", "солнцем") // the slip at the end
+        assertAuto(ru, "новостью о", "ноаостьюо", "удивлён") // the letter after the word
+        assertAuto(en, "a traveller", "atravellrr", "of")
+        // Three readings are close: none goes in, and the two words are on the strip.
+        val r = ru.correct("вдорогк", BigramModel.START)
+        assertNull(r.toString(), r.autoCorrection)
+        assertTrue(r.toString(), r.suggestions.any { it.text == "в дороге" })
+    }
+
+    @Test
+    fun `two slips in a pair that is not frequent are read (#414)`() {
+        assertAuto(en, "this flower", "tjisglower", BigramModel.START) // a near key in each word
+        assertAuto(en, "will answer", "willvsnswer", "i") // a letter for the space and a near key
+        val r = ru.correct("этусчоду", BigramModel.START) // too many errors to go in without the touches
+        assertEquals(r.toString(), "эту воду", r.suggestions.first().text)
+        assertNull(r.toString(), r.autoCorrection)
+        // Two words the pair data does not have together are no reading of so many slips.
+        assertAuto(ru, null, "самамвыздлравливай", BigramModel.START)
+    }
+
+    @Test
     fun `one long unknown word is not read as three (#414)`() {
         assertAuto(ru, null, "автоинспекция")
         assertAuto(en, null, "pupusas")
@@ -174,6 +197,31 @@ class SplitCorrectionTest {
         assertAuto(ru, null, "поесть", BigramModel.START)
         assertAuto(ru, null, "тесть", BigramModel.START)
         assertAuto(en, null, "tithe")
+    }
+
+    @Test
+    fun `a frequent pair typed right but for the space does not lose to a word with a far key (#1062)`() {
+        for (previous in listOf(null, BigramModel.START, "говорит", "и", "были")) {
+            val r = ru.correct("теже", previous)
+            assertEquals("$previous: $r", "те же", r.autoCorrection)
+        }
+        // Every key hit in its middle, as in the log.
+        assertEquals("те же", ru.correct("теже", BigramModel.START, List(4) { Touch(0f, 0f) }).autoCorrection)
+        for (previous in listOf(BigramModel.START, "и")) assertEquals("та же", ru.correct("таже", previous).autoCorrection)
+        for (word in listOf("тоже", "туже")) assertNull(word, ru.correct(word, BigramModel.START).autoCorrection)
+        assertEquals("same thing", en.correct("samething", "is").autoCorrection)
+        assertEquals("האם כל", he.correct("האםכל", "על").autoCorrection)
+        // A spelling slip is no far key, and a pair that is not a frequent one leaves the word alone.
+        assertEquals("нибудь", ru.correct("небудь", "как").autoCorrection)
+    }
+
+    @Test
+    fun `a frequent pair one near key away is offered where the word needs a farther key (#1062)`() {
+        for (previous in listOf(null, BigramModel.START, "и")) {
+            val r = ru.correct("теде", previous)
+            assertEquals("$previous: $r", "тебе", r.autoCorrection)
+            assertEquals("$previous: $r", "те же", r.suggestions[1].text)
+        }
     }
 
     @Test
@@ -412,6 +460,18 @@ class SplitCorrectionTest {
         }
     }
 
+    /** "линуксах" is a form of "линукс" the dictionary lacks: how common its ending is after "в" tells there (#1116). */
+    @Test
+    fun `a one-letter word glued onto a form the dictionary lacks is not dropped (#1116)`() {
+        val ru = TestData.corrector("ru")
+        for (previous in listOf(null, BigramModel.START, "и", "работает")) {
+            assertEquals("after $previous", "в линуксах", ru.correct("влинуксах", previous).autoCorrection)
+        }
+        assertEquals("В линуксах", ru.correct("Влинуксах", BigramModel.START).autoCorrection)
+        assertEquals("к линуксам", ru.correct("клинуксам", "привык").autoCorrection)
+        // An ending that does not follow the letter: a stray press, as before.
+        assertEquals("линуксах", ru.correct("клинуксах", "в").autoCorrection)
+    }
     @Test
     fun `a stray letter before a word is still taken out (#1002)`() {
         // "ы" and "п" are no words of their own; "и" is next to "м", and "а" typed twice is one key.

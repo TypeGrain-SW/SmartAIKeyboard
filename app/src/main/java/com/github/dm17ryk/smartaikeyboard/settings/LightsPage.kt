@@ -32,6 +32,10 @@ fun lightsPage(host: SettingsHost): PageContent {
     val lightSlider = ctx.slider(R.string.lights_light_brightness, KeyboardStyle.LIGHT_RANGE, start.lightPct, "%") {
         host.update(host.style.copy(lightPct = it))
     }
+    // Only for an effect that moves (#51); the cards above show the speed at once.
+    val speedSlider = ctx.slider(R.string.lights_effect_speed, KeyboardStyle.LIGHT_SPEED_RANGE, start.lightSpeedPct, "%", step = KeyboardStyle.LIGHT_SPEED_STEP) {
+        host.update(host.style.copy(lightSpeedPct = it))
+    }
 
     val strength = ctx.slider(R.string.lights_reflection_strength, LightingStyle.PCT_RANGE, start.lighting.reflectionPct, "%") { v -> set { it.copy(reflectionPct = v) } }
     val swatches = SwatchGridView(ctx, PressColors.SWATCHES, PressColors.SWATCH_NAMES) { i -> set { it.copy(pressSwatch = i, pressFrom = PressFrom.SWATCH) } }
@@ -59,6 +63,7 @@ fun lightsPage(host: SettingsHost): PageContent {
         addView(ctx.section(R.string.lights_section_rgb))
         addView(ctx.twoColumns(cards))
         addView(lightSlider)
+        addView(speedSlider)
 
         addView(ctx.section(R.string.lights_section_reflections))
         addView(ctx.switch(R.string.lights_reflections, start.lighting.reflections) { on -> set { it.copy(reflections = on) } })
@@ -75,10 +80,12 @@ fun lightsPage(host: SettingsHost): PageContent {
     // The sliders follow the style too, so they stay true if it changes from elsewhere.
     fun sync(s: KeyboardStyle) {
         val l = s.lighting
-        previews.forEach { (v, e) -> v.theme = s.theme; v.chosen = e == s.lights }
+        previews.forEach { (v, e) -> v.theme = s.theme; v.chosen = e == s.lights; v.speedPct = s.lightSpeedPct }
         backlightSlider.setSlider(l.backlightPct)
         functionSlider.setSlider(l.functionLegendPct)
         lightSlider.setSlider(s.lightPct)
+        speedSlider.setSlider(s.lightSpeedPct)
+        speedSlider.visibility = if (s.lights.moves) View.VISIBLE else View.GONE
         strength.setSlider(l.reflectionPct)
         strength.setEnabledAll(l.reflections)
         pressGroup.forEach { it.setEnabledAll(l.pressColor) }
