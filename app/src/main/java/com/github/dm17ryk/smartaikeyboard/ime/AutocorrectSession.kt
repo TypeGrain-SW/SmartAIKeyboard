@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.layout.Accents
+import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
 import java.lang.Character.UnicodeScript
 
 /** The editor the keyboard types into (an InputConnection in the app, a fake in tests). */
@@ -143,6 +144,7 @@ class AutocorrectSession(
             field = value
             // What waits for the dictionary is still checked, but never learned, also when this is on again later (#1003).
             if (!value) waiting.forEach { it.learn = false }
+            if (!value) typedAt = null
         }
 
     /**
@@ -190,6 +192,16 @@ class AutocorrectSession(
      * word finished while the corrector loaded is reported once it is checked ([onCorrectorReady]).
      */
     var onCommitted: (CommittedWord) -> Unit = {}
+
+    /** Where a word typed now counts for My typing (#1179); null where nothing is counted. Asked once a word, as it begins. */
+    var countsIn: () -> TypingCounts.Mark? = { null }
+
+    /**
+     * Where the word being typed, or the last one, was begun ([countsIn]); during [onCommitted] that of the word reported. It
+     * goes with the word: another page, field or dictionary that comes before the word is done does not change it. Null for a word picked up again: its letters may be the keyboard's.
+     */
+    var typedAt: TypingCounts.Mark? = null
+        private set
 
     /** The last word number given ([takeWordId]). */
     private var lastWordId = 0
@@ -573,9 +585,9 @@ class AutocorrectSession(
      * A word finished while the corrector loaded ([Previous.late]), or after one that was, not checked yet
      * (#641). [entry]: a word put in after one that waits (a pick, a part of an address) is reported for learning
      * after it, in the text's order. [learn]: false once the field was private, in between too ([learningEnabled]).
-     * [around]: what stood before it, which tells its language ([languageOf], #979).
+     * [around]: what stood before it, which tells its language ([languageOf], #979). [typedAt]: where it was typed (#1179).
      */
-    private class Waiting(val word: Previous, val entry: CommittedWord?, var learn: Boolean, val around: WordBefore) {
+    private class Waiting(val word: Previous, val entry: CommittedWord?, var learn: Boolean, val around: WordBefore, val typedAt: TypingCounts.Mark?) {
         /** The wrong prefix before the word (#1168): put right after the check, if no word was typed after it, so one undo has both. */
         var prefix: WaitingPrefix? = null
     }
@@ -986,6 +998,7 @@ class AutocorrectSession(
         spaceDue = false
         val fresh = word.isEmpty()
         val picked = if (fresh) pickUpWord() else 0
+        if (fresh) typedAt = if (picked == 0) countsIn() else null
         if (fresh) begunUnread = readsCut()
         if (fresh && picked == 0) {
             this.autoCapital = autoCapital && sentenceStartsAtCursor()
@@ -1487,6 +1500,7 @@ class AutocorrectSession(
         if (selected ?: target.hasSelection()) return false
         val picked = pickUpWord(checkSelection = selected == false)
         if (picked == 0) return false
+        typedAt = null
         word.setLength(word.length - 1)
         touches.removeAt(touches.lastIndex)
         target.composeBefore(picked, word)
@@ -1674,6 +1688,7 @@ class AutocorrectSession(
         inEmail = false
         begunUnread = false
         typedIn = null
+        typedAt = null
         onWordChanged("")
     }
 
@@ -2202,9 +2217,11 @@ class AutocorrectSession(
         val elsewhere = ArrayList<Previous>() // those of another language, typed on the wrong page (#978)
         fun startOf(i: Int) = starts[i - first]
         fun gapAfter(i: Int) = before.substring(startOf(i) + words[i].word.committed.length, if (i < words.lastIndex) startOf(i + 1) else before.length)
+        val typedLast = typedAt
         for ((i, w) in words.withIndex()) {
             val p = w.word
             val late = p.late
+            typedAt = w.typedAt
             if (late == null) {
                 around = w.around
                 entered[i] = report(w)
@@ -2279,6 +2296,7 @@ class AutocorrectSession(
             }
             now[i] = now[i].copy(committed = out, said = if (answer != null) reading?.saidIn(answer.part) else said, lang = answer?.part?.lang)
         }
+        typedAt = typedLast
         // A word of another language is never joined with the next one, nor are the words before it (#978).
         val after = previousWords.indexOfLast { p -> elsewhere.any { it === p } } + 1
         previousWords = previousWords.drop(after).map { p -> words.indexOfFirst { it.word === p }.let { if (it >= 0) now[it] else p } }
@@ -2383,16 +2401,19 @@ class AutocorrectSession(
             startOfSentence = late.context == BigramModel.START, unread = late.unread, pickedUp = late.pickedUp)
         // The learner asks for its language now: by the words before this one, not by those before the word at the cursor.
         val atCursor = around
+        val typedLast = typedAt
+        typedAt = w.typedAt
         around = w.around.takeIf { late == null || it.langs.isNotEmpty() }
             ?: WordBefore(null, null, null, languagesNow()?.ofAll(w.around.words).orEmpty(), w.around.words)
         entry?.let(onCommitted)
         around = atCursor
+        typedAt = typedLast
         return entry != null
     }
 
     /** [p] waits for its check, or its [entry] for the words before it; the oldest goes when too many do. */
     private fun addWaiting(p: Previous, entry: CommittedWord?, learn: Boolean = learningEnabled) {
-        waiting = waiting + Waiting(p, entry, learn, around)
+        waiting = waiting + Waiting(p, entry, learn, around, typedAt)
         if (waiting.size <= MAX_WAITING) return
         val oldest = waiting.first()
         waiting = waiting.drop(1)
@@ -2404,7 +2425,9 @@ class AutocorrectSession(
      * waited has an entry of its own to replace; words before them that wait are reported first (#641).
      */
     private fun commitJoined(entry: CommittedWord, parts: Int, p: Previous) {
-        val learn = waiting.takeLast(parts).all { it.learn }
+        val joined = waiting.takeLast(parts)
+        val learn = joined.all { it.learn }
+        if (joined.any { it.typedAt == null }) typedAt = null // one of them does not count, so the word they make does not
         waiting = waiting.dropLast(parts)
         when {
             waiting.isNotEmpty() -> addWaiting(p, entry, learn && learningEnabled)
@@ -2417,7 +2440,7 @@ class AutocorrectSession(
         val last = waiting.lastOrNull() ?: return
         val mark = last.word.late?.mark ?: return
         if (mark != "\"" && !(mark.length == 1 && mark[0] in APOSTROPHES)) return
-        waiting = waiting.dropLast(1) + Waiting(last.word.copy(late = null), entry = null, last.learn, last.around)
+        waiting = waiting.dropLast(1) + Waiting(last.word.copy(late = null), entry = null, last.learn, last.around, last.typedAt)
     }
 
     /** [hasUncheckedMark] for the language [word] is typed in; while its dictionary loads, for any on the phone. */
