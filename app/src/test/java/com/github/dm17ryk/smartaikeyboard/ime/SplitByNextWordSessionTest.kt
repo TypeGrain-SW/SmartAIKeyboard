@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -235,5 +236,42 @@ class SplitByNextWordSessionTest {
         for ((lang, text) in listOf("en" to "over the smartwatchband is ", "ru" to "мне кому незадолго до ", "he" to "מעט יירד גשם ", "he" to "שאלתי מיזה הוא ")) {
             assertEquals(text, typed(lang, text))
         }
+    }
+
+    @Test
+    fun `a word typed with a capital inside a sentence is never split by the next word (#414)`() {
+        for (text in listOf("Шевроле Сильверадо конца ", "Шевроле Сильверадо белого ", "многое Значатв политических ")) {
+            assertEquals(text, typed("ru", text))
+        }
+    }
+
+    @Test
+    fun `a split refused on Space whatever its lead is not made by the next word (#414)`() {
+        for (text in listOf("шевроле сильверадо конца ", "шевроле сильверадо белого ")) assertEquals(text, typed("ru", text))
+    }
+
+    @Test
+    fun `a split taken back is not made again, in this field or the next (#414)`() {
+        val c = TestData.corrector("ru").also { it.personal = PersonalModel("ru") }
+        val learner = FinalEditLearner { c }
+        val editor = Editor()
+        val s = AutocorrectSession(editor) { c }
+        s.onCommitted = { learner.onCommitted(it) }
+        s.onUndone = { restored, word, after -> learner.onUndone(restored, word, after) }
+        s.rejectedHere = learner::rejectedHere
+        s.onTakenBack = learner::takenBack
+        fun type(text: String) { for (ch in text) if (ch == ' ') s.onSpace() else s.onLetter(ch.toString()) }
+        type("многое значатв политических ")
+        assertEquals("многое значат в политических ", editor.toString())
+        s.onBackspace { editor.deleteBefore(1) }
+        type(" многое значатв этих ")
+        assertEquals("the same field, another next word", "многое значатв политических многое значатв этих ", editor.toString())
+        learner.finish(editor.toString())
+        editor.deleteBefore(editor.toString().length)
+        learner.newField()
+        s.reset()
+        s.fieldStarted()
+        type("многое значатв этих ")
+        assertEquals("the next field", "многое значатв этих ", editor.toString())
     }
 }

@@ -225,7 +225,7 @@ class ContextEvalTest {
      */
     @Test
     fun splitUnknownByNextWord() {
-        for ((lang, least) in listOf("en" to 30, "ru" to 70, "he" to 140)) {
+        for ((lang, least) in listOf("en" to 25, "ru" to 55, "he" to 110)) {
             val c = TestData.corrector(lang)
             val lexicon = TestData.lexicon(lang)
             val slots = ArrayList<Triple<String, String, String>>()
@@ -247,10 +247,15 @@ class ContextEvalTest {
             val harmed = ArrayList<String>()
             val right = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8).map { it.trim().lowercase() }
                 .filter { it.length > 1 && it.all(Char::isLetter) && !lexicon.contains(it) }
+            // Each before the words that most often follow another, in the place of a word of a sentence, and with a capital too.
+            val common = slots.groupingBy { it.third }.eachCount().entries.sortedByDescending { it.value }.take(COMMON_NEXT_WORDS).map { it.key }
             for (word in right) {
                 val (previous, _, next) = slots[rnd.nextInt(slots.size)]
-                val r = c.correct(word, previous)
-                if (r.autoCorrection == null && c.splitBack(word, previous, next, r)?.made == true) harmed += "$previous [$word] $next"
+                for (typed in setOf(word, word.replaceFirstChar(Char::uppercase))) {
+                    val r = c.correct(typed, previous)
+                    if (r.autoCorrection != null) continue
+                    (common + next).firstOrNull { c.splitBack(typed, previous, it, r)?.made == true }?.let { harmed += "$previous [$typed] $it" }
+                }
             }
             println("SPLIT UNKNOWN BY NEXT WORD %s: glued pairs kept %d, then split right %d, wrong %d; right words split %d of %d %s".format(
                 lang, kept, fixed, wrong, harmed.size, right.size, harmed.take(5)))
@@ -405,6 +410,7 @@ class ContextEvalTest {
         const val MAX_GLUED_PCT = 0.5
         /** Dictionary words of the eval sentences, typed right, that a split by the next word may break (#190). */
         const val MAX_SPLIT_BY_NEXT_WORD = 0
+        const val COMMON_NEXT_WORDS = 30
         const val NEAR_SPACE = 2.0 // same reach as the corrector's letters "above the space bar"
         val WORD = Regex("\\p{L}+")
     }
