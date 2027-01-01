@@ -8,6 +8,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 
 /** The engine's core (#998) with fake models: the order of events, cancel, unloading, errors, silence, long speech. */
 class OwnSpeechTest {
@@ -46,6 +50,23 @@ class OwnSpeechTest {
     private fun assertTold(vararg events: String) = assertEquals(events.toList(), told)
 
     // ------------------------------------------------------------------ the order of events
+
+    @Test
+    fun `a hum under the speech is taken out before a piece is looked for and recognized`() {
+        // 50 Hz, four times as loud as the voice: GigaAM's detector found no speech under such a hum (#1221).
+        val sound = FloatArray(SAMPLE_RATE) { 0.4f * wave(50, it) + 0.1f * wave(500, it) }
+        val listening = listen(afterPause)
+        listening.say(Sound.silence(500), sound)
+        listening.finishNow()
+        val piece = loader.pieces.single()
+        fun strength(hz: Int) = hypot(
+            piece.indices.sumOf { (piece[it] * wave(hz, it)).toDouble() },
+            piece.indices.sumOf { (piece[it] * cos(2 * PI * hz * it / SAMPLE_RATE)) },
+        )
+        assertTrue("the hum is still there", strength(50) < strength(500) / 2)
+    }
+
+    private fun wave(hz: Int, at: Int) = sin(2 * PI * hz * at / SAMPLE_RATE).toFloat()
 
     @Test
     fun `after a pause the text comes, and the next piece begins with the next speech`() {

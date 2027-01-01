@@ -98,3 +98,12 @@ noises at 20 to 0 dB, one list a condition for the same bench.
 
 Cafe and street noise: `PCAFETER` and `STRAFFIC` (first channel) from
 [DEMAND](https://zenodo.org/records/1227121) (CC BY 4.0). Nothing of the recordings is in the repository.
+
+## Many voices and music
+
+`voices.py fetch` takes one session each of many speakers of [VoxForge](http://www.voxforge.org) (GPL v3, no account):
+English with its accents, Russian with its regions. `voices.py count` gives the wrong words by gender, age and accent.
+No Hebrew set with women was found that needs no account and says its licence.
+
+Music as a noise (`noise=music:<WAV>` of `noise_check.py`): Satie, Gymnopédie 2 played by Michael Laucke, and Bach, the
+first prelude for cello, both public domain from Wikimedia Commons.

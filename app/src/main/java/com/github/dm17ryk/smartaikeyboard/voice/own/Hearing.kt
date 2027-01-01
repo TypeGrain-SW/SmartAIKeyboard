@@ -157,6 +157,7 @@ internal class PauseHearing(
     private val tell: (SpeechEvent) -> Unit,
 ) : Hearing {
     private val blocks = Blocks(SpeechDetector.WINDOW)
+    private val lowCut = LowCut()
     private val own = SoundAlikes(hints)
     private val quiet = Quiet(tell)
     private val pieces = Pieces(model.detector, began = { tell(SpeechEvent.Began) }, piece = ::recognize)
@@ -165,7 +166,7 @@ internal class PauseHearing(
         model.detector.reset()
     }
 
-    override fun add(samples: FloatArray) = blocks.add(samples, ::hear)
+    override fun add(samples: FloatArray) = blocks.add(lowCut.next(samples), ::hear)
 
     private fun hear(window: FloatArray) {
         if (isOver()) return
