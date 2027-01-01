@@ -1746,7 +1746,7 @@ class LlmKeyboardService : InputMethodService() {
         cursorWord = null
         editedSinceReport = false
         pickedCursor = -1
-        session.reset()
+        if (restarting) session.restarted() else session.reset()
         startLearnerField(attribute, restarting)
         lateCheckDue = false // the words it was for belong to the field before
         slideStart = null
@@ -1784,6 +1784,7 @@ class LlmKeyboardService : InputMethodService() {
         val key = FieldKey.of(info)
         val sameField = restarting && key != null && key == fieldKey
         fieldKey = key
+        session.fieldOf(info?.packageName)
         if (sameField) return
         DebugLog.fieldStarted() // an address half typed in the last field does not go on here; a restart of the same field keeps it (#662)
         learner.finish(fieldText)

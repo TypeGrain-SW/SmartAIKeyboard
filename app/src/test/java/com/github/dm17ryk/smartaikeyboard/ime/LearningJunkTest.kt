@@ -253,6 +253,45 @@ class LearningJunkTest {
         assertEquals("что и что и что и ", editor.toString())
     }
 
+    /** The correction deleted after a restart of the field, and the word typed again. */
+    private fun typeAgainOverRestart() {
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+        session.restarted()
+        repeat("клавиатура ".length) { session.onBackspace { editor.deleteBefore(1) } }
+        session.restarted()
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+    }
+
+    @Test
+    fun `a word typed again over a restart is corrected again after some minutes (#1230)`() {
+        var time = 0L
+        session.clock = { time }
+        typeAgainOverRestart()
+        send()
+        session.fieldStarted()
+        time += AutocorrectSession.TYPED_AGAIN_MS - 1
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+        send()
+        session.fieldStarted()
+        time += AutocorrectSession.TYPED_AGAIN_MS
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
+
+    @Test
+    fun `where nothing is learned a word typed again is forgotten with the field (#1230)`() {
+        session.learningEnabled = false
+        typeAgainOverRestart()
+        session.reset()
+        session.fieldStarted()
+        learner.newField()
+        editor.text.setLength(0)
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
     /** The cursor put into the "и", and "т" picked from its strip. */
     @Test
     fun `a word picked back over its correction is not corrected again (#918)`() {

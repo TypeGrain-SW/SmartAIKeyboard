@@ -552,7 +552,28 @@ class AutocorrectSession(
         undoneBehind.clear()
         unsplitHere.clear()
         forgetPrefixes()
+        if (!learningEnabled) forgetTypedAgain()
+    }
+
+    /**
+     * A field of [app] starts: what was typed again in place of its correction holds over a restart and in the next fields
+     * of the same app, for [TYPED_AGAIN_MS] (#1230). In memory only, and nothing is kept of a field that learns nothing.
+     */
+    fun fieldOf(app: String?) {
+        if (app == null || app != typedAgainApp) forgetTypedAgain()
+        typedAgainApp = app
+    }
+
+    private fun forgetTypedAgain() {
         fixedHere.clear()
+        meant.clear()
+    }
+
+    /** The app restarted the field: [reset], but a correction the user is deleting to type its word again is still known (#1230). */
+    fun restarted() {
+        val over = (if (word.isNotEmpty()) madeOver else erased) ?: overAtRestart
+        reset()
+        overAtRestart = over
     }
 
     /**
@@ -726,8 +747,16 @@ class AutocorrectSession(
     /** The corrections behind an elided part that were undone in this field (#410): these words have no journal entry to tell. */
     private val undoneBehind = HashSet<Pair<String, String>>()
 
-    /** The corrections made in this field, typed to put in, in lower case: for a word typed again in place of its correction ([typedAgain]). */
-    private val fixedHere = HashMap<String, String>()
+    /** A correction that put [auto] in, at [at] by the [clock]. */
+    private class Fixed(val auto: String, val at: Long)
+    /** The corrections made in this app of late, by the word typed, in lower case: for a word typed again in place of its correction ([typedAgain]). */
+    private val fixedHere = HashMap<String, Fixed>()
+    /** The words typed again in place of their corrections, in lower case, and when they last were (#1230). */
+    private val meant = HashMap<String, Long>()
+    /** The app [fixedHere] and [meant] are of. */
+    private var typedAgainApp: String? = null
+    /** [madeOver] or [erased] as the app restarted the field, for the word typed or picked up next. */
+    private var overAtRestart: String? = null
     /** The word in the text that the word being typed is made from, letters deleted from its end, all of them too (#918); null for a new word. */
     private var madeOver: String? = null
     /** [madeOver] of the word whose last letter Backspace has just taken, for the word typed next in its place. */
@@ -736,9 +765,17 @@ class AutocorrectSession(
     /**
      * The user deleted the correction [auto] of [typed] and typed the same word again: it was meant, so it stays (#918).
      * An undo tells the same ([rejectedHere]), but it is gone once something is typed after the correction.
+     * Once typed again it holds for every other word, as after an undo (#1078); a capital still may go in.
      */
-    private fun typedAgain(typed: String, auto: String): Boolean =
-        madeOver?.lowercase() == auto.lowercase() && fixedHere[typed.lowercase()] == auto.lowercase()
+    private fun typedAgain(typed: String, auto: String): Boolean {
+        val word = typed.lowercase()
+        val other = auto.lowercase()
+        if (word != other && meant[word].let { it != null && ofLate(it) }) return true
+        return madeOver?.lowercase() == other && fixedHere[word].let { it != null && it.auto == other && ofLate(it.at) }
+    }
+
+    private fun ofLate(at: Long): Boolean = clock() - at < TYPED_AGAIN_MS
+
     /** The word being typed is all there is, by the text around it: no part of an address, an identifier or a longer word (#908). */
     val wordStandsAlone: Boolean get() = !inAddress && !inIdentifier && !attached && !beforeLetters && !begunUnread
     /**
@@ -1163,8 +1200,9 @@ class AutocorrectSession(
         inAddress = head != null && isAddressHead(head)
         inEmail = head != null && AddressToken.isAddress(head)
         pickedUp = existing
-        madeOver = existing ?: erased
+        madeOver = if (existing == null) erased ?: overAtRestart else overAtRestart?.takeIf { it.startsWith(existing) } ?: existing
         erased = null
+        overAtRestart = null
         if (existing == null) return 0
         // Typed again: it waits anew once finished (#641).
         if (waiting.lastOrNull()?.word?.committed == existing) waiting = waiting.dropLast(1)
@@ -1843,9 +1881,12 @@ class AutocorrectSession(
         val waits = behind == null && (answer?.part?.corrector ?: c)?.elidedParts?.contains(typed.lowercase()) != true
         if (apostrophe != null && waits && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
-        if (auto != null) fixedHere[typed.lowercase()] = auto.lowercase()
+        if (auto != null) fixedHere[typed.lowercase()] = Fixed(auto.lowercase(), clock())
         // It holds for the rest of the field, as after an undo (#1078).
-        else if (result?.autoCorrection?.let { typedAgain(typed, it) } == true) onTakenBack(typed)
+        else if (result?.autoCorrection?.let { typedAgain(typed, it) } == true) {
+            onTakenBack(typed)
+            meant[typed.lowercase()] = clock()
+        }
         val out = fixedFragment ?: auto ?: typed
         val id = takeWordId()
         // A part of an e-mail address carries the log's address flag (#742): the keyboard then knows the field holds one. A link,
@@ -2736,6 +2777,8 @@ class AutocorrectSession(
         private val STRAY_SCRIPTS = setOf(UnicodeScript.CYRILLIC, UnicodeScript.HEBREW)
         /** How far back the text glued before a word is read to tell whether it is an address (#411). */
         private const val ADDRESS_LOOKBACK = 64
+        /** How long a word typed again in place of its correction is left alone in the same app (#1230). */
+        internal const val TYPED_AGAIN_MS = 5 * 60_000L
         /** Characters that glue words into an identifier, a user name, an address or a path (#370). */
         private const val IDENTIFIER_GLUE = "_@＠﹫/\\"
         /** The longest contraction ending: "m", "s", "t", "d", "re", "ve", "ll". */
