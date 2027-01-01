@@ -58,7 +58,7 @@ class MixedMessagesEvalTest {
 
     @Test
     fun `typed by the newer fit they are no worse than today either`() {
-        val problems = worse(measure(SEEDS, print = false, fit = SimTypists.model), today(TODAY_NEWER_FIT))
+        val problems = worse(measure(SEEDS, print = false, fit = SimTypists.modelOf20261231), today(TODAY_NEWER_FIT))
         assertTrue("worse than today by more than the noise:\n" + problems.joinToString("\n"), problems.isEmpty())
     }
 
@@ -107,7 +107,7 @@ class MixedMessagesEvalTest {
     fun `measure the noise (opt in)`() {
         val groups = System.getenv("MIXED_GROUPS")?.toIntOrNull()
         assumeTrue("set MIXED_GROUPS to a number of seed groups", groups != null)
-        val fit = if (System.getenv("MIXED_NEWER_FIT") == null) SimTypists.modelOf20261211 else SimTypists.model
+        val fit = if (System.getenv("MIXED_NEWER_FIT") == null) SimTypists.modelOf20261211 else SimTypists.modelOf20261231
         val runs = (0 until groups!!).map { g -> measure(SEEDS.map { it + g * SEEDS.count() }, print = false, fit) }
         println("MIXED TODAY: the numbers of the first group, ± the margin from $groups groups of ${SEEDS.count()} seeds")
         for ((row, first) in runs.first()) println(row + " | " + first.entries.joinToString(" | ") { (metric, share) ->
@@ -309,7 +309,7 @@ class MixedMessagesEvalTest {
             frozen he-en late page | page-other 4.62 ±1.85
         """
 
-        /** As [TODAY], typed by the newer fit (typist_fitted.json) on 2026-12-31, with the margins from 16 groups of [SEEDS]. */
+        /** As [TODAY], typed by the newer fit ([SimTypists.modelOf20261231]) on 2026-12-31, with the margins from 16 groups of [SEEDS]. */
         val TODAY_NEWER_FIT = """
             alone en | fixed 83.61 ±3.32 | broken 0.07 ±0.08
             alone he | fixed 70.11 ±3.57 | broken 0.28 ±0.18
