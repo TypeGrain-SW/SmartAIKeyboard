@@ -270,7 +270,7 @@ fun registerSimTool(name: String, testMethod: String, what: String, paths: List<
         settings.forEach { p -> (findProperty(p) as String?)?.let { systemProperty(p, it) } }
         if (testMethod == "simulate") systemProperty("simRun", "true")
     }
-registerSimTool("fitTypist", "fitTypist", "Fits the simulated typist to Debug-mode logs (-PsimLogs=<dir>).", listOf("simLogs", "simFitOut", "simFitReport", "simOlderLogs"), emptyList())
+registerSimTool("fitTypist", "fitTypist", "Fits the simulated typist to Debug-mode logs (-PsimLogs=<dir>).", listOf("simLogs", "simFitOut", "simFitReport"), listOf("simOlderLogs"))
 registerSimTool("simulate", "simulate", "Runs the typing simulator (-PsimLangs, -PsimProfile, -PsimSeed, -PsimSentences, -PsimShapes, -PsimFit, -PsimTexts, -PsimThreads).", listOf("simFit", "simTexts"), listOf("simLangs", "simProfile", "simSeed", "simSentences", "simShapes", "simThreads"))
 
 /**
