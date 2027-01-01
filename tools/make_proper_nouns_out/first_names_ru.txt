@@ -166,7 +166,7 @@
 Андрюшей	0	0	-	-	sure	name	Андрюша
 Андрюши	0	0	-	-	sure	name	Андрюша
 Андрюшу	0	0	-	-	sure	name	Андрюша
-Ане	3	0	ана (NOUN) 1943	-	sure	name	Аня
+Ане	3	0	ана (NOUN) 1943	а не 391.7 / 109.0	-	left out: a slip of "а не" more often than meant	Аня
 Аней	2	0	-	юаней 0.3 / 63.6	sure	name	Аня
 Ани	2	0	-	пани 5.1 / 104.2	sure	name	Аня
 Анна	77	0	-	-	-	listed by another rule	Анна

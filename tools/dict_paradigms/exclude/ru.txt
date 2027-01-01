@@ -1125,3 +1125,10 @@
 частушкой
 # Found by the tests: "платёжкой" holds back the slip "платёжеой" of "платёжной" (FormNearWordTest).
 платежкой
+# The forms issue #1213 names, each two words with the space missed ("а не", "вы будете", "не нужны"). Rule: a form older
+# than that of #788 is left out for its missed space only when it is no word or #1213 names it; every real word stays.
+ане
+выбудете
+ненужны
+ненужна
+ненужен
