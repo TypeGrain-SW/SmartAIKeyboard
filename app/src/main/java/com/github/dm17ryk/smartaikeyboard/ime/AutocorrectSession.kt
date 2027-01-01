@@ -2044,7 +2044,9 @@ class AutocorrectSession(
      * at its start or end ("привет-", [hyphenAtEnd], #796) or one of another language typed on this page ([meantIn], #978).
      */
     fun correctionOnSpace(result: Corrector.Result): String? =
-        if (inAddress || hyphenAtEnd(result.typed) || meantIn(currentWord, touches, around) != null || taughtIn(currentWord) != null) null
+        if (inAddress || hyphenAtEnd(result.typed) || meantIn(currentWord, touches, around) != null || taughtIn(currentWord) != null ||
+            // Space leaves such a word unchecked ("של״"): its fix is only offered, never shown as Space's (#1187).
+            hasUncheckedMark(result.typed)) null
         else autoCorrection(result, result.typed, inIdentifier)?.takeIf { autoCorrectEnabled }
 
     /** [next], typed right after a word, continues an identifier ("paris|123", "paris|_", "paris|@"). */
