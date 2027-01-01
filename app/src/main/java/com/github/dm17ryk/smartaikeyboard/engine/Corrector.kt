@@ -2649,7 +2649,7 @@ class Corrector(
         if (typed.length != word.length + 1) return false
         val extra = typed.indices.filter { typed.removeRange(it, it + 1) == word }
         return extra.isNotEmpty() && extra.none { i ->
-            (i == 0 || i == typed.lastIndex) && typed[i] in nearSpace ||
+            (i == 0 || i == typed.lastIndex) && (geometry.neighbourSpaceDistance(typed[i]) ?: Double.MAX_VALUE) <= NEAR_SPACE ||
             listOfNotNull(typed.getOrNull(i - 1), typed.getOrNull(i + 1)).any {
                 it == typed[i] || (geometry.neighbourDistance(it, typed[i]) ?: 0.0) <= NEIGHBOUR_KEY_DISTANCE
             }
