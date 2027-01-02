@@ -3,7 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.voice.own
 import kotlin.math.log10
 
 /**
- * The sound of a listening in which no piece of speech was found yet, the last [Pieces.MAX] windows of it. The detector
+ * The sound of a listening in which no piece of speech gave a text yet, the last [Pieces.MAX] windows of it. The detector
  * is not sure of speech in thin, noisy sound that the model understands (#1276), so the model is asked about it once,
  * before the user is told that nothing was heard.
  *
@@ -17,7 +17,7 @@ internal class Unheard {
 
     val size get() = windows.size
 
-    /** The last window may be speech, and no piece was found yet. */
+    /** The last window may be speech, and nothing gave a text yet. */
     val isInDoubt get() = !isOver && chances.last() >= DOUBT
 
     fun add(window: FloatArray, chance: Float) {
@@ -58,8 +58,9 @@ internal class Unheard {
         private const val SILENT = 1e-8
 
         private const val WORDS = 3
-        private val BETWEEN = Regex("[^\\p{L}\\p{N}]+")
+        private val BETWEEN = Regex("\\s+")
 
-        fun isBelieved(text: String) = text.split(BETWEEN).count { it.isNotEmpty() } >= WORDS
+        /** "Mm-hmm" and "I'm" are one word each. */
+        fun isBelieved(text: String) = text.split(BETWEEN).count { part -> part.any { it.isLetterOrDigit() } } >= WORDS
     }
 }

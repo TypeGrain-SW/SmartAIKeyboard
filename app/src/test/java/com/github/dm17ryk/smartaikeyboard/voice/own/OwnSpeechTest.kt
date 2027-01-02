@@ -300,6 +300,10 @@ class OwnSpeechTest {
         repeat(9) { listening.say(Sound.speech(1000), Sound.silence(1000)) }
         assertTold()
         listening.say(Sound.speech(1100))
+        assertTold("Began", "final call me that again") // somebody still speaks
+        listening.say(Sound.silence(4800))
+        assertEquals(2, told.size)
+        listening.say(Sound.silence(300))
         assertTold("Began", "final call me that again", "Silence")
         assertEquals(1, loader.pieces.size)
     }
@@ -338,32 +342,103 @@ class OwnSpeechTest {
 
     @Test
     fun `a word or two are not believed, as the model writes them into noise`() {
-        for (answer in listOf("", "Спасибо.", "Mm-hmm.", "Нет, мы")) {
+        for (answer in listOf("", "Спасибо.", "Нет, мы", "Mm-hmm. Yeah.", "I'm sorry", "Что-то там", "Да — да.")) {
             loader.sure = 0.4f
             loader.answers += answer
             val listening = listen(afterPause)
             listening.say(Sound.silence(500), Sound.speech(2000))
             listening.finishNow()
         }
-        assertTold("Ended", "Ended", "Ended", "Ended")
-        assertEquals(4, loader.pieces.size)
+        assertEquals(List(7) { "Ended" }, told)
+        assertEquals(7, loader.pieces.size)
     }
 
     @Test
-    fun `what gave a piece is not asked about again`() {
-        for (answer in listOf("one piece", "")) {
+    fun `what gave a text is not asked about again`() {
+        loader.answers += "one piece"
+        val listening = listen(afterPause)
+        listening.say(Sound.silence(500), Sound.speech(1000), Sound.silence(1000))
+        loader.sure = 0.4f
+        listening.say(Sound.speech(1000), Sound.silence(8000))
+        listening.finishNow()
+        assertTold("Began", "final one piece", "Silence", "Ended")
+        assertEquals(1, loader.pieces.size)
+    }
+
+    @Test
+    fun `a knock that gave no text does not hide the speech after it`() {
+        loader.answers += ""
+        doubt()
+        val listening = listen(afterPause)
+        loader.sure = 0.9f
+        listening.say(Sound.silence(500), Sound.speech(110), Sound.silence(1000))
+        assertTold("Began", "final ")
+        loader.sure = 0.4f
+        repeat(6) { listening.say(Sound.speech(1000), Sound.silence(100)) }
+        assertEquals("it does not end in the middle of the sentence", 2, told.size)
+        listening.say(Sound.silence(5000))
+        assertTold("Began", "final ", "Began", "final call me that again", "Silence")
+        listening.finishNow()
+        assertEquals("asked once", 2, loader.pieces.size)
+    }
+
+    @Test
+    fun `a short piece without a text in the middle of doubtful speech does not hide the rest`() {
+        loader.answers += ""
+        doubt()
+        val listening = listen(afterPause)
+        listening.say(Sound.silence(500), Sound.speech(1000))
+        loader.sure = 0.9f
+        listening.say(Sound.speech(110))
+        loader.sure = 0.34f // in doubt, and under the end of a piece
+        listening.say(Sound.speech(2000))
+        assertTold("Began", "final ")
+        listening.finishNow()
+        assertTold("Began", "final ", "Began", "final call me that again", "Ended")
+        assertEquals("all of it, also from before the piece", 3_600 * 16.0, loader.pieces.last().size.toDouble(), 600.0)
+    }
+
+    @Test
+    fun `what is said while the model is asked is heard before the listening ends`() {
+        for (answer in listOf("call me that again", "")) {
             told.clear()
             loader.pieces.clear()
-            loader.sure = 0.9f
+            loader.sure = 0.4f
             loader.answers += answer
             val listening = listen(afterPause)
-            listening.say(Sound.silence(500), Sound.speech(1000), Sound.silence(1000))
-            loader.sure = 0.4f
-            listening.say(Sound.speech(1000), Sound.silence(8000))
-            listening.finishNow()
-            assertTold("Began", "final $answer", "Silence", "Ended")
-            assertEquals(1, loader.pieces.size)
+            loader.whileRecognizing = {
+                loader.whileRecognizing = {}
+                loader.sure = 0.9f
+                for (i in 0 until 10) listening.feed(Sound.speech(100))
+            }
+            listening.say(Sound.silence(500), Sound.speech(2000), Sound.silence(5100))
+            val first = if (answer.isEmpty()) emptyList() else listOf("Began", "final $answer")
+            assertEquals(first + "Began", told)
+            listening.say(Sound.silence(5600)) // it counts from the end of the piece, 0.8 s after the speech
+            assertEquals(first + listOf("Began", "final piece 2"), told)
+            listening.say(Sound.silence(400))
+            assertEquals(first + listOf("Began", "final piece 2", "Silence"), told)
+            listening.cancel()
+            worker.run()
         }
+    }
+
+    @Test
+    fun `what is said while live text is finished is heard as well, and no word comes twice`() {
+        loader.lastWord = 3
+        val listening = listen(live)
+        loader.whileFinishing = {
+            loader.whileFinishing = {}
+            loader.lastWord = Int.MAX_VALUE
+            for (i in 0 until 10) listening.feed(Sound.speech(100))
+        }
+        for (i in 0 until 205) listening.say(Sound.speech(100))
+        val finals = { told.filter { it.startsWith("final") || it == "Silence" } }
+        assertEquals(listOf("final w1 w2 w3"), finals())
+        listening.finishNow()
+        assertEquals(2, finals().size)
+        assertEquals("final " + (1..told.count { it.startsWith("live") } - 3).joinToString(" ") { "w$it" }, finals().last())
+        assertEquals(0, loader.openStreams)
     }
 
     @Test

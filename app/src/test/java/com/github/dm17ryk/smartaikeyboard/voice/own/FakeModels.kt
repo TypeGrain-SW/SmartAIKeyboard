@@ -68,6 +68,9 @@ internal class FakeLoader : ModelLoader {
     val answers = ArrayDeque<String>()
     var whileRecognizing: () -> Unit = {}
 
+    /** While the live model makes its last text of a piece. */
+    var whileFinishing: () -> Unit = {}
+
     /** How sure the detector is of loud sound. */
     var sure = 0.9f
     val hints = mutableListOf<List<String>>()
@@ -118,6 +121,7 @@ internal class FakeLoader : ModelLoader {
 
         override fun finish(): String {
             isFinished = true
+            whileFinishing()
             return (1..words).joinToString(" ") { "w$it" }
         }
 
