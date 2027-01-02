@@ -385,6 +385,23 @@ class SpeechStoreTest {
         return models
     }
 
+    @Test
+    fun `a model being updated is here when another one is removed`() {
+        publish(entry(), entry(id = "newer-he"))
+        serve()
+        listed().run { of("he").forEach(::download) }
+        serial = 2
+        publish(entry(version = 2), entry(id = "newer-he"))
+        val models = models { } // the download waits
+        models.check()
+        models.download(models.all.first { it.id == id })
+        assertTrue((models.state(models.all.first { it.id == id }) as State.Downloading).isUpdate)
+        models.remove(models.all.first { it.id == "newer-he" })
+        removals.single()()
+        assertFalse(File(root, "newer-he").exists())
+        assertEquals("own recognition stays on", 0, emptied)
+    }
+
     private fun version() = JSONObject(File(root, "$id/model.json").readText()).getInt("version")
 
     @Test

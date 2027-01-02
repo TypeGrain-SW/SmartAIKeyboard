@@ -132,7 +132,7 @@ internal class PhoneSpeechModels(
     private val online: Boolean = false,
     /** A model was downloaded and installed. */
     private val installed: () -> Unit = {},
-    /** The last model was removed. */
+    /** The last model was removed; one that is being updated is here. */
     private val emptied: () -> Unit = {},
     private val downloads: Executor = thread("speech-download"),
     private val lists: Executor = thread("speech-list"),
@@ -335,7 +335,7 @@ internal class PhoneSpeechModels(
                 removing -= model
                 known = null
                 if (!gone) notRemoved += model
-                else if (all.none { state(it) is SpeechModels.State.Installed }) emptied()
+                else if (all.none { model -> state(model).let { it is SpeechModels.State.Installed || it is SpeechModels.State.Downloading && it.isUpdate } }) emptied()
                 tell()
             }
         }
