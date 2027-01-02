@@ -56,6 +56,7 @@ import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowSystemClock
 import org.robolectric.shadows.ShadowToast
+import java.io.File
 import java.time.Duration
 
 /**
@@ -91,6 +92,7 @@ class WizardTest {
         open.forEach { runCatching { it.pause().stop().destroy() } }
         idle()
         CrashRelay.urlForTests = null
+        WizardUi.listOpened = false // the home page says something while it is set: not left to other tests
         FirstRunHelp.keyboardReadyForTests = null
         FirstRunHelp.keyboardEnabledForTests = null
         FirstRunHelp.pickerForTests = null
@@ -738,22 +740,76 @@ class WizardTest {
     fun `each button that opens Android's list says over it what to tap`() {
         FirstRunHelp.keyboardEnabledForTests = false
         FirstRunHelp.wizard(app).finish() // the home list stays
+        // Every button of the screens that leads to the list; the move's own way is in AppMoveTest.
         val buttons = listOf(
-            SettingsPage.WIZARD to R.string.wizard_keyboard_turn_on,
-            SettingsPage.TUTORIAL to R.string.home_enable_keyboard,
-            null to R.string.home_enable_keyboard,
+            SettingsPage.WIZARD to listOf(R.string.wizard_keyboard_turn_on),
+            SettingsPage.WIZARD to listOf(R.string.wizard_ready_turn_on, R.string.wizard_keyboard_turn_on),
+            SettingsPage.TUTORIAL to listOf(R.string.home_enable_keyboard),
+            null to listOf(R.string.home_enable_keyboard),
         )
-        for ((page, label) in buttons) {
+        for ((page, labels) in buttons) {
             ShadowToast.reset()
+            WizardUi.listOpened = false
+            WizardUi.open(if (labels.size > 1) WizardPage.READY else WizardPage.KEYBOARD)
             val activity = launch().get()
             if (page != null) activity.open(page)
             idle()
             assertEquals("said before the tap", 0, ShadowToast.shownToastCount())
-            tap(activity, label)
+            labels.forEach { tap(activity, it) }
             assertEquals("$page", Settings.ACTION_INPUT_METHOD_SETTINGS, started(activity)?.action)
             assertEquals("$page", app.getString(R.string.keyboard_list_switch), ShadowToast.getTextOfLatestToast())
             assertEquals("$page", Toast.LENGTH_LONG, ShadowToast.getLatestToast().duration)
         }
+    }
+
+    @Test
+    fun `nothing else opens Android's list of keyboards by itself`() {
+        val users = listOf("src/main", "src/full", "src/play").flatMap { File(it).walk().toList() }
+            .filter { it.extension == "kt" && "ACTION_INPUT_METHOD_SETTINGS" in it.readText() }.map { it.name }
+        assertEquals(listOf("KeyboardList.kt"), users)
+    }
+
+    @Test
+    fun `back from Android's list with the keyboard off, the home page and the tutorial say it too`() {
+        FirstRunHelp.keyboardEnabledForTests = false
+        FirstRunHelp.wizard(app).finish() // the first steps are over: a tap on the name leads home
+        val first = launch()
+        assertHome(first.get())
+        assertFalse("said before the list was opened", hinted(first.get()))
+        tap(first.get(), R.string.home_enable_keyboard)
+        first.get().onWindowFocusChanged(false)
+        first.pause().stop()
+        val second = launch().get()
+        assertHome(second)
+        assertTrue("not on the screen the name opens", hinted(second))
+        returned(first)
+        assertTrue("not on the home page after Back", hinted(first.get()))
+        first.get().open(SettingsPage.TUTORIAL)
+        idle()
+        assertTrue("not on the tutorial page", hinted(first.get()))
+    }
+
+    @Test
+    fun `turned on from the home page, the words do not come back without a new visit`() {
+        FirstRunHelp.keyboardEnabledForTests = false
+        FirstRunHelp.wizard(app).finish()
+        val controller = launch()
+        tap(controller.get(), R.string.home_enable_keyboard)
+        controller.get().open(SettingsPage.THEMES) // a page that says nothing about the keyboard
+        idle()
+        controller.get().onWindowFocusChanged(false)
+        controller.pause().stop()
+        FirstRunHelp.keyboardEnabledForTests = true
+        returned(controller)
+        controller.get().onWindowFocusChanged(false)
+        controller.pause().stop()
+        FirstRunHelp.keyboardEnabledForTests = false
+        returned(controller)
+        WizardUi.open(WizardPage.KEYBOARD)
+        controller.get().open(SettingsPage.WIZARD)
+        idle()
+        assertOn(WizardPage.KEYBOARD, controller.get())
+        assertFalse("said without a visit to the list", hinted(controller.get()))
     }
 
     @Test

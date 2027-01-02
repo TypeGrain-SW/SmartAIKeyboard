@@ -197,6 +197,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             return
         }
         keyboardWatch.stop() // back already, by itself or not
+        noteKeyboardOn()
+        content?.onFocus?.invoke()
         if (page == SettingsPage.WIZARD) {
             content?.onStart?.invoke()
             scroll.postDelayed(::offerPicker, PICKER_AFTER_MS)
@@ -410,6 +412,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         super.onStart()
         if (preview.visibility == View.VISIBLE) previewKeyboard.resumeLights()
         // Back from Recents or another app: the page may have something new to show (a crash card).
+        noteKeyboardOn()
         if (started) content?.onStart?.invoke()
         started = true
     }

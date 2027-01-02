@@ -26,6 +26,7 @@ private val TRICKS = listOf(
 fun tutorialPage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val leave = { ctx.onBackPressedDispatcher.onBackPressed() }
+    val (hint, renderHint) = ctx.keyboardHint()
     val content = ReadableColumn(ctx, ctx.resources.getDimensionPixelSize(R.dimen.help_step_max_width)).apply {
         addView(ctx.textButton(ctx.getString(R.string.help_us_skip), leave), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             gravity = Gravity.END
@@ -36,6 +37,7 @@ fun tutorialPage(host: SettingsHost): PageContent {
             ctx.button(R.string.home_enable_keyboard) { ctx.openKeyboardList() },
             ctx.button(R.string.home_switch_keyboard) { ctx.getSystemService(InputMethodManager::class.java).showInputMethodPicker() },
         ))
+        addView(hint)
         addView(ctx.section(R.string.tutorial_tricks_section))
         TRICKS.forEach { (picture, text) -> addView(ctx.bodyText("$picture  ${ctx.getString(text)}")) }
         addView(ctx.section(R.string.tutorial_privacy_section))
@@ -49,5 +51,5 @@ fun tutorialPage(host: SettingsHost): PageContent {
     }
     return PageContent(FrameLayout(ctx).apply {
         addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
-    })
+    }, onStart = renderHint, onFocus = renderHint)
 }
