@@ -283,6 +283,19 @@ class ArabicPacksTest {
     }
 
     @Test
+    fun `a learned phrase keeps the vowel marks of its first word (#1292)`() {
+        val c = on("ar")
+        repeat(3) {
+            assertEquals("مُدير مكتبة ", typed("مُدير مكتبة "))
+            session.reset()
+            learner.finish(editor.toString())
+            learner.newField()
+        }
+        assertEquals(3.0, c.personal!!.phraseCount("مُدير مكتبة"), 0.0)
+        assertEquals(0.0, c.personal!!.phraseCount("مدير مكتبة"), 0.0)
+    }
+
+    @Test
     fun `the 123 page has the digits and marks of the language`() {
         val digits = KeyboardLoader.load(ctx, R.xml.digits)
         val persian = ScriptMarks.applyTo(digits, page("fa").spec)

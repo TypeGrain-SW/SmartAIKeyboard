@@ -44,6 +44,15 @@ class TextCheckerTest {
     }
 
     @Test
+    fun `the rules run after a word that ends in a vowel mark, too (#1292)`() {
+        assertEquals("شكراً، نعم.", fixed("ar", "شكراً ، نعم."))
+        assertEquals("شكراً، نعم.", fixed("ar", "شكراً ،نعم."))
+        assertEquals("شكراً، نُعم.", fixed("ar", "شكراً،نُعم."))
+        assertEquals("شكراً؟", fixed("ar", "شكراً ؟"))
+        for (clean in listOf("شكراً، نعم.", "شكراً؟")) assertEquals(clean, emptyList<String>(), rules("ar", clean))
+    }
+
+    @Test
     fun `the last word before an Arabic question mark or an Urdu full stop is checked at once (#1291)`() {
         for (text in listOf("هل هذا كتاب كتاب؟", "یہ کتاب کتاب۔", "هذا كتابٌ كتابٌ؟")) {
             assertEquals(text, TextChecker.finished(text))

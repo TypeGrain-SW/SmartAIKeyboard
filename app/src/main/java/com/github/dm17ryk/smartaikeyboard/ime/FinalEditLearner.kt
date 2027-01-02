@@ -942,9 +942,9 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      * in, or the word it replaces, by [entries], so that both read alike and "Irak" may stand in two languages in one message.
      * Any other word goes by its own language ([languageOf]) or the page's. [dictatedAt]: words that are none of the typed ones.
      */
-    private fun lowerIn(finalText: String, entries: List<Entry>, dictatedAt: Set<Int>): (String, Int) -> String {
+    private fun lowerIn(finalText: String, entries: List<Entry>, dictatedAt: Set<Int>): SmallLetters {
         val page = corrector()?.casing ?: Casing.PLAIN
-        if (page === Casing.PLAIN && entries.all { it.casing === Casing.PLAIN && it.typedCasing === Casing.PLAIN }) return PLAIN_LOWER
+        if (page === Casing.PLAIN && entries.all { it.casing === Casing.PLAIN && it.typedCasing === Casing.PLAIN }) return SmallLetters(PLAIN_LOWER, PLAIN_LOWER)
         val typed = entries.flatMap { e -> WORD.findAll(e.word.committed).map { it.value.lowercase() to e } }
         val words = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS)
         val finals = words.mapIndexed { fi, w -> if (fi in dictatedAt) DICTATED else w.value.lowercase() }
@@ -955,8 +955,12 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         for ((ti, fi) in replacements(same, typed.size, finals.size)) if (fi !in dictatedAt) {
             casingAt[words[fi].range.first] = typed[ti].second.let { e -> if (e.word.corrected && finals[fi] == e.word.typed.lowercase()) e.typedCasing else e.casing }
         }
-        return { word, at -> (casingAt[at] ?: languageOf(word)?.let(Casing::of) ?: page).lower(word) }
+        val casing = { word: String, at: Int -> casingAt[at] ?: languageOf(word)?.let(Casing::of) ?: page }
+        return SmallLetters({ word, at -> casing(word, at).lower(word) }, { word, at -> casing(word, at).small(word) })
     }
+
+    /** The small letters of a word at its place in a text: [key] to look it up, [text] as it is shown, with its vowel marks (#1292). */
+    private class SmallLetters(val key: (String, Int) -> String, val text: (String, Int) -> String)
 
     private fun learnFinalText(finalText: String?) {
         if (journal.isEmpty()) return
@@ -983,7 +987,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         entries: List<Entry>, due: Set<Entry>, finalText: String, capitalizes: Boolean, dictatedAt: Set<Int>, changed: MutableSet<PersonalModel>,
     ) {
         if (due.isEmpty()) return
-        val lower = lowerIn(finalText, entries, dictatedAt)
+        val small = lowerIn(finalText, entries, dictatedAt)
+        val lower = small.key
         val typedTokens = ArrayList<Pair<String, Entry>>() // (committed token, its entry)
         for (e in entries) tokens(e.word.committed, e.casing::lower).forEach { typedTokens += it to e }
         val finalWithContext = tokensWithContext(finalText, last = MAX_FINAL_TOKENS, lower)
@@ -1090,7 +1095,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         // A word dropped unchecked (#763) teaches no phrase either.
         for ((ti, fi) in matches) typedTokens[ti].second.takeIf { !it.word.dropped }?.let { typedAt[fi] = it.model }
         for ((ti, fi) in replaced) if (isClose(typedTokens[ti].first, finalTokens[fi])) typedTokens[ti].second.takeIf { !it.word.dropped }?.let { typedAt[fi] = it.model }
-        learnPhrases(finalText, typedAt, changed, lower)
+        learnPhrases(finalText, typedAt, changed, small.text)
     }
 
     /**
@@ -1100,12 +1105,12 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      * language. Text pasted or already in the field, and a phrase picked from the strip, teach nothing.
      * A phrase counts once a message, however often it has it.
      */
-    private fun learnPhrases(finalText: String, typedAt: Map<Int, PersonalModel>, changed: MutableSet<PersonalModel>, lower: (String, Int) -> String) {
+    private fun learnPhrases(finalText: String, typedAt: Map<Int, PersonalModel>, changed: MutableSet<PersonalModel>, small: (String, Int) -> String) {
         val words = WORD.findAll(finalText).toList().takeLast(MAX_FINAL_TOKENS)
         if (words.isEmpty() || typedAt.isEmpty()) return
         val wordAt = words.withIndex().associate { it.value.range.first to it.index }
         val learned = HashSet<String>()
-        for ((spans, phrase) in phraseClauses(finalText, lower)) {
+        for ((spans, phrase) in phraseClauses(finalText, small)) {
             // Every part of each word ("you-at-home" is "you", "at" and "home"), but the letters after an
             // apostrophe ("don't"): typing never journals those.
             val parts = spans.flatMap { span ->
@@ -1451,7 +1456,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
          * with is dropped from the first word, so the phrase reads as in the middle of a sentence; a word
          * with more capitals ("NASA") keeps them, and so does every word after the first ("say hi to Anna").
          */
-        internal fun phraseClauses(text: String, lower: (String, Int) -> String = PLAIN_LOWER): List<Pair<List<IntRange>, String>> {
+        internal fun phraseClauses(text: String, small: (String, Int) -> String = PLAIN_LOWER): List<Pair<List<IntRange>, String>> {
             val out = ArrayList<Pair<List<IntRange>, String>>()
             var start = 0
             for (end in 0..text.length) {
@@ -1463,7 +1468,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
                 val words = body.split(' ')
                 val mark = text.getOrNull(end)?.takeIf { it == '?' || it == '!' || it == '؟' }?.toString().orEmpty()
                 var at = from + text.substring(from, end).indexOf(body)
-                val first = words[0].let { w -> if (w.drop(1).any(Char::isUpperCase)) w else if (lower === PLAIN_LOWER) w.replaceFirstChar(Char::lowercaseChar) else lower(w, at) }
+                val first = words[0].let { w -> if (w.drop(1).any(Char::isUpperCase)) w else if (small === PLAIN_LOWER) w.replaceFirstChar(Char::lowercaseChar) else small(w, at) }
                 val phrase = (listOf(first) + words.drop(1)).joinToString(" ") + mark
                 if (!PersonalModel.isPhrase(phrase)) continue
                 val spans = words.map { w -> (at until at + w.length).also { at += w.length + 1 } }

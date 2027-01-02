@@ -225,6 +225,10 @@ class LateCheckServiceTest {
     @Test
     fun `words left are learned when their dictionary is loaded in the background after a language switch (#1003)`() {
         val before = uses("hello")
+        // The repository has the dictionary before it says so on the main thread: wait for the message, not for the dictionary.
+        val told = ArrayList<String>()
+        val onLoadedAhead = correctors.onLoadedAhead
+        correctors.onLoadedAhead = { lang, corrector -> onLoadedAhead(lang, corrector).also { told += lang } }
         type("hello far ")
         call("switchLang", 1)
         service.onFinishInput()
@@ -232,9 +236,8 @@ class LateCheckServiceTest {
         // English is not on the keys any more: it is loaded ahead, once typing pauses (#976).
         idleUntil("English loaded in the background") {
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(CorrectorRepository.PAUSE_MS))
-            correctors.loaded("en") != null
+            "en" in told
         }
-        idle()
         assertTrue("the keys stay in the other language", correctors.get("en") == null)
         assertEquals(before + 1, uses("hello"), 0.0)
     }

@@ -45,7 +45,7 @@ object CheckRules {
             if (s[i] !in marks) continue
             var j = i - 1
             while (j >= 0 && s[j] == ' ') j--
-            if (j == i - 1 || j < 0 || !s[j].isLetter()) continue
+            if (j == i - 1 || j < 0 || !s[j].isLetter() && !ArabicLetters.isVowelMark(s[j])) continue
             if (i + 1 >= s.length || s[i + 1].isWhitespace()) {
                 add(Hit(j + 1, i + 1, s[i].toString(), s[i].toString()))
             } else if (s[i] in MOVED_MARKS && lettersAfter(s, i + 1) >= MIN_SIDE && plainRun(s, i, inside = "")) {
@@ -72,16 +72,20 @@ object CheckRules {
         }
     }
 
+    /** The letters right before [end]; the vowel marks of Arabic script on them ("شكراً") are passed over, not counted (#1292). */
     private fun lettersBefore(s: String, end: Int): Int {
         var j = end
-        while (j > 0 && s[j - 1].isLetter()) j--
-        return end - j
+        var letters = 0
+        while (j > 0 && (s[j - 1].isLetter() || ArabicLetters.isVowelMark(s[j - 1]))) if (s[--j].isLetter()) letters++
+        return letters
     }
 
+    /** The letters from [start] on, as [lettersBefore] counts them. */
     private fun lettersAfter(s: String, start: Int): Int {
         var j = start
-        while (j < s.length && s[j].isLetter()) j++
-        return j - start
+        var letters = 0
+        while (j < s.length && (s[j].isLetter() || ArabicLetters.isVowelMark(s[j]))) if (s[j++].isLetter()) letters++
+        return letters
     }
 
     /**
