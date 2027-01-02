@@ -132,6 +132,9 @@ internal class LiveHearing(
     /** The user's words that [stream] was opened with. */
     private var words = hints.words
     private var stream = open()
+
+    /** [stream] gave its last text, and takes no more sound. */
+    private var isFinished = false
     private var instead: Hearing? = null
     private val blocks = Blocks(STEP)
     private val level = RunningLevel()
@@ -147,20 +150,23 @@ internal class LiveHearing(
     private fun hear(block: FloatArray) {
         if (isOver()) return
         instead?.let { return it.add(block) }
-        if (text.isEmpty() && !isSpeech) followWords()
+        // A stream cannot forget a word that the user blocked: another takes over between two pieces (#1222).
+        if (isFinished || text.isEmpty() && !isSpeech && hints.words !== words) renew()
         val sound = level.next(block)
         // Silence is little work, and would hide how much speech takes.
         show(if (text.isEmpty()) stream.accept(sound) else pace.measure(block.size) { stream.accept(sound) })
         // Only while there is no text: the detector is a little more work.
         isSpeech = text.isNotEmpty() || ear.hears(sound)
         quiet.add(block.size, isSpeech)
-        // The words shown so far are a text before the listening ends.
+        // The words shown so far are a text before the listening ends. Sound may still come: Stop can be faster.
         quiet.check(canEnd = true) {
             if (text.isNotEmpty()) {
                 show(stream.finish())
                 end()
+                isFinished = true
             }
         }
+        if (isFinished) return
         if (stream.isPause()) {
             end()
             if (pace.isTooSlow) goOnSlowly()
@@ -171,13 +177,12 @@ internal class LiveHearing(
         }
     }
 
-    /** The user blocked a word: a stream cannot forget one, so another takes over between two pieces (#1222). */
-    private fun followWords() {
+    private fun renew() {
         val now = hints.words
-        if (now === words) return
         val old = stream
         stream = open()
         words = now
+        isFinished = false
         old.release()
     }
 
@@ -207,7 +212,7 @@ internal class LiveHearing(
     override fun finish() {
         blocks.rest(::hear)
         instead?.let { return it.finish() }
-        if (isOver()) return
+        if (isOver() || isFinished) return
         show(stream.finish())
         end()
     }
