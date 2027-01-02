@@ -25,16 +25,16 @@
     <string name="typing_privacy_section">פרטיות</string>
     <string name="typing_incognito_note">כשהמצב מופעל, שום דבר שאתם מקלידים לא נלמד, והעתקות חדשות לא נשמרות בהיסטוריית לוח ההעתקה. המתג זמין גם בכלי „אנונימי” בחלונית הכלים.</string>
     <string name="typing_mode_section">מצב מקלדת</string>
-    <string name="typing_mode_upright">מסך זקוף</string>
+    <string name="typing_mode_upright">מסך לאורך</string>
     <string name="typing_mode_sideways">מסך לרוחב</string>
     <string name="typing_mode_note">„שמאל” ו„ימין” מצרים את המקשים ומזיזים אותם לקצה אחד, להקלדה באגודל אחד. הכפתורים לידם מעבירים את המקשים לצד השני או מחזירים אותם לרוחב מלא. זמין גם בחלונית הכלים.</string>
     <string name="typing_toolbar_section">סרגל הכלים</string>
     <string name="typing_group_tools">קיבוץ הכלים</string>
-    <string name="typing_group_tools_note">מופעל: בסרגל שמעל המקשים מוצג לחצן רשת; הקישו עליו כדי לראות את הכלים שלכם. בזמן ההקלדה ההצעות והרשת חולקות את הסרגל. כבוי: הכלים המוצמדים תמיד בסרגל.</string>
+    <string name="typing_group_tools_note">מופעל: בסרגל שמעל המקשים מוצג כפתור רשת; הקישו עליו כדי לראות את הכלים שלכם. בזמן ההקלדה ההצעות והרשת חולקות את הסרגל. כבוי: הכלים המוצמדים תמיד בסרגל.</string>
     <string name="clip_chip_switch">הצגת ההעתקה האחרונה מעל המקשים</string>
     <string name="clip_chip_pastes">הסתרה אחרי מספר הדבקות</string>
     <string name="clip_chip_time">הסתרה אחרי פרק זמן</string>
-    <string name="clip_chip_note">ההעתקה תיעלם כשאחד התנאים יתקיים. הזמן נספר מההצגה הראשונה גם כשהמקלדת סגורה. רק הדבקות מהפס או מהכרטיס בלוח ההעתקה נספרות. המקלדת לא מזהה הדבקות מתפריט האפליקציה.</string>
+    <string name="clip_chip_note">ההעתקה תיעלם כשאחד התנאים יתקיים. הזמן נספר מההצגה הראשונה גם כשהמקלדת סגורה. רק הדבקות מהסרגל או מהכרטיס בלוח ההעתקה נספרות. המקלדת לא מזהה הדבקות מתפריט האפליקציה.</string>
     <string name="clip_chip_history">הסתרת ההעתקה לא מוחקת אותה מההיסטוריה.</string>
     <string name="clip_chip_no_history">כשההיסטוריה כבויה, לאחר מכן אפשר להדביק רק דרך תפריט ההדבקה של הטלפון.</string>
     <string name="clip_pastes_one">1</string>
@@ -68,10 +68,10 @@
     <string name="typing_personal_note">שימוש במה שנלמד מההקלדה שלכם: המילים והביטויים שבהם אתם משתמשים הכי הרבה ושגיאות ההקלדה הנפוצות שלכם. כבוי: רק המילון והמילים השמורות שלכם נחשבים.</string>
     <string name="rude_words_switch">הצעת מילים גסות</string>
     <string name="rude_words_note">כבוי: קללות וכינויי גנאי לא מוצעים, ושום תיקון לא הופך מילה לכזו. מה שהקלדתם בעצמכם תמיד נשאר, ומילה שאתם כותבים הרבה מוצעת כמילה שלכם. למבוגרים בלבד.</string>
-    <string name="rude_words_question">מילים גסות מוצעות רק למבוגרים, ולכן נא לציין אם הגיל שלך %1$d ומעלה. התשובה לא נשמרת ולא נשלחת.</string>
+    <string name="rude_words_question">מילים גסות מוצעות רק למבוגרים, ולכן נא לציין אם הגיל שלכם %1$d ומעלה. התשובה לא נשמרת ולא נשלחת.</string>
     <string name="rude_words_adults">ההגדרה הזו מיועדת לגיל %1$d ומעלה.</string>
-    <string name="typing_emoji">הצעות אימוג׳י</string>
-    <string name="typing_emoji_note">מציג אימוג׳י למילה שאתם מקלידים, מימין להצעות. הקישו עליו לפני הרווח כדי להחליף את המילה, או אחרי הרווח כדי להוסיף אותו אחרי המילה.</string>
+    <string name="typing_emoji">הצעות אמוג׳י</string>
+    <string name="typing_emoji_note">מציג אמוג׳י למילה שאתם מקלידים, מימין להצעות. הקישו עליו לפני הרווח כדי להחליף את המילה, או אחרי הרווח כדי להוסיף אותו אחרי המילה.</string>
 
     <!-- דף המילון והלמידה (#604) -->
     <string name="dict_learning_section">למידה</string>
@@ -92,17 +92,17 @@
     <string name="learned_intro">המילים שהמקלדת למדה מכם, ומאיפה הגיעה כל אחת. הקישו על מילה כדי למחוק, לערוך או לשמור אותה. מילה שנשמרה לא תוסר לעולם בניקוי.</string>
     <string name="learned_search_hint">חיפוש</string>
     <string name="learned_sort_newest">חדשות</string>
-    <string name="learned_sort_most_used">הכי בשימוש</string>
+    <string name="learned_sort_most_used">הנפוצות ביותר</string>
     <string name="learned_add_button">הוספת מילה</string>
     <string name="learned_removed_section">הוסרו</string>
-    <string name="learned_removed_note">מילים שמחקתם או שניתם, ומילים שהוסרו בניקוי. הן לא יילמדו שוב מעצמן.</string>
+    <string name="learned_removed_note">מילים שמחקתם או שיניתם, ומילים שהוסרו בניקוי. הן לא יילמדו שוב מעצמן.</string>
     <string name="learned_names_section">שמות</string>
     <string name="learned_names_note">שמות שהמקלדת מציעה עם אות גדולה כשאתם כותבים אותם באותיות קטנות. מחקו שם, והמקלדת תפסיק להציע אותו.</string>
     <string name="learned_name_offered">מוצע עם אות גדולה</string>
     <string name="learned_name_written">נכתב עם אות גדולה</string>
     <string name="learned_name_stopped">לא מוצע: ביטלתם את האות הגדולה. יחזור אם תכתבו את השם עם אות גדולה עוד כמה פעמים.</string>
     <string name="learned_no_match">אף מילה שנלמדה לא מכילה „%1$s”.</string>
-    <string name="learned_none_in">אין עדיין מילים שנלמדו ב-%1$s.</string>
+    <string name="learned_none_in">אין עדיין מילים שנלמדו ב%1$s.</string>
     <string name="learned_showing">מוצגות %1$d מתוך %2$d. חפשו כדי למצוא את האחרות.</string>
     <string name="learned_removed_none">לא הוסר דבר.</string>
     <string name="learned_keep">לשמור</string>
@@ -119,7 +119,7 @@
     <string name="learned_edit_title">עריכת מילה</string>
     <string name="learned_save">שמירה</string>
     <string name="learned_change_failed">לא ניתן לשנות את המילה.</string>
-    <string name="learned_add_title">הוספת מילה ל-%1$s</string>
+    <string name="learned_add_title">הוספת מילה ל%1$s</string>
     <string name="learned_already">„%1$s” כבר נמצאת במילים שלכם.</string>
     <!-- Add or edit a word: its letters are of no language that is on (#1086) -->
     <string name="learned_no_language">לאף שפה פעילה אין אותיות כאלה. הפעילו קודם את השפה בדף „שפות”.</string>
@@ -137,7 +137,7 @@
     <string name="learned_restore_desc">שחזור %1$s</string>
     <!-- מאיפה הגיעה מילה שנלמדה (#759) -->
     <string name="learned_source_typed">הוקלדה לעיתים קרובות</string>
-    <string name="learned_source_edited">ערכתם מילה אליה</string>
+    <string name="learned_source_edited">נוצרה כשערכתם מילה</string>
     <string name="learned_source_undo">ביטלתם תיקון</string>
     <string name="learned_source_picked">בחרתם בה בהצעות</string>
     <string name="learned_source_hand">נוספה על ידיכם</string>

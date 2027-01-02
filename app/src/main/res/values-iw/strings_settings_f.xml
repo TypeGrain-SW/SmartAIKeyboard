@@ -66,7 +66,7 @@
     <string name="kind_vision">תמונות</string>
     <string name="kind_code">קוד</string>
     <string name="source_official">רשמיים</string>
-    <string name="source_verified">נבדקו</string>
+    <string name="source_verified">מאומתים</string>
     <string name="source_community">קהילה</string>
     <string name="tier_fast">מהיר</string>
     <string name="tier_balanced">מאוזן</string>

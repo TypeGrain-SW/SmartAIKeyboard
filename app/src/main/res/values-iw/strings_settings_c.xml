@@ -35,7 +35,7 @@
     <string name="ai_last_ran">&#x200F;%1$s · הורץ לאחרונה על ה-%2$s</string>
     <string name="ai_ready">מוכן</string>
     <string name="ai_file_missing">הקובץ חסר</string>
-    <string name="ai_not_downloaded">לא הורד: הורידו אותו במסך המודלים</string>
+    <string name="ai_not_downloaded">לא הורד: הורידו אותו בדף המודלים</string>
     <string name="ai_downloading">בהורדה: %1$s מתוך %2$s</string>
     <string name="ai_checking_download">בודק את ההורדה…</string>
 
@@ -119,8 +119,8 @@
     <string name="catalog_updating">מעדכן את הרשימה מ-Hugging Face…</string>
     <string name="catalog_updated">מודלי טקסט ציבוריים בפורמט GGUF מ-Hugging Face, עודכן %1$s.</string>
     <string name="catalog_for_phone">לטלפון הזה</string>
-    <string name="catalog_picks_note_memory">נבחרו לפי %1$s הזיכרון ו-%2$s האחסון הפנוי בטלפון הזה, מבין המודלים למטה.</string>
-    <string name="catalog_picks_note">נבחרו לפי %1$s האחסון הפנוי בטלפון הזה, מבין המודלים למטה.</string>
+    <string name="catalog_picks_note_memory">נבחרו לפי הזיכרון (%1$s) והאחסון הפנוי (%2$s) בטלפון הזה, מבין המודלים למטה.</string>
+    <string name="catalog_picks_note">נבחרו לפי האחסון הפנוי (%1$s) בטלפון הזה, מבין המודלים למטה.</string>
     <string name="catalog_no_list">הרשימה עדיין לא כאן.</string>
     <string name="catalog_no_fit">אף אחד מהמודלים האלה לא מתאים לטלפון הזה. נסו מסננים אחרים.</string>
     <string name="catalog_pick_facts">בערך %1$s · %2$s · %3$s</string>
@@ -189,7 +189,7 @@
 
     <!-- הגדרות הורדה (#604) -->
     <string name="downloads_mobile_data">שימוש בנתונים סלולריים</string>
-    <string name="downloads_mobile_data_note">כבוי: מודלים מורידים רק ב-Wi-Fi, כי הם בגודל של ג׳יגה-בייטים. פעיל: גם בנתונים סלולריים, מה שעלול לעלות כסף.</string>
+    <string name="downloads_mobile_data_note">כבוי: מודלים יורדים רק ב-Wi-Fi, כי הם בגודל של ג׳יגה-בייטים. פעיל: גם בנתונים סלולריים, מה שעלול לעלות כסף.</string>
     <string name="downloads_mobile_data_running">&#x200F;%1$s בהורדה עם הבחירה שהייתה בתחילתה; Android לא יכול לשנות אותה עכשיו. כדי לשנות, בטלו אותה בדף הזה והורידו שוב (ההורדה תתחיל מההתחלה).</string>
     <string name="downloads_mobile_data_idle">&#x200F;%1$s, מודל ברירת המחדל, לוקח את הבחירה הזו כשההורדה שלו מתחילה.</string>
     <string name="downloads_token_title">אסימון Hugging Face</string>

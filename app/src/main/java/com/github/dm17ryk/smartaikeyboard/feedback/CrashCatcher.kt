@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.pm.PackageInfoCompat
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import java.io.File
@@ -95,20 +96,35 @@ object CrashCatcher {
     fun install(context: Context) {
         if (installed) return
         installed = true
-        val app = context.applicationContext
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
-            try {
-                if (shouldRecord(app)) record(app, error)
-            } catch (t: Throwable) {
-                Log.w(TAG, "crash not recorded", t) // never let the report hide the crash
-            }
-            if (previous != null) previous.uncaughtException(thread, error)
-            else {
-                android.os.Process.killProcess(android.os.Process.myPid())
-                kotlin.system.exitProcess(10)
-            }
+        Thread.setDefaultUncaughtExceptionHandler(handler(context.applicationContext, Thread.getDefaultUncaughtExceptionHandler()))
+    }
+
+    /**
+     * Writes the crash down, then hands it to [previous]. A phone always has one; with none (the unit tests)
+     * the error is printed and [end] stops the process, which would else end with no word about why (#1282).
+     */
+    @VisibleForTesting
+    internal fun handler(
+        app: Context,
+        previous: Thread.UncaughtExceptionHandler?,
+        end: () -> Unit = ::endProcess,
+    ) = Thread.UncaughtExceptionHandler { thread, error ->
+        try {
+            if (shouldRecord(app)) record(app, error)
+        } catch (t: Throwable) {
+            Log.w(TAG, "crash not recorded", t) // never let the report hide the crash
         }
+        if (previous != null) previous.uncaughtException(thread, error)
+        else {
+            System.err.println("Uncaught on thread \"${thread.name}\":\n${error.stackTraceToString()}")
+            System.err.flush()
+            end()
+        }
+    }
+
+    private fun endProcess() {
+        android.os.Process.killProcess(android.os.Process.myPid())
+        kotlin.system.exitProcess(10)
     }
 
     private fun record(context: Context, error: Throwable) {
