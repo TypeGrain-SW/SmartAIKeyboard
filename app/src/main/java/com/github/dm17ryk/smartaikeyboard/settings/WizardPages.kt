@@ -69,6 +69,7 @@ internal fun wizardPage(host: SettingsHost): PageContent {
     }
     val footer = ctx.footer(part.buttons)
     if (page == WizardPage.HELP) content.afterTextIfLong(footer)
+    part.field?.let { FooterAside(content, footer, it) }
     return PageContent(
         FrameLayout(ctx).apply { addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL)) },
         onStart = part.onStart,
@@ -100,6 +101,8 @@ private class WizardPart(
     val buttons: List<View>,
     val onStart: () -> Unit = {},
     val onStyle: (KeyboardStyle) -> Unit = {},
+    /** The field typed in on this page: it stays in sight above the keyboard ([FooterAside]). */
+    val field: EditText? = null,
 )
 
 private fun SettingsHost.goTo(page: WizardPage) {
@@ -485,7 +488,7 @@ private fun readyPart(host: SettingsHost): WizardPart {
         addView(ctx.bodyText(ctx.getString(R.string.wizard_ready_languages, names)), gapAbove(16))
         if (RelayLogs.available) addView(ctx.bodyText(ctx.sentLine()))
     }
-    return WizardPart(view, listOf(ctx.wideButton(ctx.getString(R.string.common_done)) { whenSettled { host.closeWizard() } }), onStart = ::render)
+    return WizardPart(view, listOf(ctx.wideButton(ctx.getString(R.string.common_done)) { whenSettled { host.closeWizard() } }), onStart = ::render, field = field)
 }
 
 /**

@@ -46,6 +46,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.EmojiPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.HoldPopup
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
+import com.github.dm17ryk.smartaikeyboard.ui.NavBarRoom
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsPanelView
 import com.github.dm17ryk.smartaikeyboard.emoji.Emoji
@@ -2867,7 +2868,7 @@ class LlmKeyboardService : InputMethodService() {
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
             val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             // The case closes above the bar too (#323).
-            dyn.applyBottomInset(v, nav.bottom)
+            dyn.applyBottomInset(v, NavBarRoom.under(v, nav.bottom))
             insets // не CONSUMED — прокидываем дальше
         }
         window?.window?.let { NavBarIcons.follow(it, container, { dyn.style.theme.deck }, { dyn.bottomInsetPx }) }
