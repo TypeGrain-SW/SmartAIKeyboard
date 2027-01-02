@@ -977,6 +977,16 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             val model = entry.modelOf(final)
             if (fix(entry, token, final, finalCapital[fi], previousIn(model, fi, modelAt), model, usesBefore(model, final), learnPair = true, tell = partsOf[entry] == 1)) changed += listOf(model, entry.page, entry.fixer)
         }
+        // Edited by hand into a piece of a name: that teaches no fix, but the word the undo added was a mistake all the same.
+        // The pieces are looked at all together: "the_x" is two words, and which of them took the typed one's place is a guess.
+        val kept = (matches + replaced).mapTo(HashSet()) { it.first }
+        for ((ti, typedWord) in typedTokens.withIndex()) {
+            val (token, entry) = typedWord
+            val w = entry.word
+            if (ti in kept || !isDue(ti) || !w.undoLearned || w.dropped) continue
+            val final = inToken.map { finalTokens[it] }.firstOrNull { isClose(entry.typedLower, it) || isClose(token, it) } ?: continue
+            dictionaryOf(entry.modelOf(final))?.removeUserWord(entry.typedLower)
+        }
         // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
         val handled = (aligned + changedByHand).mapTo(HashSet()) { it.first }
         val finalOf = matches.toMap(HashMap())

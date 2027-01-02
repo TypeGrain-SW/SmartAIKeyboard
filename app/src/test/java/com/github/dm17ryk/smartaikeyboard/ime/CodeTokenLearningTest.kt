@@ -425,4 +425,23 @@ class CodeTokenLearningTest {
         }
         assertTrue("the word before it is learned as ever", l.model.wordCount("hello") > 0)
     }
+
+    /** The word an undo added is forgotten when it is fixed by hand (master), also where the fix stands in a name. */
+    @Test
+    fun `a word an undo added is removed when edited by hand into a piece of a name`() {
+        for (edited in listOf("the7", "the_x", "the@x")) {
+            val l = Lang("en", "zorbex", "hello")
+            val k = Keys(l)
+            l.model.learnWord(null, "teh") // kept in an earlier message: the undo confirms it
+            k.type("teh ")
+            k.session.onBackspace { k.editor.deleteBefore(1) }
+            k.type("7")
+            assertTrue(edited, "teh" in l.corrector.learnedWords())
+            k.editor.text.setLength(0)
+            k.editor.text.append(edited)
+            k.send(readable = true)
+            assertFalse(edited, "teh" in l.corrector.learnedWords())
+            assertTrue(edited, l.model.fixesOf("teh").isEmpty())
+        }
+    }
 }
