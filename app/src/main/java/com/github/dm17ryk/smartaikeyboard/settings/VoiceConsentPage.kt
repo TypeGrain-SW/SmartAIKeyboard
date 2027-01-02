@@ -16,8 +16,9 @@ import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
 import com.google.android.material.button.MaterialButton
 
-/** Voice typing may use the microphone: the user agreed on [voiceConsentPage] to the engine now in use, and Android allows it. */
-internal fun Context.voiceMicrophoneAllowed(): Boolean = VoicePrefs(this).agreed(own = OwnVoice.listens(this)) && androidAllowsMicrophone()
+/** Voice typing may use the microphone: the user agreed on [voiceConsentPage] to either engine, and Android allows it. */
+internal fun Context.voiceMicrophoneAllowed(): Boolean =
+    VoicePrefs(this).let { it.agreed(own = false) || it.agreed(own = true) } && androidAllowsMicrophone()
 
 private fun Context.androidAllowsMicrophone() = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 

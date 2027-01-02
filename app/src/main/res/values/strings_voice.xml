@@ -54,6 +54,7 @@
     <string name="voice_microphone_section">Microphone</string>
     <string name="voice_microphone_on">The microphone is allowed for voice typing.</string>
     <string name="voice_microphone_off">The microphone is not allowed for voice typing yet.</string>
+    <string name="voice_engine_not_set_up">%1$s is not set up yet.</string>
     <string name="voice_microphone_stop">Turn off voice typing</string>
     <string name="voice_languages_section">Your languages on this phone</string>
     <string name="voice_languages_note">What voice typing can do with the languages of your keyboard.</string>

@@ -159,6 +159,28 @@ class VoicePageTest {
     }
 
     @Test
+    fun `with a yes to one engine voice typing can be turned off, and what the other one lacks is said`() {
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        models.states[SpeechModel.HEBREW] = State.Installed()
+        for (own in listOf(true, false)) {
+            prefs.ownEngine = own
+            prefs.ownDisclosureAccepted = !own
+            prefs.disclosureAccepted = own // the phone listens to English all the while
+            val lacks = text(R.string.voice_engine_not_set_up, text(if (own) R.string.voice_engine_own else R.string.voice_engine_phone))
+            val page = open(SettingsPage.VOICE)
+            assertTrue(page.shown().toString(), text(R.string.voice_microphone_on) in page.shown() && lacks in page.shown())
+            assertTrue(text(R.string.voice_allow) in page.shown())
+            page.tap(R.string.voice_microphone_stop)
+            assertFalse(prefs.disclosureAccepted || prefs.ownDisclosureAccepted)
+            assertTrue(text(R.string.voice_microphone_off) in page.shown())
+            assertFalse(lacks in page.shown())
+            prefs.disclosureAccepted = true
+            prefs.ownDisclosureAccepted = true
+            assertFalse("both agreed to", lacks in open(SettingsPage.VOICE).shown())
+        }
+    }
+
+    @Test
     fun `the page that the keyboard opens is about the engine that is to listen there`() {
         prefs.ownEngine = true
         models.states[SpeechModel.HEBREW] = State.Installed()

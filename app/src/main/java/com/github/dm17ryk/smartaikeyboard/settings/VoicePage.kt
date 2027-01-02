@@ -40,6 +40,14 @@ internal fun voicePage(host: SettingsHost): PageContent {
         microphone.removeAllViews()
         val on = ctx.voiceMicrophoneAllowed()
         microphone.addView(ctx.statusLine(if (on) R.string.voice_microphone_on else R.string.voice_microphone_off))
+        val own = OwnVoice.listens(ctx)
+        if (on && !prefs.agreed(own)) {
+            val name = ctx.getString(if (own) R.string.voice_engine_own else R.string.voice_engine_phone)
+            microphone.addView(ctx.row(
+                ctx.statusLine(ctx.getString(R.string.voice_engine_not_set_up, name)),
+                ctx.button(R.string.voice_allow) { host.open(SettingsPage.VOICE_CONSENT) },
+            ))
+        }
         microphone.addView(
             if (on) ctx.button(R.string.voice_microphone_stop) {
                 // Android's permission stays, for My sounds; without the consent the keyboard does not listen.
