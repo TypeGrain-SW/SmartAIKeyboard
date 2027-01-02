@@ -503,6 +503,8 @@ class Corrector(
          * name was broken at 0, 1 or 3: two edits ("Осакой" -> "Собакой") never replace a name.
          */
         val nameLead: Double = 1.0,
+        /** Letters an unknown word in capitals needs to be corrected in a text written in capitals (#1262): a shorter one may be an abbreviation. */
+        val minLettersInCapitals: Int = 5,
         /** How much of the context's unseen-word weight applies to the out-of-dictionary reading (0..1). */
         val unseenContextWeight: Double = 0.6,
         /** Cost of a hyphen that was left out ("ктотл" -> "кто-то"): cheaper than any other letter. */
@@ -1250,24 +1252,43 @@ class Corrector(
         return removed
     }
 
-    /** Told about every word taken back with [takeBackUserWord], to drop it from the saved dictionary. */
-    @Volatile var onWordTakenBack: (String) -> Unit = {}
+    /** Told about every word taken back with [takeBackUserWord], to drop it from the saved dictionary; returns what that had of it. */
+    @Volatile var onWordTakenBack: (String) -> LearnedWord? = { null }
+
+    /** Told about every word given back with [giveBackUserWord], to save it as it was. */
+    @Volatile var onWordGivenBack: (LearnedWord) -> Unit = {}
+
+    /** A [word] taken back, its row of the saved dictionary ([saved]; null when that had none) and the [casing] of its language. */
+    class TakenBack internal constructor(internal val word: String, internal val saved: LearnedWord?, internal val casing: Casing)
 
     /**
      * Undoes an [addUserWord] that added [word], which turned out to be a piece of a user name or an address (#1229).
-     * Unlike [removeUserWord] it is no deletion: the word can be learned again. Returns true when it was there.
+     * Unlike [removeUserWord] it is no deletion: the word can be learned again, or given back as it was
+     * ([giveBackUserWord]). Returns what was taken, null when the word was not there.
      */
-    fun takeBackUserWord(word: String): Boolean {
+    fun takeBackUserWord(word: String): TakenBack? {
         val w = word.lower()
-        if (!mayForget(w)) return false // one the user marked to keep stays
+        if (!mayForget(w)) return null // one the user marked to keep stays
         val removed = userWords.dropBoth(w) or keptWords.dropBoth(w)
         if (removed) {
             typedOften.dropBoth(w)
             learnedEarlier.dropBoth(w)
             changes.incrementAndGet()
-            onWordTakenBack(w)
+            return TakenBack(w, onWordTakenBack(w), casing)
         }
-        return removed
+        return null
+    }
+
+    /**
+     * The word [takeBackUserWord] took was one of the user's own after all (#1266): theirs again, its saved row as it was. It was
+     * added by an undo or a pick, so it is none learned only by use. Not when it is there again, or removed or blocked since.
+     */
+    fun giveBackUserWord(taken: TakenBack) {
+        val w = taken.word
+        if (isOwnWord(w) || !mayLearn(w) || blocked.contains(w, casing)) return
+        if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
+        changes.incrementAndGet()
+        taken.saved?.let(onWordGivenBack)
     }
 
     /** Everything a result of [correct] depends on; equal requests have equal results. */
@@ -1947,7 +1968,7 @@ class Corrector(
             ?: judged
         // A known misspelling or a hyphen put back is the same word, whatever its case.
         val byName = if (decided.text == null || decided.text == misspelled || decided.text == hyphenated) decided
-        else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness, ownCapital)
+        else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness, ownCapital, said)
         // The word before asks for another word's form (#322): the typed word stays, and that word leads the strip.
         val askedFor = byName.text?.takeIf { it != misspelled && it != hyphenated }
             ?.let { formAskedFor(it, best.values, context, lower, truncated = asUnknownWord) }
@@ -2967,6 +2988,27 @@ class Corrector(
     }
 
     /**
+     * Whether [previous], the word before [typed] in its sentence, is a name nobody knows, a first name say (#1261): an
+     * unknown word with a capital, in no list of names either ("Вове ^"), in the letters of [typed]. Where it stands in the sentence does not matter: a capital
+     * at its start tells nothing, but "Привет" is a known word, and an unknown one still stands there as it was typed.
+     */
+    private fun isUnknownName(previous: String?, typed: String): Boolean =
+        previous != null && previous != BigramModel.START && previous.count(Char::isLetter) >= 2 && previous.first().isUpperCase() &&
+            !isAcronym(previous) && Character.UnicodeScript.of(previous.first().code) == Character.UnicodeScript.of(typed.first(Char::isLetter).code) &&
+            !isKnown(previous) && properNouns.lookup(previous) == null && !properNouns.isCapitalOnly(previous)
+
+    /**
+     * Whether [typed], a word in capitals, is one of a text written in capitals and not an acronym (#1262): the word before
+     * is in capitals too, an ordinary word of two letters or more, and [typed] has at least [Config.minLettersInCapitals]
+     * letters. A word of one letter tells nothing: "I" always has its capital, and "Я" has it at the start of a sentence. So a
+     * typo right after one stays ("Я ПРИВКТ"), as does one in the first word of the text. Nor does a word that is an abbreviation
+     * too ("US", "IT", "ВОЗ") tell anything: it is written so in any text.
+     */
+    private fun isInCapitals(typed: String, previous: String?): Boolean =
+        typed.count(Char::isLetter) >= config.minLettersInCapitals && previous != null && previous != BigramModel.START &&
+            isAcronym(previous) && isOrdinaryWord(previous) && abbreviations.lookup(previous)?.let { isAcronym(it.form) } != true
+
+    /**
      * [decided] for the typed word [typed] ([lower] in lower case), unless it looks like an acronym
      * or a name ([looksLikeName], #108): then the typed word stays, and the correction is only
      * offered ([Kept.NAME]). An acronym ("GOP") always stays. A likely name stays unless the typo is
@@ -2975,6 +3017,9 @@ class Corrector(
      * A name the list keeps out as a slip ([ProperNouns.isCapitalOnly], #743) is no obvious typo
      * where the user's own Shift ([ownCapital]) typed its capital, its other letters in lower case:
      * nobody presses Shift by a slip. A fix the user has made by hand more than once is still made.
+     * Two things the word before tells: an unknown word right after an unknown name ([isUnknownName]) is the rest of that
+     * name, however obvious the typo looks, unless the correction is a name of the list (#1261); and a word in a text
+     * written in capitals ([isInCapitals]) is no acronym, so an obvious typo in it is put right (#1262).
      */
     private fun keepName(
         typed: String,
@@ -2986,11 +3031,14 @@ class Corrector(
         typedScore: Double,
         boldness: Double,
         ownCapital: Boolean,
+        said: String?,
     ): Pick {
         val text = decided.text ?: return decided
         if (!looksLikeName(typed, previous) || trustedFix(lower, text)) return decided
+        val acronym = isAcronym(typed) && !isInCapitals(typed, previous)
+        if (!acronym && unknown && said == null && isUnknownName(previous, typed) && properNouns.lookup(text) == null) return Pick(null, Kept.NAME)
         val ownName = ownCapital && !isAcronym(typed) && typed.drop(1).none(Char::isUpperCase) && properNouns.isCapitalOnly(lower)
-        if (isAcronym(typed) || ownName || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
+        if (acronym || ownName || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
         val top = ranked.firstOrNull { it.text == text } ?: return Pick(null, Kept.NAME)
         val next = ranked.firstOrNull { spellingKey(it.text) != spellingKey(text) }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)

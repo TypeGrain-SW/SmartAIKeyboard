@@ -713,6 +713,7 @@ class LlmKeyboardService : InputMethodService() {
         learner.countsIn = { session.typedAt }
         learner.onWordStayed = typingCounts::word
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
+        learner.givenBackElsewhere = correctors::giveBack
         // A word left before its dictionary is loaded waits for it (#1003).
         learner.language = { session.typedInLanguage ?: currentLangCode() }
         learner.loading = correctors::isLoading
@@ -720,7 +721,7 @@ class LlmKeyboardService : InputMethodService() {
         // A word the log hides as a part of an address, also where the session could not read the text before it (an editor that
         // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
-        session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after, session.undoneInName) }
+        session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after, session.undoneInName, session.undonePieces) }
         session.onWordAdded = learner::wordAdded
         session.rejectedHere = learner::rejectedHere
         session.onTakenBack = learner::takenBack
