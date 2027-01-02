@@ -1,6 +1,5 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
-import android.content.Intent
 import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
@@ -39,9 +38,8 @@ class WizardSmallScreenTest {
     private inline fun <reified T : View> views() = descendants(activity.window.decorView).filterIsInstance<T>()
 
     @Before
-    fun readyPage() {
+    fun keyboardIsReady() {
         FirstRunHelp.keyboardReadyForTests = true
-        WizardUi.open(WizardPage.READY)
     }
 
     @After
@@ -54,9 +52,11 @@ class WizardSmallScreenTest {
     }
 
     private fun launch() {
-        val intent = Intent(ApplicationProvider.getApplicationContext(), SettingsActivity::class.java)
-            .putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.WIZARD.name)
-        controller = Robolectric.buildActivity(SettingsActivity::class.java, intent).setup()
+        FirstRunHelp.wizard(ApplicationProvider.getApplicationContext()).finish() // opened below, not by itself
+        controller = Robolectric.buildActivity(SettingsActivity::class.java).setup()
+        idle()
+        WizardUi.open(WizardPage.READY)
+        activity.open(SettingsPage.WIZARD)
         idle()
     }
 
@@ -78,7 +78,7 @@ class WizardSmallScreenTest {
         assertTrue("the button is not at the bottom at first", pinned(done))
         val side = Rect().also { done.getGlobalVisibleRect(it) }.left
         field.requestFocus()
-        keyboard(KEYBOARD_DP)
+        keyboard(HIGH_KEYBOARD_DP)
         assertEquals("the field is cut: ${scroll.height} px of page", field.height, inSight(field))
         assertFalse("the button still takes the field's room", pinned(done))
 
@@ -110,13 +110,13 @@ class WizardSmallScreenTest {
         keyboard(SHORTEST_DP)
         assertTrue("${scroll.height} px hold the whole field", scroll.height < field.height)
         val line = Rect().also { field.getFocusedRect(it) }
-        val seen = Rect().also { assertTrue(field.getLocalVisibleRect(it)) }
+        val at = "scroll ${scroll.scrollY} of ${scroll.getChildAt(0).height}, ${scroll.height} px high; field ${field.top}..${field.bottom}, focus ${field.isFocused}, line $line"
+        val seen = Rect().also { assertTrue(at, field.getLocalVisibleRect(it)) }
         assertTrue("the line $line is not in $seen", seen.top <= line.top + field.lineHeight / 4 && seen.bottom >= line.bottom - field.lineHeight / 4)
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h891dp-port-xxhdpi")
-    fun `with room enough the button keeps its place`() {
+    fun `with room enough for both the button keeps its place`() {
         launch()
         field.requestFocus()
         keyboard(KEYBOARD_DP)
@@ -128,7 +128,10 @@ class WizardSmallScreenTest {
     private companion object {
         /** On 480x800 at 240 dpi: the keys, the suggestions and the navigation bar. */
         const val KEYBOARD_DP = 315
+        /** Higher keys: the field does not fit above the button any more. */
+        const val HIGH_KEYBOARD_DP = 365
+
         /** So much of the window that the page has less than the field's height at text size 200 %. */
-        const val SHORTEST_DP = 395
+        const val SHORTEST_DP = 430
     }
 }

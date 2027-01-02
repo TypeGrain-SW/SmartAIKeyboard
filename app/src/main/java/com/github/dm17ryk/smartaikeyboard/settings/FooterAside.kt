@@ -12,7 +12,7 @@ import android.widget.ScrollView
 /**
  * Keeps the wizard's [field] in sight above the open keyboard (#1251). On a small screen the page's title and
  * the [footer] at the bottom of the screen take all the room the keyboard leaves. So while the cursor is in the field
- * and too little is left for it, the footer goes to the end of the page, [content], where it scrolls away; it comes
+ * and does not fit above the footer, that goes to the end of the page, [content], where it scrolls away; it comes
  * back to the bottom of the screen with the room.
  *
  * Goes by the heights the views really have, not by the keyboard's: before Android 11 the window itself gets lower.
@@ -25,11 +25,19 @@ internal class FooterAside(private val content: ViewGroup, private val footer: V
 
     /** Where the footer is when it does not step aside. */
     private var bottom: ViewGroup? = null
+    /**
+     * The cursor is in the field, or was until the footer left the page no height at all: Android then takes the
+     * focus away by itself, and the field gets it back with its room.
+     */
+    private var typing = field.isFocused
     private val placing = Runnable { place() }
 
     init {
         content.addOnAttachStateChangeListener(this)
-        field.setOnFocusChangeListener { _, _ -> placeSoon() }
+        field.setOnFocusChangeListener { _, has ->
+            if (has || scroll?.height != 0) typing = has
+            placeSoon()
+        }
     }
 
     override fun onViewAttachedToWindow(v: View) {
@@ -60,7 +68,7 @@ internal class FooterAside(private val content: ViewGroup, private val footer: V
         val aside = footer.parent === content
         // The same sum wherever the footer is, so it does not go to and fro.
         val room = if (aside) scroll.height else scroll.height + footer.height
-        val step = field.isFocused && room - footer.height < ROOM_IN_FIELDS * field.height
+        val step = typing && room - footer.height < field.height
         if (step != aside) {
             if (step) {
                 bottom = footer.parent as? ViewGroup ?: return
@@ -70,7 +78,7 @@ internal class FooterAside(private val content: ViewGroup, private val footer: V
             }
         }
         // Once the new heights are there.
-        if (field.isFocused) content.post { showField() }
+        if (typing) content.post { showField() }
     }
 
     private fun move(to: ViewGroup, left: Int, right: Int, params: ViewGroup.LayoutParams) {
@@ -81,14 +89,10 @@ internal class FooterAside(private val content: ViewGroup, private val footer: V
 
     /** The whole field; where not even that fits, the line with the cursor. */
     private fun showField() {
-        val scroll = scroll ?: return
+        val scroll = scroll?.takeIf { it.height > 0 } ?: return
+        if (!field.isFocused) field.requestFocus()
         val part = Rect(0, 0, field.width, field.height)
         if (field.height > scroll.height) field.getFocusedRect(part)
         field.requestRectangleOnScreen(part, true)
-    }
-
-    private companion object {
-        /** So many heights of the field are room enough for it above the footer. */
-        const val ROOM_IN_FIELDS = 2
     }
 }

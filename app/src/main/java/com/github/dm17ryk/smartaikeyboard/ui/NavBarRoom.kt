@@ -5,21 +5,21 @@ import android.view.View
 import android.view.ViewGroup
 
 /**
- * The room the keyboard keeps for the navigation bar under its keys (#323), only where its window reaches
- * behind the bar.
+ * The room the keyboard keeps for the navigation bar under its keys (#323), only where the system does not keep
+ * it already (#1253).
  *
- * Before Android 8.0 the system ends the content of an input method's window above the bar by itself (a bottom
- * margin on the window's content view), and still tells the views inside of the bar's inset. Room for
- * that inset would be a second one: an empty band under the space bar.
+ * Android 7 ends the content of a keyboard's window above the bar by itself (a bottom margin on the window's
+ * content view), and still tells the views inside of the bar's inset. Room for that inset would be a second one:
+ * an empty band under the space bar. Android 8.0 and later tell only of a bar that the content does reach behind.
  */
 object NavBarRoom {
 
-    /** Whether the area behind the keys goes on behind the navigation bar. */
-    val reachesBehindBar: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+    /** Whether the bar's inset may be told although the system already keeps the room for it. */
+    val maybeKeptBySystem: Boolean get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
 
     /** The room [view], at the bottom of the keyboard's window, keeps for a bar whose inset is [navPx]. */
     fun under(view: View, navPx: Int): Int =
-        if (reachesBehindBar) navPx else (navPx - keptBySystemPx(view)).coerceAtLeast(0)
+        if (maybeKeptBySystem) (navPx - keptBySystemPx(view)).coerceAtLeast(0) else navPx
 
     private fun keptBySystemPx(view: View): Int {
         val content = view.rootView.findViewById<View>(android.R.id.content)

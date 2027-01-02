@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * The room for the navigation bar under the keys on each side of Android 8.0 (#1253). Before it the system ends the
+ * The room for the navigation bar under the keys on each side of Android 8.0 (#1253). Android 7 ends the
  * content of a keyboard's window above the bar, and still tells the views inside of the bar's inset.
  */
 @RunWith(AndroidJUnit4::class)
