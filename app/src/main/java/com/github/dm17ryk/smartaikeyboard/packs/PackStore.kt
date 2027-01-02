@@ -56,7 +56,9 @@ sealed interface FileAnswer {
 
     /** The user's network rule says wait; what came is kept. */
     data class Waiting(val decision: NetworkRule.Decision) : FileAnswer
-    data class Failed(val failure: PackFailure) : FileAnswer
+
+    /** [missing]: how many bytes of room the phone lacks, where that is why; 0 when it is not known. */
+    data class Failed(val failure: PackFailure, val missing: Long = 0) : FileAnswer
 }
 
 /** What [PackStore.install] gave. */
@@ -74,7 +76,9 @@ sealed interface InstallAnswer {
 
     /** The user's network rule says wait (Wi-Fi only), before the download or in it; nothing of it is kept. */
     data class Waiting(val decision: NetworkRule.Decision) : InstallAnswer
-    data class Failed(val failure: PackFailure) : InstallAnswer
+
+    /** [missing]: how many bytes of room the phone lacks, where that is why; 0 when it is not known. */
+    data class Failed(val failure: PackFailure, val missing: Long = 0) : InstallAnswer
 }
 
 /**
@@ -116,8 +120,13 @@ class PackStore(
     /** Another address of the catalogue, asked only when [catalogAddress] does not answer (#1040). Empty: none. */
     private val spareAddress: String = "",
 ) {
-    /** Ends the work in progress with [failure]; [noAnswer]: the server could not be reached, or said that it cannot answer now. */
-    private class Stop(val failure: PackFailure, val noAnswer: Boolean = failure == PackFailure.NETWORK) : Exception()
+    /**
+     * Ends the work in progress with [failure]; [noAnswer]: the server could not be reached, or said that it cannot answer now;
+     * [missing]: the bytes of room that lack.
+     */
+    private class Stop(
+        val failure: PackFailure, val noAnswer: Boolean = failure == PackFailure.NETWORK, val missing: Long = 0,
+    ) : Exception()
 
     /** Ends a download because the network rule now says wait. */
     private class Wait(val decision: NetworkRule.Decision) : Exception()
@@ -251,7 +260,7 @@ class PackStore(
         work()
         FileAnswer.Done
     } catch (e: Stop) {
-        FileAnswer.Failed(e.failure)
+        FileAnswer.Failed(e.failure, e.missing)
     } catch (e: Wait) {
         FileAnswer.Waiting(e.decision)
     }
@@ -349,7 +358,7 @@ class PackStore(
                 rescan()
                 InstallAnswer.Installed(pack)
             } catch (e: Stop) {
-                InstallAnswer.Failed(e.failure)
+                InstallAnswer.Failed(e.failure, e.missing)
             } catch (e: Wait) {
                 InstallAnswer.Waiting(e.decision)
             } finally {
@@ -583,7 +592,8 @@ class PackStore(
     }
 
     private fun room(bytes: Long) {
-        if (freeBytes() < bytes + SPARE_BYTES) throw Stop(PackFailure.STORAGE)
+        val missing = bytes + SPARE_BYTES - freeBytes()
+        if (missing > 0) throw Stop(PackFailure.STORAGE, missing = missing)
     }
 
     private fun emptyTmp() = storing {

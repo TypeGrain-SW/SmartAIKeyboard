@@ -227,8 +227,35 @@ class SpeechStoreTest {
         free = PackStore.SPARE_BYTES + zip.size + files.values.sumOf { it.size } - 1
         requests.clear()
         models.download(SpeechModel.HEBREW)
-        assertEquals(State.Absent(Problem.NO_SPACE), models.state(SpeechModel.HEBREW))
+        assertEquals(State.Absent(Problem.NO_SPACE, missing = 1), models.state(SpeechModel.HEBREW))
         assertEquals(emptyList<HttpRequest>(), requests)
+        // What lacks is counted anew each time, and is gone with the next download.
+        free -= 120_000_000
+        models.download(SpeechModel.HEBREW)
+        assertEquals(State.Absent(Problem.NO_SPACE, missing = 120_000_001), models.state(SpeechModel.HEBREW))
+        free += 120_000_001
+        models.download(SpeechModel.HEBREW)
+        assertEquals(State.Installed(), models.state(models.of("he").single()))
+    }
+
+    @Test
+    fun `a list that is not there, or has no model, is said to be unavailable and can be asked for again`() {
+        val models = models()
+        for (code in listOf(404, 503)) {
+            server["$address.sig"] = { HttpResponse(code, emptyMap(), ByteArray(0).inputStream()) }
+            models.check()
+            assertEquals("$code", Problem.UNAVAILABLE, models.listProblem)
+        }
+        publish(*emptyArray())
+        models.check()
+        assertEquals("no model in it", Problem.UNAVAILABLE, models.listProblem)
+        server.clear()
+        models.check()
+        assertEquals("no connection", Problem.NETWORK, models.listProblem)
+        publish()
+        models.check()
+        assertNull(models.listProblem)
+        assertEquals(zip.size.toLong(), models.offer(SpeechModel.HEBREW))
     }
 
     @Test

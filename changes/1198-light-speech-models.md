@@ -3,7 +3,7 @@ issue: 1198, 53
 events: settings_voice
 ---
 Settings > Voice typing now lists three of Typegrain's own models. For Russian and English there are two: the more accurate one, and one that is smaller and faster and makes a few more mistakes. Hebrew has a new model, still a beta. The two small ones show the words while you speak, with punctuation, and the text is final when you make a pause; a phone too slow for that writes after each pause. They also run on phones with 2 GB of memory. The more accurate one still writes after each pause.
-The models cannot be downloaded yet, so your phone's own recognition stays in use.
+Your phone's own recognition stays in use until you choose Typegrain's.
 
 Test:
 - Open Settings > Voice typing: there are three models, each with its size and what it does, and your phone's recognition is chosen.

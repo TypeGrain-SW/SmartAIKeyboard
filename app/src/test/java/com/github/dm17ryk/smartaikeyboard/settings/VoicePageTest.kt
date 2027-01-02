@@ -35,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowDialog
 
@@ -126,6 +127,8 @@ class VoicePageTest {
 
     private fun SettingsActivity.engines() = descendants(window.decorView).filterIsInstance<RadioButton>().toList()
     private fun SettingsActivity.shown() = texts().map { it.text.toString() }.toList()
+    /** [text] without the marks that keep a size in its order. */
+    private fun plain(text: String) = text.replace(Regex("[\\u200e\\u200f\\u202a-\\u202e]"), "")
     private fun isDownload(text: String) = text.startsWith("Download (")
     private fun text(id: Int, vararg values: Any) = app.getString(id, *values)
 
@@ -164,6 +167,32 @@ class VoicePageTest {
         assertTrue(page.shown().toString(), text(R.string.downloads_figures, app.size(36_000_000), app.size(72_000_000), 50) in page.shown())
         page.tap(R.string.downloads_resume)
         assertEquals(4, models.calls.size)
+    }
+
+    @Test
+    fun `too little room says how much is missing, in each language`() {
+        models.offers[SpeechModel.HEBREW] = 72_000_000
+        models.states[SpeechModel.HEBREW] = State.Absent(Problem.NO_SPACE, missing = 119_100_000)
+        for ((locale, says) in listOf("en" to "120 MB more is needed", "ru" to "не хватает 120 МБ", "iw" to "חסרים 120 MB")) {
+            RuntimeEnvironment.setQualifiers("+$locale")
+            val shown = open(SettingsPage.VOICE).shown().map(::plain)
+            assertTrue("$locale: $shown", shown.any { says in it })
+        }
+        RuntimeEnvironment.setQualifiers("+en")
+        assertTrue(app.noRoom(1), "1 MB more" in plain(app.noRoom(1)))
+        // Where the room is not known, the file could not be written.
+        models.states[SpeechModel.HEBREW] = State.Absent(Problem.NO_SPACE)
+        assertTrue(text(R.string.language_packs_space) in open(SettingsPage.VOICE).shown())
+    }
+
+    @Test
+    fun `a list that does not load says so in plain words, with a button to ask again`() {
+        models.canCheck = true
+        models.listProblem = Problem.UNAVAILABLE
+        val page = open(SettingsPage.VOICE)
+        assertTrue(page.shown().toString(), text(R.string.voice_models_unavailable) in page.shown())
+        page.tap(R.string.downloads_retry)
+        assertEquals(listOf("check"), models.calls)
     }
 
     @Test

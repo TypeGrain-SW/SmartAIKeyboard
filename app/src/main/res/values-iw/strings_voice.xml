@@ -88,6 +88,7 @@
     <string name="voice_model_here">מוכן, בטלפון הזה</string>
     <string name="voice_model_not_yet">עדיין אי אפשר להוריד</string>
     <string name="voice_models_ask">להציג מה אפשר להוריד</string>
+    <string name="voice_models_unavailable">מודלי הדיבור אינם זמינים כרגע. נסו שוב מאוחר יותר.</string>
     <string name="voice_model_version">לא זמין בגרסה הזאת של Typegrain</string>
     <string name="voice_model_removing">בהסרה…</string>
     <string name="voice_model_processor">לא זמין: המודל לא פועל על סוג המעבד של הטלפון הזה. נדרש מעבד ARM של 64 סיביות.</string>

@@ -117,8 +117,8 @@ class PackStoreTest {
     private fun offer(id: String = "de", version: Int = 1, words: ByteArray = this.words) =
         offer(zip(files(id, version, files = mapOf("words.tsv" to words))), id, version)
 
-    private fun assertFailed(failure: PackFailure, answer: InstallAnswer) {
-        assertEquals(InstallAnswer.Failed(failure), answer)
+    private fun assertFailed(failure: PackFailure, answer: InstallAnswer, missing: Long = 0) {
+        assertEquals(InstallAnswer.Failed(failure, missing), answer)
         assertFalse("work left behind", File(dir, ".tmp").exists())
     }
 
@@ -448,13 +448,13 @@ class PackStoreTest {
     fun `a full disk is said before the download, and before the unpacking`() {
         val large = ByteArray(1_000_000) // packs to almost nothing
         val entry = offer(zip(files(files = mapOf("words.tsv" to large))))
-        free = PackStore.SPARE_BYTES + entry.size - 1
-        assertFailed(PackFailure.STORAGE, store().install(entry))
+        free = PackStore.SPARE_BYTES + entry.size - 7
+        assertFailed(PackFailure.STORAGE, store().install(entry), missing = 7)
         assertEquals(emptyList<HttpRequest>(), requests)
         // The words are compiled on the phone as well (#993).
         val room = large.size + PackLexicons.diskRoom(large.size.toLong())
         free = PackStore.SPARE_BYTES + room - 1
-        assertFailed(PackFailure.STORAGE, store().install(entry))
+        assertFailed(PackFailure.STORAGE, store().install(entry), missing = 1)
         assertEquals(1, requests.size)
         assertEquals(emptyList<String>(), versions(store()))
         free = PackStore.SPARE_BYTES + room

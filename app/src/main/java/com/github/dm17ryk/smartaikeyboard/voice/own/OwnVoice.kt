@@ -145,6 +145,9 @@ internal class PhoneSpeechModels(
 
     private val running = HashMap<String, Job>()
     private val failed = HashMap<String, SpeechModels.Problem>()
+
+    /** The room that lacked for a download that [failed], in bytes. */
+    private val lacking = HashMap<String, Long>()
     private val removing = mutableSetOf<SpeechModel>()
     private val notRemoved = mutableSetOf<SpeechModel>()
     private var offered: Map<String, SpeechEntry>? = null
@@ -193,7 +196,7 @@ internal class PhoneSpeechModels(
             model in removing -> SpeechModels.State.Removing
             job != null -> SpeechModels.State.Downloading(job.done, job.total)
             files.isThere(model.files(root)) -> SpeechModels.State.Installed(SpeechModels.Problem.NOT_REMOVED.takeIf { model in notRemoved })
-            else -> SpeechModels.State.Absent(failed[model.id], store?.partial(model.id) ?: 0)
+            else -> SpeechModels.State.Absent(failed[model.id], store?.partial(model.id) ?: 0, lacking[model.id] ?: 0)
         }
     }
 
@@ -214,8 +217,11 @@ internal class PhoneSpeechModels(
                         offered = answer.catalog.speech.associateBy { it.id }
                         known = null
                         store.keepPartials(offers().keys + running.keys)
+                        // A list with no model for this app would leave the page as it was, and the tap without an answer.
+                        if (offers().isEmpty()) listProblem = SpeechModels.Problem.UNAVAILABLE
                     }
-                    is CatalogAnswer.Failed -> listProblem = problem(answer.failure)
+                    is CatalogAnswer.Failed ->
+                        listProblem = if (answer.failure == PackFailure.SERVER) SpeechModels.Problem.UNAVAILABLE else problem(answer.failure)
                     is CatalogAnswer.Refused ->
                         listProblem = if (answer.why is CatalogResult.TooNew) SpeechModels.Problem.NEW_APP else SpeechModels.Problem.LIST_REFUSED
                     CatalogAnswer.Off -> Unit
@@ -232,6 +238,7 @@ internal class PhoneSpeechModels(
         val job = Job(entry.size)
         running[model.id] = job
         failed -= model.id
+        lacking -= model.id
         tell()
         downloads.execute {
             if (!job.taken.compareAndSet(false, true)) return@execute
@@ -265,7 +272,10 @@ internal class PhoneSpeechModels(
             is FileAnswer.Waiting -> if (!job.cancelled) {
                 failed[model.id] = if (answer.decision == NetworkRule.Decision.WAIT_FOR_WIFI) SpeechModels.Problem.WIFI else SpeechModels.Problem.OFFLINE
             }
-            is FileAnswer.Failed -> if (!job.cancelled) failed[model.id] = problem(answer.failure)
+            is FileAnswer.Failed -> if (!job.cancelled) {
+                failed[model.id] = problem(answer.failure)
+                lacking[model.id] = answer.missing
+            }
         }
         tell()
     }
@@ -283,6 +293,7 @@ internal class PhoneSpeechModels(
     override fun remove(model: SpeechModel) {
         if (model.id in running) return
         failed -= model.id
+        lacking -= model.id
         store?.deletePartial(model.id)
         if (!File(root, model.id).exists()) return tell()
         if (!removing.add(model)) return

@@ -148,7 +148,7 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
                 when {
                     unfit != null -> addView(ctx.note(unfit))
                     offer != null -> {
-                        state.problem?.let { addView(ctx.note(text(it))) }
+                        if (state.missing > 0) addView(ctx.note(ctx.noRoom(state.missing))) else state.problem?.let { addView(ctx.note(text(it))) }
                         if (state.partial > 0) addView(ctx.note(figures(State.Downloading(state.partial, offer))))
                         val label = when {
                             state.problem != null -> ctx.getString(R.string.downloads_retry)
@@ -216,6 +216,7 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
         Problem.OFFLINE -> R.string.language_packs_offline
         Problem.NEW_APP -> R.string.language_packs_new_app
         Problem.LIST_REFUSED -> R.string.language_packs_list_refused
+        Problem.UNAVAILABLE -> R.string.voice_models_unavailable
     }
 
     /** A model only the catalogue knows has its name, and its languages, author and licence for what it does. */

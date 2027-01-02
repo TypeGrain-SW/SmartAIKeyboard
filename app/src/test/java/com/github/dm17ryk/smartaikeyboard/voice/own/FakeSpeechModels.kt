@@ -11,6 +11,7 @@ class FakeSpeechModels : SpeechModels {
 
     override var listener: (() -> Unit)? = null
     override var canCheck = false
+    override var listProblem: SpeechModels.Problem? = null
     override fun check() { calls += "check" }
 
     fun set(model: SpeechModel, state: State) {

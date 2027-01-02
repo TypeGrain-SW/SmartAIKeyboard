@@ -98,6 +98,7 @@
     <string name="voice_model_here">Ready, on this phone</string>
     <string name="voice_model_not_yet">Cannot be downloaded yet</string>
     <string name="voice_models_ask">Show what can be downloaded</string>
+    <string name="voice_models_unavailable">The speech models are not available right now. Try again later.</string>
     <string name="voice_model_version">Not available in this version of Typegrain</string>
     <string name="voice_model_removing">Removing…</string>
     <string name="voice_model_processor">Not available: this phone\'s processor is of a type the model does not run on. It needs a 64-bit ARM processor.</string>
