@@ -130,7 +130,8 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
 - `seen/<lang>.txt`: single forms, each with its uses ("form<TAB>uses"), of words the list has (#1263): the word is seen 200
   times or more over its forms in the full FrequencyWords 2018 list, the form 3 times or more, and no other step adds it.
   Nine in ten are participles ("владеющая"), which the filling of paradigms leaves out. Each is in both dictionaries and
-  not archaic, colloquial, a variant spelling or rude. Added as it is, in "ё" and "е"; the sweep's rules above hold here too.
+  not archaic, colloquial, a variant spelling or rude. Added as it is, in "ё" and "е"; the sweep's rules above hold here too,
+  and a form is out as well when its loss is 0.2 of its own uses or more ("постое" for "простое").
 - Real words one spelling slip from a word of the list (#848): a form of 10 letters or more that the
   list lacks and that becomes a word of the list with one letter written for another, as
   `assets/spelling/<lang>.txt` has it, before its last 4 letters ("митрополия" and "метрополия").

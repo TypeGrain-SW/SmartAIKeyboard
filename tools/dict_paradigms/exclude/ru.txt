@@ -1671,7 +1671,6 @@
 кузни
 кузня
 купли
-матерю
 нанесший
 нашит
 перенесшие
@@ -1683,6 +1682,14 @@
 худе
 целит
 целя
+# Seen forms that take less than they give, but 0.2 of their own uses or more (#1263): "это постое" is "это простое", and
+# "я целю" is mostly "я целую":
+материла
+материт
+матерю
+поймам
+постое
+целю
 # Two words that are a recorded pair, by the rule of the nouns above:
 наделе
 наследующий
