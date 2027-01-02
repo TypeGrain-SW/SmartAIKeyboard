@@ -9,6 +9,8 @@
     <string name="wizard_keyboard_title">בואו נפעיל את Typegrain</string>
     <string name="wizard_keyboard_text">שני צעדים קצרים, ואפשר להקליד איתה בכל מקום.</string>
     <string name="wizard_keyboard_turn_on">הפעלת Typegrain</string>
+    <string name="keyboard_list_switch">הפעילו את המתג שליד Typegrain.</string>
+    <string name="wizard_keyboard_name_note">הקשה על השם רק מחזירה לכאן.</string>
     <string name="wizard_keyboard_turned_on">Typegrain מופעלת</string>
     <string name="wizard_keyboard_choose">בחירת Typegrain</string>
     <string name="wizard_keyboard_chosen">Typegrain היא המקלדת שלכם עכשיו</string>

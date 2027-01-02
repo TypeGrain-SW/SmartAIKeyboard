@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -198,6 +197,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             return
         }
         keyboardWatch.stop() // back already, by itself or not
+        noteKeyboardOn()
+        content?.onFocus?.invoke()
         if (page == SettingsPage.WIZARD) {
             content?.onStart?.invoke()
             scroll.postDelayed(::offerPicker, PICKER_AFTER_MS)
@@ -216,7 +217,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     @Suppress("DEPRECATION")
     override fun turnKeyboardOn() {
         WizardUi.pickerDue = true
-        startActivityForResult(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), REQUEST_KEYBOARD_LIST)
+        openKeyboardList { startActivityForResult(it, REQUEST_KEYBOARD_LIST) }
         keyboardWatch.start()
     }
 
@@ -411,6 +412,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         super.onStart()
         if (preview.visibility == View.VISIBLE) previewKeyboard.resumeLights()
         // Back from Recents or another app: the page may have something new to show (a crash card).
+        noteKeyboardOn()
         if (started) content?.onStart?.invoke()
         started = true
     }
