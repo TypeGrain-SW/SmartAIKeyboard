@@ -772,7 +772,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         dictated.clear()
     }
 
-    private fun forgetRejected() {
+    fun forgetRejected() {
         rejectedHere.clear()
         undoneHere.clear()
         keptHere.clear()
