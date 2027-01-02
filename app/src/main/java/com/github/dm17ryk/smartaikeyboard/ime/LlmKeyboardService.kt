@@ -5429,8 +5429,9 @@ class LlmKeyboardService : InputMethodService() {
         voiceOpen = true
         markActive()
         showSuggestions(session.currentWord)
-        // The words of the last listening are still being written: the panel shows them, and no new one begins.
-        if (writesOn != null) writesOn = null else voice.start()
+        // The words of the last listening are still being written: the panel shows them, and no new one begins. They
+        // still go only where they were meant to.
+        if (writesOn == null) voice.start()
         showVoice(voice.state)
     }
 
@@ -5470,7 +5471,10 @@ class LlmKeyboardService : InputMethodService() {
     private fun leaveVoicePanel() {
         if (!voiceOpen) return
         voiceOpen = false
-        if (voice.state is VoiceTyping.State.Finishing) writesOn = WritesOn(voiceSpot()) else voice.cancel()
+        when {
+            voice.state !is VoiceTyping.State.Finishing -> voice.cancel()
+            writesOn == null -> writesOn = WritesOn(voiceSpot())
+        }
     }
 
     private val voiceGoesOn: Boolean get() = voiceIfUsed.let { it != null && it.state != VoiceTyping.State.Off }
@@ -5478,7 +5482,7 @@ class LlmKeyboardService : InputMethodService() {
     /** What the field holds around the cursor. */
     private data class VoiceSpot(val before: String, val selected: String, val after: String)
 
-    /** The panel is closed and words are still on their way to [spot]: they go nowhere else. */
+    /** The panel was closed while words were on their way to [spot]: they go nowhere else, also when it is opened again. */
     private class WritesOn(val spot: VoiceSpot?)
 
     private var writesOn: WritesOn? = null
@@ -5570,14 +5574,14 @@ class LlmKeyboardService : InputMethodService() {
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         override fun insert(segment: String): Boolean {
             val isIn = insertDictated(segment)
-            // With the panel closed nothing else tells it.
+            // The panel, if it is open again, does not tell it.
             if (!isIn && writesOn != null) sayWordsMissing()
             return isIn
         }
         override fun changed(state: VoiceTyping.State) {
             if (writesOn != null && state !is VoiceTyping.State.Finishing) {
                 writesOn = null
-                if (state is VoiceTyping.State.Failed) sayWordsMissing()
+                if (state is VoiceTyping.State.Failed && !voiceOpen) sayWordsMissing()
             }
             showVoice(state)
         }
