@@ -45,8 +45,8 @@ class SpeechStore(private val root: File, private val packs: PackStore) {
     fun installedIds(): List<String> =
         root.list().orEmpty().filter { SpeechEntry.isId(it) && File(File(root, it), DEFINITION).isFile }
 
-    /** Whether a part of [id]'s zip is here. */
-    fun partial(id: String): Boolean = parts(id).isNotEmpty()
+    /** How much of [id]'s zip is here from a download that did not end, in bytes; 0 for nothing. */
+    fun partial(id: String): Long = parts(id).sumOf { it.length() }
 
     /** Deletes what is here of [id]'s download, also what a killed process left of unpacking it. Not during its install. */
     fun deletePartial(id: String): Boolean {

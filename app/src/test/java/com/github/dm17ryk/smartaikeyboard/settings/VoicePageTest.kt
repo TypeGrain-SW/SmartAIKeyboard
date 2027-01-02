@@ -159,6 +159,11 @@ class VoicePageTest {
         assertTrue(text(R.string.language_packs_network) in page.shown())
         page.tap(R.string.downloads_retry)
         assertEquals(listOf("download HEBREW", "cancel HEBREW", "download HEBREW"), models.calls)
+        // The app was closed in the middle: what is here is said, and the button goes on with it.
+        models.set(SpeechModel.HEBREW, State.Absent(partial = 36_000_000))
+        assertTrue(page.shown().toString(), text(R.string.downloads_figures, app.size(36_000_000), app.size(72_000_000), 50) in page.shown())
+        page.tap(R.string.downloads_resume)
+        assertEquals(4, models.calls.size)
     }
 
     @Test

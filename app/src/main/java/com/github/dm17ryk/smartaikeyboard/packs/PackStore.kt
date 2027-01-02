@@ -267,10 +267,15 @@ class PackStore(
             write(part, append = goesOn) { out ->
                 val buffer = ByteArray(BLOCK)
                 var done = if (goesOn) have else 0L
+                var ask = done + ASK_EACH
                 progress(done)
                 while (done <= size) {
                     if (cancelled()) throw Stop(PackFailure.CANCELLED)
-                    askNetwork()
+                    // A connection gives some KB at a time, and asking Android takes longer than reading them.
+                    if (done >= ask) {
+                        askNetwork()
+                        ask = done + ASK_EACH
+                    }
                     val n = online { it.body.read(buffer, 0, minOf(buffer.size.toLong(), size + 1 - done).toInt()) }
                     if (n < 0) break
                     out.write(buffer, 0, n)
@@ -613,6 +618,9 @@ class PackStore(
         private const val UNFINISHED = "unfinished"
         private const val NO_KEYS = "no layout that can be read"
         private const val BLOCK = 64 * 1024
+
+        /** So many bytes of a big file come between two looks at the network rule. */
+        private const val ASK_EACH = 256 * 1024
         private const val HTTP_OK = 200
         private const val HTTP_PARTIAL = 206
         private const val HTTP_NO_RANGE = 416

@@ -139,8 +139,8 @@ interface SpeechModels {
     enum class Problem { NETWORK, SERVER, NO_SPACE, BROKEN, WIFI, OFFLINE, NEW_APP, LIST_REFUSED, NOT_REMOVED }
 
     sealed interface State {
-        /** Not on this phone; [problem]: what went wrong with the last download; [partial]: a part of it is here. */
-        data class Absent(val problem: Problem? = null, val partial: Boolean = false) : State
+        /** Not on this phone; [problem]: what went wrong with the last download; [partial]: so many bytes of it are here. */
+        data class Absent(val problem: Problem? = null, val partial: Long = 0) : State
         data class Downloading(val done: Long, val total: Long) : State
 
         /** On this phone; [problem]: it could not be removed. */

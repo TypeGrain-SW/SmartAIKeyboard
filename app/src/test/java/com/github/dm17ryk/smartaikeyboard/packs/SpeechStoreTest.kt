@@ -60,6 +60,9 @@ class SpeechStoreTest {
     private var decision = NetworkRule.Decision.GO
     private var free = 1L shl 40
     private var installs = 0
+
+    /** How often Android was asked about the network. */
+    private var asked = 0
     private val removals = ArrayList<() -> Unit>()
 
     private val client = HttpClient { request ->
@@ -85,7 +88,7 @@ class SpeechStoreTest {
         store = SpeechStore(
             root,
             PackStore(
-                File(temp.root, "langpacks"), client, address, { decision }, { free },
+                File(temp.root, "langpacks"), client, address, { asked++; decision }, { free },
                 readCatalog = { catalog, signature, last -> PackCatalog.read(catalog, signature, last, listOf(TestCatalog.publicKey)) },
             ),
         ),
@@ -169,7 +172,7 @@ class SpeechStoreTest {
         serve(upTo = 70_000)
         val models = listed()
         models.download(SpeechModel.HEBREW)
-        assertEquals(State.Absent(Problem.NETWORK, partial = true), models.state(SpeechModel.HEBREW))
+        assertEquals(State.Absent(Problem.NETWORK, partial = 70_000), models.state(SpeechModel.HEBREW))
         serve()
         models.download(SpeechModel.HEBREW)
         assertEquals("bytes=70000-", requests.last().headers["Range"])
@@ -185,7 +188,7 @@ class SpeechStoreTest {
         for (code in listOf(429, 503)) {
             server[url] = { HttpResponse(code, emptyMap(), ByteArray(0).inputStream()) }
             models.download(SpeechModel.HEBREW)
-            assertEquals(State.Absent(Problem.SERVER, partial = true), models.state(SpeechModel.HEBREW))
+            assertEquals(State.Absent(Problem.SERVER, partial = 70_000), models.state(SpeechModel.HEBREW))
         }
         server[url] = { HttpResponse(416, emptyMap(), ByteArray(0).inputStream()) }
         models.download(SpeechModel.HEBREW)
@@ -254,7 +257,7 @@ class SpeechStoreTest {
         decision = NetworkRule.Decision.WAIT_FOR_WIFI
         requests.clear()
         models.download(SpeechModel.HEBREW)
-        assertEquals(State.Absent(Problem.WIFI, partial = true), models.state(SpeechModel.HEBREW))
+        assertEquals(State.Absent(Problem.WIFI, partial = 70_000), models.state(SpeechModel.HEBREW))
         assertEquals(emptyList<HttpRequest>(), requests)
         models.remove(SpeechModel.HEBREW)
         assertEquals(State.Absent(), models.state(SpeechModel.HEBREW))
@@ -282,6 +285,41 @@ class SpeechStoreTest {
         models().remove(SpeechModel.HEBREW)
         assertFalse(File(root, ".tmp/$id").exists())
         assertEquals(emptyList<String>(), File(root, ".download").list().orEmpty().toList())
+    }
+
+    /** The file in reads of [step] bytes, as a connection gives it; [at] hears how much was given. */
+    private fun serveInSteps(step: Int, content: ByteArray = zip, at: (Int) -> Unit = {}) {
+        server[url] = {
+            HttpResponse(200, emptyMap(), object : InputStream() {
+                val from = content.inputStream()
+                var given = 0
+                override fun read() = from.read()
+                override fun read(b: ByteArray, off: Int, len: Int): Int = from.read(b, off, minOf(len, step)).also {
+                    if (it > 0) given += it
+                    at(given)
+                }
+            })
+        }
+    }
+
+    @Test
+    fun `small reads do not ask Android about the network each time`() {
+        publish()
+        serveInSteps(1_000)
+        val models = listed()
+        models.download(SpeechModel.HEBREW)
+        assertEquals(State.Installed(), models.state(models.of("he").single()))
+        assertTrue("$asked times for ${zip.size} bytes", asked <= 6)
+    }
+
+    @Test
+    fun `a download stops when Wi-Fi gives way to mobile data, and keeps what came`() {
+        val large = ByteArray(600_000)
+        publish(entry(content = large))
+        serveInSteps(1_000, large) { if (it == 50_000) decision = NetworkRule.Decision.WAIT_FOR_WIFI }
+        val models = listed()
+        models.download(SpeechModel.HEBREW)
+        assertEquals(State.Absent(Problem.WIFI, partial = 263_000), models.state(SpeechModel.HEBREW))
     }
 
     @Test

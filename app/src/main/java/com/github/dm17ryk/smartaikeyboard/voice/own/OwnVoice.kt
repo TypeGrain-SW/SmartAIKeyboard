@@ -190,7 +190,7 @@ internal class PhoneSpeechModels(
             model in removing -> SpeechModels.State.Removing
             job != null -> SpeechModels.State.Downloading(job.done, job.total)
             files.isThere(model.files(root)) -> SpeechModels.State.Installed(SpeechModels.Problem.NOT_REMOVED.takeIf { model in notRemoved })
-            else -> SpeechModels.State.Absent(failed[model.id], store?.partial(model.id) == true)
+            else -> SpeechModels.State.Absent(failed[model.id], store?.partial(model.id) ?: 0)
         }
     }
 

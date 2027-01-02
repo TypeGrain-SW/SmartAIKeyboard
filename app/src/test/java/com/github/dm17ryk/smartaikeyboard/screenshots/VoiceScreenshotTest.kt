@@ -149,7 +149,7 @@ class VoiceScreenshotTest {
     @Test fun ownDownloadRussian() = ownPage("ru", Look.LIGHT, "own_download") { canCheck = true }
     @Test fun ownRetryRussian() = ownPage("ru", Look.LIGHT, "own_retry") {
         canCheck = true
-        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Absent(SpeechModels.Problem.NETWORK, partial = true)
+        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Absent(SpeechModels.Problem.NETWORK, partial = 64_400_000)
         states[SpeechModel.HEBREW] = SpeechModels.State.Absent(SpeechModels.Problem.WIFI)
     }
     @Test fun ownDownloadHebrew() = ownPage("he", Look.RTL, "own_download") { canCheck = true }

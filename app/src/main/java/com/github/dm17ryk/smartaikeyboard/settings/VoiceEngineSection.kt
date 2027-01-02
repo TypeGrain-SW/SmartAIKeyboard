@@ -149,13 +149,18 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
                     unfit != null -> addView(ctx.note(unfit))
                     offer != null -> {
                         state.problem?.let { addView(ctx.note(text(it))) }
-                        val label = if (state.problem == null) ctx.getString(R.string.voice_model_download, ctx.voiceSize(offer)) else ctx.getString(R.string.downloads_retry)
+                        if (state.partial > 0) addView(ctx.note(figures(State.Downloading(state.partial, offer))))
+                        val label = when {
+                            state.problem != null -> ctx.getString(R.string.downloads_retry)
+                            state.partial > 0 -> ctx.getString(R.string.downloads_resume)
+                            else -> ctx.getString(R.string.voice_model_download, ctx.voiceSize(offer))
+                        }
                         addView(action(label, name) { models.download(model) })
                     }
                     within && !unasked() -> addView(ctx.note(R.string.voice_model_not_yet))
                 }
                 // What is here of a download that did not end, also of one that can no longer be had.
-                if (state.partial) addView(action(R.string.language_packs_remove, name) { models.remove(model) })
+                if (state.partial > 0) addView(action(R.string.language_packs_remove, name) { models.remove(model) })
             }
             is State.Downloading -> {
                 val bar = progressBar(ctx, percent(state), running = true)
