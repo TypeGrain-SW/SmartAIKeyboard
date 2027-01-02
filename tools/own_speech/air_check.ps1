@@ -511,6 +511,11 @@ $before = if ($RestoreVolume -ge 0) { $RestoreVolume } else {
     [regex]::Match((Invoke-On $Speaker 'dumpsys audio') -join "`n", '(?s)STREAM_MUSIC:.*?streamVolume:(\d+)').Groups[1].Value
 }
 if ("$before" -eq '') { throw "the volume of $Speaker cannot be read" }
+# On a small device the keyboard takes another model than GigaAM, while the run without air would still use it.
+if ($Keyboard -eq 'ours' -and $Recognizer -eq 'gigaam') {
+    $kb = [long][regex]::Match((Invoke-On $Listener 'cat /proc/meminfo') -join "`n", 'MemTotal:\s+(\d+)').Groups[1].Value
+    if ($kb / 1024 -lt 3000 -or "$(Invoke-On $Listener 'getprop ro.config.low_ram')".Trim() -eq 'true') { throw "$Listener is too small for GigaAM: use -Recognizer tiny" }
+}
 $listenerAhead = Get-Ahead $Listener
 $speakerAhead = Get-Ahead $Speaker
 $build = (Invoke-On $Listener "dumpsys package $Package" | Select-String 'versionName=(\S+)').Matches[0].Groups[1].Value
