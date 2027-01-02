@@ -24,8 +24,8 @@ enum class KeyRole {
     companion object {
         /** The role of a key that types [label]: a digit, the comma or period, or a letter (any other symbol too). */
         fun ofLabel(label: String): KeyRole = when {
-            label.length == 1 && label[0] in '0'..'9' -> DIGIT
-            label == "," || label == "." -> PUNCT
+            label.length == 1 && (label[0] in '0'..'9' || label[0] in '٠'..'٩' || label[0] in '۰'..'۹') -> DIGIT
+            label == "," || label == "." || label == "،" || label == "۔" -> PUNCT
             else -> LETTER
         }
 

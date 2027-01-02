@@ -1438,7 +1438,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         private const val NOWHERE = -1
 
         /** A clause ends here: a phrase does not run across one of these (nor does the strip offer it so). */
-        private const val CLAUSE_END = ".!?,;:…\n"
+        private const val CLAUSE_END = ".!?,;:…،؛؟۔\n"
 
         /** Apostrophes: the letters after one are glued to the word as typed and never journaled ([JOURNALED]). */
         private const val APOSTROPHES = "'’"
@@ -1461,7 +1461,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
                 val body = text.substring(from, end).trim(' ')
                 if (body.isEmpty()) continue
                 val words = body.split(' ')
-                val mark = text.getOrNull(end)?.takeIf { it == '?' || it == '!' }?.toString().orEmpty()
+                val mark = text.getOrNull(end)?.takeIf { it == '?' || it == '!' || it == '؟' }?.toString().orEmpty()
                 var at = from + text.substring(from, end).indexOf(body)
                 val first = words[0].let { w -> if (w.drop(1).any(Char::isUpperCase)) w else if (lower === PLAIN_LOWER) w.replaceFirstChar(Char::lowercaseChar) else lower(w, at) }
                 val phrase = (listOf(first) + words.drop(1)).joinToString(" ") + mark

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Urdu by sound, as phones have it; the common letters that stand behind Shift there have keys at the ends of the rows. -->
+<keyboard lang="ur" label="Ur" name="اردو" cased="false">
+    <row>
+        <key l="1" lp="1 ۱ ¹ ½ ⅓ ¼ ⅛ ⅕" hint="false"/>
+        <key l="2" lp="2 ۲ ² ⅔ ⅖" hint="false"/>
+        <key l="3" lp="3 ۳ ³ ¾ ⅜ ⅗" hint="false"/>
+        <key l="4" lp="4 ۴ ⁴ ⅘" hint="false"/>
+        <key l="5" lp="5 ۵ ⁵ ⅚ ⅝" hint="false"/>
+        <key l="6" lp="6 ۶ ⁶" hint="false"/>
+        <key l="7" lp="7 ۷ ⁷ ⅞" hint="false"/>
+        <key l="8" lp="8 ۸ ⁸ ∞" hint="false"/>
+        <key l="9" lp="9 ۹ ⁹" hint="false"/>
+        <key l="0" lp="0 ۰ ⁰ ∅ ⁿ" hint="false"/>
+    </row>
+    <row>
+        <key l="ق" lp="٪"/>
+        <key l="و" lp="^"/>
+        <key l="ع" lp="~"/>
+        <key l="ر" lp="|"/>
+        <key l="ت" lp="["/>
+        <key l="ے" lp="]"/>
+        <key l="ء" lp="&lt;"/>
+        <key l="ی" lp="&gt;"/>
+        <key l="ہ" lp="{"/>
+        <key l="پ" lp="}"/>
+        <key l="ٹ" lp="№"/>
+    </row>
+    <row>
+        <key l="ا" lp="@"/>
+        <key l="س" lp="#"/>
+        <key l="د" lp="&amp;"/>
+        <key l="ف" lp="*"/>
+        <key l="گ" lp="- – —"/>
+        <key l="ح" lp="+"/>
+        <key l="ج" lp="="/>
+        <key l="ک" lp="("/>
+        <key l="ل" lp=")"/>
+        <key l="ھ" lp="×"/>
+        <key l="خ" lp="÷"/>
+    </row>
+    <row>
+        <key l="ز" lp="_"/>
+        <key l="ش" lp="$ €"/>
+        <key l="چ" lp="&quot; « » “ ”"/>
+        <key l="ط" lp=":"/>
+        <key l="ب" lp="؛ ;"/>
+        <key l="ن" lp="' ‘ ’"/>
+        <key l="م" lp="€"/>
+        <key l="ں" lp="/"/>
+        <key l="ڑ" lp="؟ ?"/>
+    </row>
+</keyboard>

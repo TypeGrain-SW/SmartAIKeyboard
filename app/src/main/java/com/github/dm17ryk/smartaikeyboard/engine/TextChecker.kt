@@ -165,8 +165,8 @@ class TextChecker(private val pack: RulePack) {
 
         private const val DASHES = "—–-"
 
-        /** A word ended by . ! ? or …, or only ! ? … (a lone period may still become ".5"). */
-        private val FINISHED_WORD = Regex("(.*\\p{L}\\p{M}*[.!?…]+|[!?…]+)[\"'»”)]*")
+        /** A word ended by . ! ? … or the Arabic ؟ ۔, or only ! ? … ؟ (a lone period may still become ".5"). */
+        private val FINISHED_WORD = Regex("(.*\\p{L}\\p{M}*[.!?…؟۔]+|[!?…؟]+)[\"'»”)]*")
 
         /** [found] in order, each one that overlaps one before it left out. */
         fun withoutOverlaps(found: List<Finding>): List<Finding> {

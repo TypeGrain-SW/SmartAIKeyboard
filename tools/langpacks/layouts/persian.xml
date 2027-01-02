@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Persian: the letters where Android has them. The half-space has a key beside the space bar. -->
+<keyboard lang="fa" label="Fa" name="فارسی" cased="false">
+    <row>
+        <key l="۱" lp="۱ 1 ¹ ½ ⅓ ¼ ⅛ ⅕" hint="false"/>
+        <key l="۲" lp="۲ 2 ² ⅔ ⅖" hint="false"/>
+        <key l="۳" lp="۳ 3 ³ ¾ ⅜ ⅗" hint="false"/>
+        <key l="۴" lp="۴ 4 ⁴ ⅘" hint="false"/>
+        <key l="۵" lp="۵ 5 ⁵ ⅚ ⅝" hint="false"/>
+        <key l="۶" lp="۶ 6 ⁶" hint="false"/>
+        <key l="۷" lp="۷ 7 ⁷ ⅞" hint="false"/>
+        <key l="۸" lp="۸ 8 ⁸ ∞" hint="false"/>
+        <key l="۹" lp="۹ 9 ⁹" hint="false"/>
+        <key l="۰" lp="۰ 0 ⁰ ∅ ⁿ" hint="false"/>
+    </row>
+    <row>
+        <key l="ض" lp="٪"/>
+        <key l="ص" lp="^"/>
+        <key l="ث" lp="~"/>
+        <key l="ق" lp="|"/>
+        <key l="ف" lp="["/>
+        <key l="غ" lp="]"/>
+        <key l="ع" lp="&lt;"/>
+        <key l="ه" lp="&gt;"/>
+        <key l="خ" lp="{"/>
+        <key l="ح" lp="}"/>
+        <key l="ج" lp="№"/>
+    </row>
+    <row>
+        <key l="ش" lp="@"/>
+        <key l="س" lp="#"/>
+        <key l="ی" lp="&amp;"/>
+        <key l="ب" lp="*"/>
+        <key l="ل" lp="- – —"/>
+        <key l="ا" lp="+"/>
+        <key l="ت" lp="="/>
+        <key l="ن" lp="("/>
+        <key l="م" lp=")"/>
+        <key l="ک" lp="×"/>
+        <key l="گ" lp="÷"/>
+    </row>
+    <row>
+        <key l="ظ" lp="_"/>
+        <key l="ط" lp="$ €"/>
+        <key l="ژ" lp="&quot; « » “ ”"/>
+        <key l="ز" lp=":"/>
+        <key l="ر" lp="؛ ;"/>
+        <key l="ذ" lp="' ‘ ’"/>
+        <key l="د" lp="€"/>
+        <key l="پ" lp="/"/>
+        <key l="و" lp="؟ ?"/>
+        <key l="چ" lp="!"/>
+    </row>
+</keyboard>

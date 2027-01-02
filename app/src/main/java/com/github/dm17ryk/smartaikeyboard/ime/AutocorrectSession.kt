@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.engine.ArabicLetters
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
@@ -2205,7 +2206,7 @@ class AutocorrectSession(
      * [casing] is of the language the word is from, which may be another one of the page (#1100).
      */
     private fun withoutNameCapitals(typed: String, committed: String, casing: Casing): String {
-        val lower = casing.lower(committed)
+        val lower = casing.small(committed)
         return if (typed.first().isUpperCase()) lower.replaceFirstChar(casing::upper) else lower
     }
 
@@ -2561,7 +2562,7 @@ class AutocorrectSession(
 
     /** [hasUncheckedMark] for the language [word] is typed in; while its dictionary loads, for any on the phone. */
     private fun hasUncheckedMark(word: String): Boolean =
-        word.any(::isMark) && hasUncheckedMark(word, corrector()?.letterMarks ?: WordMarks.letters)
+        (word.any(::isMark) || ArabicLetters.isOnlyMarks(word)) && hasUncheckedMark(word, corrector()?.letterMarks ?: WordMarks.letters)
 
     /** Why a word was committed without the corrector looking at it (the debug log's `why`, #245). */
     private fun whyUnchecked(typed: String, emoticon: Boolean, address: Boolean, cut: Boolean): String = when {
@@ -2855,11 +2856,17 @@ class AutocorrectSession(
 
         /**
          * Whether [word] has a mark that keeps it as typed: any but one of [letterMarks] between two letters
-         * ("col·legi", #994). A "·" alone, or at an end of the word, is no letter of it.
+         * ("col·legi", #994). A "·" alone, or at an end of the word, is no letter of it. The vowel marks of Arabic script
+         * keep nothing as typed: the word is looked up without them ([ArabicLetters], #1291). With no letter at all they are
+         * no word, as a tatweel typed for a dash ([ArabicLetters.isOnlyMarks]).
          */
-        internal fun hasUncheckedMark(word: String, letterMarks: String): Boolean = word.indices.any { i ->
-            isMark(word[i]) && !(word[i] in letterMarks && word.getOrNull(i - 1)?.isLetter() == true && word.getOrNull(i + 1)?.isLetter() == true)
+        internal fun hasUncheckedMark(word: String, letterMarks: String): Boolean = ArabicLetters.isOnlyMarks(word) || word.indices.any { i ->
+            isMark(word[i]) && !ArabicLetters.isVowelMark(word[i]) &&
+                !(word[i] in letterMarks && word.getOrNull(i - 1)?.let(::isLetterOrVowel) == true && word.getOrNull(i + 1)?.isLetter() == true)
         }
+
+        /** A letter, or a vowel mark of Arabic script on one (#1291). */
+        private fun isLetterOrVowel(c: Char): Boolean = c.isLetter() || ArabicLetters.isVowelMark(c)
 
         /** A character that belongs to a word: a letter or a mark inside a word ([isMark]). */
         internal fun isWordChar(c: Char): Boolean = c.isLetter() || isMark(c)
@@ -2903,18 +2910,18 @@ class AutocorrectSession(
         /** A character that can follow a word's end: whitespace or punctuation, not a letter, digit or apostrophe. */
         private fun endsWord(c: Char): Boolean = !(c.isLetterOrDigit() || isMark(c) || c in APOSTROPHES)
         /** Punctuation that sticks to the word before it. */
-        private val CLOSING_PUNCT = setOf(".", ",", "!", "?", ";", ":", "…")
+        private val CLOSING_PUNCT = setOf(".", ",", "!", "?", ";", ":", "…", "،", "؛", "؟", "۔")
         /**
          * Punctuation that ends a word as a word, so the word before it may be split by it (#190), as
          * after a space: not a colon (an emoji code may follow), a hyphen or an apostrophe.
          */
-        private val SPLIT_ENDS = setOf(".", ",", "!", "?", ";", "…")
+        private val SPLIT_ENDS = setOf(".", ",", "!", "?", ";", "…", "،", "؛", "؟", "۔")
         /** Closing marks that punctuation sticks to, like a letter: "(да) ." -> "(да)." */
         private val GLUE_AFTER = ")]}»\"'%"
         private const val MAX_GLUED_SPACES = 2
         /** Punctuation that also starts a smiley (":)", ";)"), so a space typed before it stays. */
         private val SMILEY_START = setOf(":", ";")
-        private const val SENTENCE_END =".!?\n"
+        private const val SENTENCE_END = ".!?؟۔\n"
 
         /**
          * The word before an address comma at the end of [text] ("привет, " of "привет, роза"), which a
@@ -2923,7 +2930,7 @@ class AutocorrectSession(
          */
         internal fun cueWordOf(text: String, atFieldStart: Boolean): String? {
             val trimmed = text.trimEnd(' ')
-            if (!trimmed.endsWith(',')) return null
+            if (!trimmed.endsWith(',') && !trimmed.endsWith('،')) return null
             return previousWordOf(trimmed.dropLast(1), atFieldStart)?.takeIf { it != BigramModel.START }
         }
 
@@ -2946,7 +2953,7 @@ class AutocorrectSession(
             // The last letters of an address ("qrnt" of "anna@zorbex.qrnt ") are no word before the next one: no context from it, and none
             // for the log to carry (#662). After the sentence ends above: "me@x.com. " ends a sentence as it always did.
             if (AddressToken.endsWithAddress(trimmed)) return null
-            if (!last.isLetter()) return null
+            if (!isLetterOrVowel(last)) return null
             val start = lettersStart(trimmed, trimmed.length)
             if (start == 0 && !atFieldStart) return null // the word may be cut off
             return trimmed.substring(start)
@@ -2957,8 +2964,8 @@ class AutocorrectSession(
             var start = end
             while (start > 0) {
                 val c = text[start - 1]
-                val mark = start in 2 until end && c in WordMarks.letters && text[start - 2].isLetter()
-                if (!mark && !c.isLetter()) break
+                val mark = start in 2 until end && c in WordMarks.letters && isLetterOrVowel(text[start - 2])
+                if (!mark && !isLetterOrVowel(c)) break
                 start--
             }
             return start

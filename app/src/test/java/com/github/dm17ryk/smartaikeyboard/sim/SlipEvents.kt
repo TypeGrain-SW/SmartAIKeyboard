@@ -148,6 +148,7 @@ internal object SlipEvents {
         "MODE_PAD" to KeyUse.NONE,
         "SPACE" to KeyUse.END, "ENTER" to KeyUse.END,
         "DELETE" to KeyUse.DELETE,
+        "HALF_SPACE" to KeyUse.LETTER, // typed and logged as text (#1291)
         "LANG" to KeyUse.RESET, "LANG_PREV" to KeyUse.RESET, "LANG_NEXT" to KeyUse.RESET,
         "CURSOR_LEFT" to KeyUse.RESET, "CURSOR_RIGHT" to KeyUse.RESET, "DELETE_WORD" to KeyUse.RESET,
         "CURSOR_UP" to KeyUse.RESET, "CURSOR_DOWN" to KeyUse.RESET,

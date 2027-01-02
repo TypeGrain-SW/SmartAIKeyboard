@@ -36,7 +36,7 @@ class Data(unittest.TestCase):
 
     def test_every_alphabetic_language_has_a_row(self):
         wanted = tool.wanted_rows(SOURCES)
-        self.assertEqual(174, len(wanted))
+        self.assertEqual(177, len(wanted))
         self.assertEqual(set(wanted) | set(tool.SECOND_SCRIPT), set(ROW))
 
     def test_the_columns(self):
@@ -63,6 +63,41 @@ class Data(unittest.TestCase):
         for name in ('georgian', 'georgian-qwerty'):
             with open(os.path.join(tool.FOLDER, name + '.xml'), encoding='utf-8') as f:
                 self.assertIn('cased="false"', f.read())
+
+
+class Arabic(unittest.TestCase):
+    def test_the_pages(self):
+        self.assertEqual(['ضصثقفغعهخحج', 'شسيبلاتنمكط', 'ذءؤرىةوزظد'], letter_rows('arabic'))
+        self.assertEqual(['ضصثقفغعهخحج', 'شسیبلاتنمکگ', 'ظطژزرذدپوچ'], letter_rows('persian'))
+        self.assertEqual(['قوعرتےءیہپٹ', 'اسدفگحجکلھخ', 'زشچطبنمںڑ'], letter_rows('urdu'))
+
+    def test_only_these_languages_of_the_script(self):
+        wanted = tool.wanted_rows(SOURCES)
+        self.assertEqual({'ar', 'fa', 'ur'}, {c for c, r in wanted.items() if r['script'] == 'Arab'})
+
+    def test_no_shift(self):
+        for name in ('arabic', 'persian', 'urdu'):
+            with open(os.path.join(tool.FOLDER, name + '.xml'), encoding='utf-8') as f:
+                self.assertIn('cased="false"', f.read())
+
+    def test_the_other_digits_are_on_the_long_press(self):
+        for name, first, second in (('arabic', '١٢٣٤٥٦٧٨٩٠', '1234567890'), ('persian', '۱۲۳۴۵۶۷۸۹۰', '1234567890'),
+                                    ('urdu', '1234567890', '۱۲۳۴۵۶۷۸۹۰')):
+            row = LAYOUTS[name][0]
+            self.assertEqual(list(first), [key for key, _ in row])
+            self.assertEqual([[a, b] for a, b in zip(first, second)], [own[:2] for _, own in row])
+
+    def test_every_page_has_all_the_vowel_marks_lam_alef_and_tatweel(self):
+        for code in ('ar', 'fa', 'ur'):
+            rows = tool.with_long_press(LAYOUTS[tool.layouts_of(ROW[code])[0]], tool.long_press(ROW[code]['long_press']))
+            self.assertEqual([], tool.missing(rows, list('\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0670\u0640') + list('أإآؤئةى')), code)
+            self.assertIn('لا', tool.reachable(rows), code)
+
+    def test_the_rules_of_other_scripts_stay(self):
+        foreign = dict(ROW['de'], layouts='qwertz', long_press='a=ä \u0651')
+        self.assertIn('is not a letter of the language', ' '.join(tool.check_language(foreign, ['a', 'ä'], LAYOUTS)))
+        arabic = [[(d, []) for d in '١٢٣٤٥٦٧٨٩٠']] + layout('ab', 'cd', 'ef')[1:]
+        self.assertIn('the first row is not the digits', tool.check_layout('x', arabic))
 
 
 class Files(unittest.TestCase):

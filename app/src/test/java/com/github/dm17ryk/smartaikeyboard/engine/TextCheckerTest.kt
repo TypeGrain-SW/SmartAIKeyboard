@@ -35,6 +35,24 @@ class TextCheckerTest {
     }
 
     @Test
+    fun `the marks of the Arabic script have the rules of the Latin ones (#1291)`() {
+        assertEquals("نعم، شكرا. ", fixed("ar", "نعم ،شكرا. "))
+        assertEquals("نعم، شكرا؛ نعم.", fixed("ar", "نعم،شكرا؛نعم."))
+        assertEquals("هل هذا كتاب؟", fixed("ar", "هل هذا كتاب ؟"))
+        assertEquals("یہ کتاب ہے۔ ", fixed("ur", "یہ کتاب ہے ۔ "))
+        for (clean in listOf("نعم، شكرا؛ هل هذا كتاب؟", "یہ کتاب ہے۔ وہ گھر ہے۔")) assertEquals(clean, emptyList<String>(), rules("ar", clean))
+    }
+
+    @Test
+    fun `the last word before an Arabic question mark or an Urdu full stop is checked at once (#1291)`() {
+        for (text in listOf("هل هذا كتاب كتاب؟", "یہ کتاب کتاب۔", "هذا كتابٌ كتابٌ؟")) {
+            assertEquals(text, TextChecker.finished(text))
+            assertEquals(text, listOf("repeated-word"), rules("ar", TextChecker.finished(text)))
+        }
+        assertEquals("هل هذا ", TextChecker.finished("هل هذا كتاب"))
+    }
+
+    @Test
     fun `numbers, addresses, files and emoticons keep their punctuation`() {
         for (clean in listOf(
             "It costs 1,50 or 2.5 now.", "Write to me@mail.com today.", "Open google.com now.",
