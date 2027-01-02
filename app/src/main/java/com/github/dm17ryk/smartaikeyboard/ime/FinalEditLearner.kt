@@ -6,6 +6,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LearnRule
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWord
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
@@ -285,7 +286,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     /** The words an undo or a pick of this message added to the user's words, which had them not (#1229). */
     private val addedHere = ArrayList<Pair<String, String>>()
 
-    /** Those of [addedHere] taken back while the text was still in the field ([takeBackPieces]); in memory only. */
+    /** The words taken back in this field ([takeBack]), by language and word; in memory only. */
     private val takenHere = HashMap<Pair<String, String>, Corrector.TakenBack>()
 
     private fun forgetAdded() {
@@ -303,25 +304,47 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      * An undo or a pick learns at once, before what follows the word is typed. A word of [addedHere] that the finished
      * [text] holds only inside user names, addresses and the like ([CodeToken]) is taken back; not found, it stays.
      * Only the added word is: a fix, a rejected correction and a count of the word kept over its correction, saved
-     * before the rest of the name was typed, stay. A text that [stays] in the field may go on: the word is taken back at
-     * once all the same, so that what is saved is right at every moment, and given back as it was when the field ends with
-     * the word standing alone (#1266). Where that is never read (learning switched off, no text, the process gone) it stays taken.
+     * before the rest of the name was typed, stay. The text of a hidden keyboard is judged like the last one, so that what is
+     * saved is right at every moment; when a later text has the word standing alone, [giveBackWords] brings it back.
      */
-    private fun takeBackPieces(text: String, stays: Boolean) {
-        for (added in addedHere.distinct()) {
-            val (lang, word) = added
-            // Not loaded now: the word stays as it is.
-            val c = corrector()?.takeIf { it.personal?.lang == lang } ?: correctorOf(lang) ?: continue
-            // The whole word wherever it stands, also a hyphenated one, whose parts are words of their own.
-            val lower = c.casing.lower(text)
-            val found = generateSequence(lower.indexOf(word)) { lower.indexOf(word, it + 1) }.takeWhile { it >= 0 }
-                .map { it until it + word.length }
-                .filter { at -> listOfNotNull(lower.getOrNull(at.first - 1), lower.getOrNull(at.last + 1)).none(AutocorrectSession::isWordChar) }
-                .toList()
-            if (found.isEmpty()) continue
-            if (found.all { CodeToken.holds(lower, it) }) c.takeBackUserWord(word)?.let { takenHere[added] = it }
-            else if (!stays) takenHere.remove(added)?.let(c::giveBackUserWord)
+    private fun takeBackPieces(text: String) {
+        for ((lang, word) in addedHere) {
+            // Not loaded now: the word stays.
+            val c = loaded(lang) ?: continue
+            if (isPiece(word, text, c.casing) == true) takeBack(c, word)
         }
+    }
+
+    /** Takes [word] out of [c]'s words and puts its row aside for [giveBackWords]: the one way a word is taken back here (#1266). */
+    private fun takeBack(c: Corrector, word: String) {
+        c.takeBackUserWord(word)?.let { takenHere[(c.personal?.lang ?: return) to word] = it }
+    }
+
+    /**
+     * Gives back, as they were, the words of [takenHere] that [text] has standing alone. Before anything is learned from the
+     * text, so that it is learned as if they had never been away (#1266).
+     */
+    private fun giveBackWords(text: String) {
+        for ((key, taken) in takenHere.toList()) {
+            val (lang, word) = key
+            if (isPiece(word, text, taken.casing) != false) continue
+            takenHere.remove(key)
+            val c = loaded(lang)
+            if (c != null) c.giveBackUserWord(taken) else taken.saved?.let { givenBackElsewhere(lang, it) }
+        }
+    }
+
+    private fun loaded(lang: String): Corrector? = corrector()?.takeIf { it.personal?.lang == lang } ?: correctorOf(lang)
+
+    /** Whether [text] has [word] only inside names ([CodeToken]); null when it does not have it at all. */
+    private fun isPiece(word: String, text: String, casing: Casing): Boolean? {
+        // The whole word wherever it stands, also a hyphenated one, whose parts are words of their own.
+        val lower = casing.lower(text)
+        val found = generateSequence(lower.indexOf(word)) { lower.indexOf(word, it + 1) }.takeWhile { it >= 0 }
+            .map { it until it + word.length }
+            .filter { at -> listOfNotNull(lower.getOrNull(at.first - 1), lower.getOrNull(at.last + 1)).none(AutocorrectSession::isWordChar) }
+            .toList()
+        return if (found.isEmpty()) null else found.all { CodeToken.holds(lower, it) }
     }
 
     /** The dictated words of this message (#947): they are not typed words, nor fixes of any. */
@@ -884,12 +907,13 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         val now = ArrayList<Stayed>()
         finishing = now
         try {
+            // With no text to read the words stay as they are.
+            if (finalText != null && enabled) giveBackWords(finalText)
             learnFinalText(finalText)
         } finally {
             finishing = null
             tellStayed(now, finalText, stays)
-            // With no text to read the words stay as they are.
-            if (finalText != null && enabled) takeBackPieces(finalText, stays)
+            if (finalText != null && enabled) takeBackPieces(finalText)
             if (!stays) forgetAdded()
             if (!stays) dictated.leave()
             // Sending a message can leave the same editor open, including after a cursor-only pick.
@@ -1018,7 +1042,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             val to = aligned.firstOrNull { it.first > ti }?.second ?: finalTokens.size
             val gap = (from + 1 until to).filter { it in inToken }.map { finalTokens[it] }
             val final = gap.firstOrNull { isClose(entry.typedLower, it) || isClose(token, it) } ?: continue
-            dictionaryOf(entry.modelOf(final))?.takeBackUserWord(entry.typedLower) // no deletion: nothing for the removed list
+            dictionaryOf(entry.modelOf(final))?.let { takeBack(it, entry.typedLower) } // no deletion: nothing for the removed list
         }        // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
         val handled = (aligned + changedByHand).mapTo(HashSet()) { it.first }
         val finalOf = matches.toMap(HashMap())
@@ -1091,6 +1115,9 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      * languages before the message was finished): (language, word). Set by the keyboard.
      */
     var usedElsewhere: (lang: String, word: String) -> Unit = { _, _ -> }
+
+    /** Puts the row of a word taken back into the list of its language, which is not loaded now ([giveBackWords]). Set by the keyboard. */
+    var givenBackElsewhere: (lang: String, saved: LearnedWord) -> Unit = { _, _ -> }
 
     /**
      * Hyphenated words and contractions ("кто-то", "don't"): the tokens are only their parts, so a learned compound in the final

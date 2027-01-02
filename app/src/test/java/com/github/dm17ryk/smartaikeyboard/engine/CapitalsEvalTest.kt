@@ -49,7 +49,7 @@ class CapitalsEvalTest {
     }
 
     private fun measure(lang: String): List<Tally> {
-        val corrector = TestData.corrector(lang, withNames = true)
+        val corrector = TestData.corrector(lang, withAbbreviations = true, withNames = true)
         val lexicon = TestData.lexicon(lang)
         val geometry = TestData.geometry(lang)
         val letters = TestData.letterRows(lang).flatten().mapNotNull { it.singleOrNull() }.filter(Char::isLetter)
@@ -98,9 +98,14 @@ class CapitalsEvalTest {
         for (line in lines("names/names_$lang.txt")) {
             val name = line.substringBefore('#').trim().split(' ').getOrNull(1)?.uppercase() ?: continue
             val before = ordinaryWord().uppercase()
-            listed.add(before, name, corrector.correct(name, before).autoCorrection, name)
+            // "iOS" for "IOS" is the same name, as the list of abbreviations writes it.
+            listed.add(before, name, corrector.correct(name, before).autoCorrection?.takeUnless { it.equals(name, ignoreCase = true) }, name)
         }
-        return listOf(surname, control, slipAfterName, slipAfterWord, slipInCapitals, slipAfterLetter, rightInCapitals, listed, rareInCapitals) + byLength.values
+        // The abbreviations that are ordinary words too ("US", "ВОЗ"), then an unknown word: it may be another abbreviation.
+        val both = TestData.abbreviations(lang).let { list -> ABBREVIATED.getValue(lang).filter { list.lookup(it) != null && corrector.isOrdinaryWord(it) } }
+        val afterAbbreviation = Tally("unknown word after an abbreviation")
+        rare.forEachIndexed { i, w -> both[i % both.size].let { a -> afterAbbreviation.add(a, w.uppercase(), corrector.correct(w.uppercase(), a).autoCorrection, w.uppercase()) } }
+        return listOf(surname, control, slipAfterName, slipAfterWord, slipInCapitals, slipAfterLetter, rightInCapitals, listed, rareInCapitals, afterAbbreviation) + byLength.values
     }
 
     private companion object {
@@ -112,6 +117,7 @@ class CapitalsEvalTest {
         const val RIGHT_IN_CAPITALS = "right word in capitals"
         const val RARE_IN_CAPITALS = "unknown word in capitals"
         const val LISTED_IN_CAPITALS = "names and brands in capitals"
+        val ABBREVIATED = mapOf("en" to listOf("WHO", "US", "IT", "RAM", "ID", "AM", "PM", "AIDS"), "ru" to listOf("РАН", "ВОЗ", "ООО", "ИП", "УК"))
         const val MAX_SURNAMES_PCT = 3.0
         const val MIN_FIXED_PCT = 40.0
         const val MAX_WRONG_PCT = 1.5

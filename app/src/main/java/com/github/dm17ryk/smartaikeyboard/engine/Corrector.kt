@@ -1258,8 +1258,8 @@ class Corrector(
     /** Told about every word given back with [giveBackUserWord], to save it as it was. */
     @Volatile var onWordGivenBack: (LearnedWord) -> Unit = {}
 
-    /** A [word] taken back, and its row of the saved dictionary ([saved]; null when that had none). */
-    class TakenBack internal constructor(internal val word: String, internal val saved: LearnedWord?)
+    /** A [word] taken back, its row of the saved dictionary ([saved]; null when that had none) and the [casing] of its language. */
+    class TakenBack internal constructor(internal val word: String, internal val saved: LearnedWord?, internal val casing: Casing)
 
     /**
      * Undoes an [addUserWord] that added [word], which turned out to be a piece of a user name or an address (#1229).
@@ -1274,7 +1274,7 @@ class Corrector(
             typedOften.dropBoth(w)
             learnedEarlier.dropBoth(w)
             changes.incrementAndGet()
-            return TakenBack(w, onWordTakenBack(w))
+            return TakenBack(w, onWordTakenBack(w), casing)
         }
         return null
     }
@@ -3001,11 +3001,12 @@ class Corrector(
      * Whether [typed], a word in capitals, is one of a text written in capitals and not an acronym (#1262): the word before
      * is in capitals too, an ordinary word of two letters or more, and [typed] has at least [Config.minLettersInCapitals]
      * letters. A word of one letter tells nothing: "I" always has its capital, and "Я" has it at the start of a sentence. So a
-     * typo right after one stays ("Я ПРИВКТ"), as does one in the first word of the text.
+     * typo right after one stays ("Я ПРИВКТ"), as does one in the first word of the text. Nor does a word that is an abbreviation
+     * too ("US", "IT", "ВОЗ") tell anything: it is written so in any text.
      */
     private fun isInCapitals(typed: String, previous: String?): Boolean =
         typed.count(Char::isLetter) >= config.minLettersInCapitals && previous != null && previous != BigramModel.START &&
-            isAcronym(previous) && isOrdinaryWord(previous)
+            isAcronym(previous) && isOrdinaryWord(previous) && abbreviations.lookup(previous)?.let { isAcronym(it.form) } != true
 
     /**
      * [decided] for the typed word [typed] ([lower] in lower case), unless it looks like an acronym

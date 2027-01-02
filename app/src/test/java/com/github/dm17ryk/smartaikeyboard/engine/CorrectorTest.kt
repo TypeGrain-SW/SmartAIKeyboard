@@ -1635,6 +1635,24 @@ class CorrectorTest {
         for ((before, typed) in listOf("THE" to "GOP", "THE" to "NRAA", "THE" to "NASDAQ", "NRA" to "NVDA")) assertNull(typed, en.correct(typed, before).autoCorrection)
     }
 
+    /** "US", "IT", "ВОЗ" are ordinary words too, but written in capitals in any text. */
+    @Test
+    fun `an abbreviation that is a word too is no proof of a text in capitals (#1262)`() {
+        val enFull = TestData.corrector("en", withAbbreviations = true, withNames = true)
+        val ruFull = TestData.corrector("ru", withAbbreviations = true, withNames = true)
+        for (before in listOf("US", "IT", "WHO", "AIDS")) {
+            assertTrue(before, enFull.isOrdinaryWord(before))
+            assertNull(before, enFull.correct("HRLLO", before).autoCorrection)
+        }
+        for (before in listOf("ВОЗ", "ИП", "УК")) {
+            assertTrue(before, ruFull.isOrdinaryWord(before))
+            assertNull(before, ruFull.correct("ПРИВКТ", before).autoCorrection)
+        }
+        // A text really in capitals: "THIS IS WROGN", "ВОТ ТАК ПРИВКТ".
+        assertEquals("WRONG", enFull.correct("WROGN", "IS").autoCorrection)
+        assertEquals("ПРИВЕТ", ruFull.correct("ПРИВКТ", "ТАК").autoCorrection)
+    }
+
     @Test
     fun `a dictionary word is not replaced by a correction that scores lower (#108)`() {
         // "логи" after "а": "они" (-13.2) scored lower than the typed word read as a word of its own

@@ -896,6 +896,12 @@ class CorrectorRepository(
         if (learned.bump(word, clock())) saveLearned(lang, learned)
     }
 
+    /** The row [saved], taken out of the list of [lang] in this field, goes back into it, also while its corrector is not loaded (#1266). */
+    fun giveBack(lang: String, saved: LearnedWord) {
+        val learned = learnedWords[lang] ?: return
+        if (learned.putBack(saved)) saveLearned(lang, learned)
+    }
+
     /**
      * [learned] changed: the owner saves what changed soon ([PersonalSaver][com.github.dm17ryk.smartaikeyboard.store.PersonalSaver]).
      * A list the owner let go (Forget all, an import) is not saved: its changes go with it.

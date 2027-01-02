@@ -713,6 +713,7 @@ class LlmKeyboardService : InputMethodService() {
         learner.countsIn = { session.typedAt }
         learner.onWordStayed = typingCounts::word
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
+        learner.givenBackElsewhere = correctors::giveBack
         // A word left before its dictionary is loaded waits for it (#1003).
         learner.language = { session.typedInLanguage ?: currentLangCode() }
         learner.loading = correctors::isLoading

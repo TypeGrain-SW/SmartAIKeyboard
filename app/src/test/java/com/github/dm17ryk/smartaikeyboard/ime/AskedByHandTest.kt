@@ -191,6 +191,53 @@ class AskedByHandTest {
         assertTrue(corrector.isOwnWord(WORD))
     }
 
+    /** The language of the word was dropped for another one before the field ended (a phone with little memory). */
+    @Test
+    fun `a word taken back is given back to its list when its language is not loaded`() {
+        start()
+        var loaded = true
+        val one = FinalEditLearner { repository.get("ru")?.takeIf { loaded } }.also { it.givenBackElsewhere = repository::giveBack }
+        assertTrue(corrector.addUserWord(WORD, WordSource.PICKED))
+        one.wordAdded(corrector, WORD)
+        val before = words.get(WORD)!!
+        one.finish("вот $WORD.com", stays = true)
+        assertEquals(null, words.get(WORD))
+        loaded = false
+        one.finish("вот $WORD")
+        assertEquals(before, words.get(WORD))
+    }
+
+    /** The word itself is edited into a piece, so it is not in the text of the hidden keyboard. */
+    @Test
+    fun `a word an undo added and a half edit took back is given back`() {
+        start()
+        commit(WORD, FIXED, corrected = true)
+        assertTrue(corrector.addUserWord(WORD, WordSource.UNDO))
+        learner.wordAdded(corrector, WORD)
+        learner.onUndone(WORD, learned = WORD)
+        val before = words.get(WORD)!!
+        learner.finish("вот ${WORD.dropLast(1)}_", stays = true)
+        assertEquals(null, words.get(WORD))
+        learner.finish("вот $WORD")
+        assertEquals(before, words.get(WORD))
+    }
+
+    /** Typed again before the field ends, in a third message with it: it is the word picked before, not one learned by use. */
+    @Test
+    fun `a word taken back and typed again keeps its source and time`() {
+        start()
+        repeat(2) { corrector.personal!!.learnWord(null, WORD) }
+        assertTrue(corrector.addUserWord(WORD, WordSource.PICKED))
+        learner.wordAdded(corrector, WORD)
+        val before = words.get(WORD)!!
+        learner.finish("вот $WORD.com", stays = true)
+        commit(WORD)
+        learner.finish("вот $WORD тут")
+        val after = words.get(WORD)!!
+        assertEquals(before.source to before.asked, after.source to after.asked)
+        assertEquals("the new use is counted", before.count + 1, after.count)
+    }
+
     @Test
     fun `a word removed by hand while it was taken back is not given back`() {
         start()
