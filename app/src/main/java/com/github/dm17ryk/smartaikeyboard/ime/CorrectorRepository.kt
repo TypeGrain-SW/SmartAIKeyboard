@@ -193,7 +193,8 @@ class CorrectorRepository(
                 old.onWordAsked = {}
                 old.onWordUsed = {}
                 old.onWordForgotten = {}
-                old.onWordTakenBack = {}
+                old.onWordTakenBack = { null }
+                old.onWordGivenBack = {}
                 old.personal = null
             }
             requestedLang = null
@@ -815,7 +816,8 @@ class CorrectorRepository(
         built.onWordAsked = { word -> if (learned.ask(word, clock())) saveLearned(lang, learned) }
         built.onWordUsed = { word -> if (learned.bump(word, clock())) saveLearned(lang, learned) }
         built.onWordForgotten = { word -> if (learned.remove(word, RemovedReason.FIXED, clock())) saveLearned(lang, learned) }
-        built.onWordTakenBack = { word -> if (learned.drop(word)) saveLearned(lang, learned) }
+        built.onWordTakenBack = { word -> learned.drop(word)?.also { saveLearned(lang, learned) } }
+        built.onWordGivenBack = { entry -> if (learned.putBack(entry)) saveLearned(lang, learned) }
         built.mayLearn = { word -> !learned.isRemoved(word) }
         built.mayForget = { word -> learned.get(word)?.kept != true }
         built.personal = personal
@@ -892,6 +894,12 @@ class CorrectorRepository(
         if (blocked.contains(word, Casing.of(lang))) return
         val learned = learnedWords[lang] ?: return
         if (learned.bump(word, clock())) saveLearned(lang, learned)
+    }
+
+    /** The row [saved], taken out of the list of [lang] in this field, goes back into it, also while its corrector is not loaded (#1266). */
+    fun giveBack(lang: String, saved: LearnedWord) {
+        val learned = learnedWords[lang] ?: return
+        if (learned.putBack(saved)) saveLearned(lang, learned)
     }
 
     /**
