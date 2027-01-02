@@ -5672,7 +5672,7 @@ class LlmKeyboardService : InputMethodService() {
             Intent(this, SettingsActivity::class.java)
                 .putExtra(SettingsActivity.EXTRA_PAGE, page.name)
                 .putExtra(SettingsActivity.EXTRA_BACK_TO_APP, page == SettingsPage.VOICE_CONSENT)
-                .putExtra(SettingsActivity.EXTRA_OWN_VOICE, OwnVoice.listensTo(this, currentLangCode()))
+                .putExtra(SettingsActivity.EXTRA_OWN_VOICE, OwnSpeechTry.listensTo(this, currentLangCode()))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
     }
@@ -5697,7 +5697,7 @@ class LlmKeyboardService : InputMethodService() {
         override val incognito get() = typingPrefs.incognito
         override val onlineConsent get() = !voicePrefs.onlyOnPhone
         override fun microphoneAllowed(language: String, listens: Recognizer?) =
-            voicePrefs.agreed(own = if (listens != null) listens is Recognizer.Own else OwnVoice.listensTo(this@LlmKeyboardService, language)) &&
+            voicePrefs.agreed(own = if (listens != null) listens is Recognizer.Own else OwnSpeechTry.listensTo(this@LlmKeyboardService, language)) &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         override val screenOn get() = getSystemService(PowerManager::class.java)?.isInteractive != false
         override fun insert(segment: String): Boolean {

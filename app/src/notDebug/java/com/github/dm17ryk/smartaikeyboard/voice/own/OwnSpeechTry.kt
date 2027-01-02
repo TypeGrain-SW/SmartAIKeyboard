@@ -18,6 +18,8 @@ object OwnSpeechTry {
         log: (List<Pair<String, Any?>>) -> Unit,
     ): SpeechService = OwnVoice.service(context, phone, hints)
 
+    fun listensTo(context: Context, language: String): Boolean = OwnVoice.listensTo(context, language)
+
     fun onDestroy() = Unit
 
     fun section(host: SettingsHost): View? = null
