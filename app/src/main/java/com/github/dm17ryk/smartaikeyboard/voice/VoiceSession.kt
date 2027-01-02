@@ -6,14 +6,17 @@ package com.github.dm17ryk.smartaikeyboard.voice
  * changes while the user speaks ([Listener.onPartial]) and is told once in the end ([Listener.onSegment]).
  *
  * - It ends by [stop] (what was said is still recognized), by [cancel] (nothing more is told), by an error,
- *   or by silence: an utterance in which nothing was heard. [Listener.onEnd] comes once, except after [cancel].
+ *   or by silence: no text for about [SILENCE_MS]. Android's recognizers give up after some 5 s, so until then they
+ *   are opened again, [QUIET_TRIES] times at most (#1283); the last one may listen on for as long as it does. When such
+ *   an opening fails, it ends as by silence. [Listener.onEnd] comes once, except after [cancel].
  * - Words the user has seen are not lost: when an utterance ends in an error or without an answer, its last
  *   partial text is its segment.
  * - After [stop], or when the microphone is taken away, it ends only when the recognizer has nothing more, and waits
  *   for that as long as there is progress. What is ready in the end is told, and that something is missing too
  *   ([SpeechError.CUT_SHORT]). An error that has a reason is told as that reason, before [stop] and after it.
  * - A recognizer may answer late or twice: what does not belong to the utterance going on is let go.
- * - A recognizer whose service went away (error 11) is opened again, once in a session (#1222).
+ * - A recognizer whose service went away (error 11) is opened again, once (#1222), and once more after each text: some
+ *   services go away at every pause (#1284). So also after each opening for silence.
  * - [mayListen] is asked right before the microphone opens, for every utterance: when it says no, it ends.
  * - [log] gets the engine, the recognizer's name, the language, times, error codes and whether there was sound;
  *   never a text, nor its length.
@@ -58,10 +61,16 @@ class VoiceSession(
     private var partial = ""
     private var segments = 0
     private var busyTries = 0
-    private var reopened = false
 
-    /** The one new try is under way: nothing else is tried until it listens. */
-    private var reopening = false
+    /** When the last text came, or the session began; and how often it was opened again since, for silence only. */
+    private var textAt = 0L
+    private var quietTries = 0
+
+    /** It is being opened again only because nobody spoke. Once the microphone is open somebody may be speaking. */
+    private var isForSilence = false
+
+    /** It was opened again after its service went away, and wrote nothing since. */
+    private var reopened = false
     private val soundCheck = SoundCheck()
 
     /** The recognizer got sound, in any utterance. */
@@ -79,10 +88,14 @@ class VoiceSession(
     private var startedAt = 0L
     private var stopTimer: () -> Unit = {}
 
+    /** Ends the wait for an opening after silence that takes so long that the user is told. */
+    private var stopSlowTimer: () -> Unit = {}
+
     /** Opens the recognizer and listens; once only. */
     fun start() {
         if (state != State.NEW) return
         startedAt = timer.now()
+        textAt = startedAt
         state = State.STARTING
         if (!mayListen()) return end(null)
         val opened = service.open(source)
@@ -140,7 +153,7 @@ class VoiceSession(
         partial = ""
         restartTimer(READY_MS) {
             log(line("no_answer"))
-            end(SpeechError.SERVICE)
+            end(unlessSilent(SpeechError.SERVICE))
         }
         recognition?.start(language, object : SpeechRecognition.Listener {
             private fun current() = mine == utterance && state != State.ENDED
@@ -163,6 +176,7 @@ class VoiceSession(
                 // An empty one after words: the final text is on its way, the words stay until then.
                 if (text.isBlank() || text == partial || !current()) return
                 partial = text
+                written()
                 listener.onPartial(text)
             }
 
@@ -194,12 +208,13 @@ class VoiceSession(
 
     private fun opened() {
         if (state != State.STARTING) return
+        isForSilence = false
         state = if (isLast) State.STOPPING else State.LISTENING
         busyTries = 0
-        reopening = false
         stopTimer()
+        stopSlowTimer()
         if (isLast) return waitForRest()
-        if (segments == 0) log(line("ready") + ("ms" to timer.now() - startedAt))
+        if (segments == 0 || quietTries > 0) log(line("ready") + ("ms" to timer.now() - startedAt))
         listener.onListening()
     }
 
@@ -208,7 +223,7 @@ class VoiceSession(
         if (state == State.ENDED) return // cancelled by the one who got the segment
         when {
             isLast -> if (recognition?.hasMore == true) again(0) else end(lost)
-            some -> again(0)
+            some || mayStillSpeak() -> again(0)
             else -> end(if (segments == 0) SpeechError.NOTHING_HEARD else null)
         }
     }
@@ -216,7 +231,7 @@ class VoiceSession(
     private fun failed(code: Int) {
         val error = SpeechErrors.of(code)
         // Still busy with the utterance before, or with the one of the panel opened a moment ago: soon free.
-        if (state == State.STARTING && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES && !reopening) {
+        if (state == State.STARTING && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES) {
             busyTries++
             recognition?.cancel()
             return again(BUSY_MS)
@@ -228,16 +243,42 @@ class VoiceSession(
             isLast -> if (recognition?.hasMore == true) again(0) else end(missing(error))
             code == SpeechErrors.SERVER_DISCONNECTED && !reopened -> reopen()
             // Nothing understood of the words shown, which are kept: as good as an end of the utterance.
-            error == SpeechError.NOTHING_HEARD && some -> again(0)
+            error == SpeechError.NOTHING_HEARD && (some || mayStillSpeak()) -> again(0)
             error == SpeechError.NOTHING_HEARD && segments > 0 -> end(null)
-            else -> end(error)
+            else -> end(unlessSilent(error))
         }
     }
 
-    /** The service went away, often because Android restarted it: one new try, which the user need not ask for. */
+    /** [error], or the end by silence when that is why it was being opened. */
+    private fun unlessSilent(error: SpeechError) = when {
+        !isForSilence -> error
+        segments > 0 -> null
+        else -> SpeechError.NOTHING_HEARD
+    }
+
+    private fun written() {
+        textAt = timer.now()
+        quietTries = 0
+        isForSilence = false
+        reopened = false
+    }
+
+    /** Nobody spoke, and the recognizer gave up too soon: whether it is opened again, which is counted. */
+    private fun mayStillSpeak(): Boolean {
+        if (recognition?.waitsInSilence == true || quietTries >= QUIET_TRIES || timer.now() - textAt >= SILENCE_MS) return false
+        quietTries++
+        isForSilence = true
+        reopened = false
+        stopSlowTimer()
+        stopSlowTimer = timer.after(SLOW_MS) { if (state == State.STARTING) listener.onReopening() }
+        return true
+    }
+
+    /** The service went away, often because Android restarted it: a new try, which the user need not ask for. */
     private fun reopen() {
+        stopSlowTimer()
         reopened = true
-        reopening = true
+        busyTries = 0
         log(line("reopen"))
         recognition?.cancel()
         again(REOPEN_MS)
@@ -258,6 +299,7 @@ class VoiceSession(
         utterance++
         if (said.isBlank()) return false
         segments++
+        written()
         listener.onSegment(said)
         return true
     }
@@ -274,6 +316,7 @@ class VoiceSession(
         utterance++
         partial = ""
         stopTimer()
+        stopSlowTimer()
         recognition?.let {
             it.cancel()
             it.close()
@@ -301,6 +344,13 @@ class VoiceSession(
 
         /** How long the final text is waited for after [stop]; the text last shown is taken then. */
         const val FINAL_MS = 3_000L
+
+        /** So long without a text, and the session ends; as [com.github.dm17ryk.smartaikeyboard.voice.own.OwnSpeech.SILENCE_MS]. */
+        const val SILENCE_MS = 15_000L
+        const val QUIET_TRIES = 2
+
+        /** An opening after silence that takes longer is told, so that nobody speaks to a microphone that is off. */
+        const val SLOW_MS = 500L
 
         /** A busy recognizer is asked again this many times, [BUSY_MS] apart. */
         const val BUSY_TRIES = 3

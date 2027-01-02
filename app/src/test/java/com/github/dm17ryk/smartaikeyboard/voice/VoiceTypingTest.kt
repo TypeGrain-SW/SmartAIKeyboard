@@ -453,7 +453,7 @@ class VoiceTypingTest {
     private val silent = State.Failed(SpeechError.NOTHING_HEARD)
 
     /** One listening, from the tap to its end by [end]. */
-    private fun listening(sound: Boolean, end: () -> Unit = { phone.listener.onError(SpeechErrors.NO_MATCH) }): State {
+    private fun listening(sound: Boolean, end: () -> Unit = { timer.advance(15_000); phone.listener.onError(SpeechErrors.NO_MATCH) }): State {
         voice.start()
         if (voice.recognizer == null) service.questions.last()(english) // later it is known, and listens at once
         phone.listener.onReady()
@@ -477,6 +477,23 @@ class VoiceTypingTest {
         listening(sound = true)
         listening(sound = false)
         assertEquals("not in a row", silent, listening(sound = true))
+    }
+
+    @Test
+    fun `the panel does not flicker while the phone's recognizer is opened again after a silence`() {
+        val states = mutableListOf<State>()
+        listening(sound = false) {
+            repeat(2) {
+                timer.advance(5_000)
+                phone.listener.onError(SpeechErrors.SPEECH_TIMEOUT)
+                states += voice.state
+                timer.advance(0)
+                states += voice.state
+                phone.listener.onReady()
+                states += voice.state
+            }
+        }
+        assertEquals(List(6) { "" }, states.map { (it as? State.Listening)?.text })
     }
 
     @Test

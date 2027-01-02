@@ -328,7 +328,7 @@ class VoicePanelServiceTest {
             if (it > 0) tap(R.string.voice_start)
             speech.recognition.listener.onReady()
             speech.recognition.listener.onSpeechBegan()
-            speech.recognition.listener.onError(SpeechErrors.NO_MATCH)
+            speech.recognition.listener.also { pass(15_000) }.onError(SpeechErrors.NO_MATCH)
             idle()
         }
         assertTrue(shown().toString(), app.getString(R.string.voice_not_answering) in shown())
@@ -346,7 +346,7 @@ class VoicePanelServiceTest {
         answer(SpeechLanguages(installed = listOf("en-US")))
         speech.recognition.listener.onReady()
         assertTrue(shown().toString(), note in shown())
-        speech.recognition.listener.onError(SpeechErrors.NO_MATCH)
+        speech.recognition.listener.also { pass(15_000) }.onError(SpeechErrors.NO_MATCH)
         idle()
         assertFalse(note in shown())
         speech.recognizer = Recognizer.Own
@@ -456,7 +456,7 @@ class VoicePanelServiceTest {
         keyboard.useTool(Tool.VOICE)
         speech.recognition.listener.onReady()
         speech.recognition.listener.onSpeechBegan()
-        speech.recognition.listener.onError(SpeechErrors.NO_MATCH)
+        speech.recognition.listener.also { pass(15_000) }.onError(SpeechErrors.NO_MATCH)
         idle()
         tapText(app.getString(R.string.voice_own_offer, "248 MB"))
         assertEquals(SettingsPage.VOICE.name, shadowOf(app).nextStartedActivity.getStringExtra(SettingsActivity.EXTRA_PAGE))

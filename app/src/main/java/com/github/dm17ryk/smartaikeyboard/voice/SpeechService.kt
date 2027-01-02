@@ -103,6 +103,9 @@ interface SpeechRecognition {
     /** It always tells when all is written after [stop]: when it does not in time, words are missing. */
     val tellsItsEnd: Boolean get() = false
 
+    /** It waits long enough for the next sentence by itself: when it says that nobody speaks, that is the end. */
+    val waitsInSilence: Boolean get() = false
+
     /** The microphone is off, and only what it heard before is still told. */
     val isOnlyWriting: Boolean get() = false
 
