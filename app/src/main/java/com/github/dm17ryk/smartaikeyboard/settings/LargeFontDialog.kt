@@ -51,6 +51,9 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : AlertDialogLayou
         if (!scrolls) return
         if (large) findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.let { wrap(it) }
         scrollAllButTheButtons()
+        // Made smaller, this view glides to the field in use on its own; with showFieldAfterResize the two add up,
+        // and the field goes out at the top (#1239). Without the glide it is there at once.
+        scroll()?.isSmoothScrollingEnabled = false
         if (large) buttonBar()?.let { it.setPadding(it.paddingLeft, it.paddingTop + dp(SPACE_DP), it.paddingRight, it.paddingBottom) }
         viewTreeObserver.addOnGlobalLayoutListener(afterLayout)
     }
