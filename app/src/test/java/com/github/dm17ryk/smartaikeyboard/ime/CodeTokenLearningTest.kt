@@ -632,4 +632,45 @@ class CodeTokenLearningTest {
         l.learner.finish("hello zorbex")
         assertFalse("zorbex" in l.corrector.learnedWords())
     }
+
+    /** "teh" kept by an undo, which adds it, and typed again after "hello"; then each of [texts] is what the field has, all but the last one with the keyboard only hidden. */
+    private fun typedTwiceThen(vararg texts: String, dictated: String? = null): Boolean {
+        val l = Lang("en", "zorbex", "hello")
+        val k = Keys(l)
+        l.model.learnWord(null, "teh") // kept in an earlier message: the undo confirms it
+        k.type("teh ")
+        k.session.onBackspace { k.editor.deleteBefore(1) }
+        k.type(" hello ")
+        if (dictated == null) {
+            k.type("teh ")
+            assertEquals("the user's own word by now", "teh hello teh ", k.editor.text.toString())
+        } else {
+            l.learner.onDictated(dictated)
+        }
+        assertTrue("teh" in l.corrector.learnedWords())
+        k.session.reset()
+        texts.forEachIndexed { i, text -> l.learner.finish(text, stays = i < texts.lastIndex) }
+        return "teh" in l.corrector.learnedWords()
+    }
+
+    /** #1274: the other place still has the word. */
+    @Test
+    fun `a word edited by hand in one of its two places stays the user's`() {
+        for (edited in listOf("the7", "the_x", "the@x")) {
+            val text = "$edited hello teh"
+            assertTrue("$text, sent directly", typedTwiceThen(text))
+            assertTrue("$text, hidden first", typedTwiceThen(text, text))
+        }
+    }
+
+    @Test
+    fun `a word edited by hand that stands alone nowhere any more is taken back`() {
+        for (text in listOf("the7 hello", "the7 hello teh.com", "the7 hello user_teh")) {
+            assertFalse("$text, sent directly", typedTwiceThen(text))
+            assertFalse("$text, hidden first", typedTwiceThen(text, text))
+            assertFalse("$text, its other place edited after the keyboard hid", typedTwiceThen("the7 hello teh", text))
+        }
+        // The recognizer chose the other one, not the user's fingers (#947).
+        assertFalse("dictated", typedTwiceThen("the7 hello teh", dictated = "teh"))
+    }
 }

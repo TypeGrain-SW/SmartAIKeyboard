@@ -289,9 +289,13 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     /** The words taken back in this field ([takeBack]), by language and word; in memory only. */
     private val takenHere = HashMap<Pair<String, String>, Corrector.TakenBack>()
 
+    /** Words an undo added that were edited by hand in one place and still stood alone in another (#1274), by language and word. */
+    private val editedHere = HashSet<Pair<String, String>>()
+
     private fun forgetAdded() {
         addedHere.clear()
         takenHere.clear()
+        editedHere.clear()
     }
 
     /** [word] was just added to [c]'s words; it was none of them before. */
@@ -306,12 +310,13 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      * Only the added word is: a fix, a rejected correction and a count of the word kept over its correction, saved
      * before the rest of the name was typed, stay. The text of a hidden keyboard is judged like the last one, so that what is
      * saved is right at every moment; when a later text has the word standing alone, [giveBackWords] brings it back.
+     * A word of [editedHere] is taken back also when the text has it no more: its last place is gone.
      */
     private fun takeBackPieces(text: String) {
         for ((lang, word) in addedHere) {
             // Not loaded now: the word stays.
             val c = loaded(lang) ?: continue
-            if (isPiece(word, text, c.casing) == true) takeBack(c, word)
+            if (isPiece(word, text, c.casing) ?: (lang to word in editedHere)) takeBack(c, word)
         }
     }
 
@@ -327,7 +332,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private fun giveBackWords(text: String) {
         for ((key, taken) in takenHere.toList()) {
             val (lang, word) = key
-            if (dictated.holds(word) || isPiece(word, text, taken.casing) != false) continue
+            if (!standsAlone(word, text, taken.casing)) continue
             takenHere.remove(key)
             val c = loaded(lang)
             if (c != null) c.giveBackUserWord(taken) else taken.saved?.let { givenBackElsewhere(lang, it) }
@@ -335,6 +340,10 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     }
 
     private fun loaded(lang: String): Corrector? = corrector()?.takeIf { it.personal?.lang == lang } ?: correctorOf(lang)
+
+    /** Whether the user typed [word] standing alone somewhere in [text]: it is a word of theirs there. A dictated one says nothing (#947). */
+    private fun standsAlone(word: String, text: String, casing: Casing): Boolean =
+        !dictated.holds(word) && isPiece(word, text, casing) == false
 
     /** Whether [text] has [word] only inside names ([CodeToken]); null when it does not have it at all. */
     private fun isPiece(word: String, text: String, casing: Casing): Boolean? {
@@ -1042,8 +1051,12 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             val to = aligned.firstOrNull { it.first > ti }?.second ?: finalTokens.size
             val gap = (from + 1 until to).filter { it in inToken }.map { finalTokens[it] }
             val final = gap.firstOrNull { isClose(entry.typedLower, it) || isClose(token, it) } ?: continue
-            dictionaryOf(entry.modelOf(final))?.let { takeBack(it, entry.typedLower) } // no deletion: nothing for the removed list
-        }        // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
+            val model = entry.modelOf(final)
+            // Still standing alone in another place, the word is the user's own all the same (#1274).
+            if (standsAlone(entry.typedLower, finalText, entry.typedCasing)) { editedHere += model.lang to entry.typedLower; continue }
+            dictionaryOf(model)?.let { takeBack(it, entry.typedLower) } // no deletion: nothing for the removed list
+        }
+        // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
         val handled = (aligned + changedByHand).mapTo(HashSet()) { it.first }
         val finalOf = matches.toMap(HashMap())
         // Give the nearest preceding deletion first claim on a surviving occurrence.
