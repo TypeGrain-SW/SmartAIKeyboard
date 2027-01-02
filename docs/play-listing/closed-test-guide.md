@@ -26,6 +26,7 @@ The first time you open Typegrain, it shows **Getting started**, a few short pag
 6. **All set!** Try the keyboard right there.
 
 If these pages do not open, tap **Enable keyboard** at the top of the app and turn on the switch beside Typegrain, then go back, tap **Switch keyboard** and pick **Typegrain**. To see the pages again, open **Settings > About > Go through the first steps again**.
+
 **3. Tell us what you think**
 - In the app: **Settings > Help & feedback > Report a bug**, or **Post an idea**. No other account is needed, and the message goes only to the developer.
 - Or write to support@typegrain-sw.com.
@@ -38,7 +39,7 @@ Please stay in the test for at least 14 days in a row, use the keyboard as you n
 Google Play cannot take over your data by itself. Move it with a file:
 1. In the Typegrain you have, open **Settings > Backup and restore** and tap **Save to a file**. Check that the file is where you saved it, for example in Downloads.
 2. Install Typegrain from Google Play. If it will not install, uninstall the one you have, then try again.
-3. In the new one, open **Settings > Backup and restore > Restore from a file** and pick the file. Then turn the keyboard on (part 2). If two Typegrains are left, uninstall the old one.
+3. In the new one, first go through the first steps (part 2). Then open **Settings > Backup and restore > Restore from a file** and pick the file: what is in it replaces what you chose in the first steps. If two Typegrains are left, uninstall the old one.
 
 - **Moves:** settings, saved words, Never suggest words, recent emoji, and what the keyboard learned from your typing.
 - **Does not move:** clipboard history, your background photo, your own key sounds, AI models and translation packs, recent instructions in Fix & style. You also answer the questions about age and sending data again.
@@ -66,6 +67,7 @@ Google Play cannot take over your data by itself. Move it with a file:
 6. **Всё готово!** Здесь же можно попробовать клавиатуру.
 
 Если эти страницы не открылись, нажмите вверху приложения **Включить клавиатуру** и включите переключатель напротив Typegrain, затем вернитесь, нажмите **Сменить клавиатуру** и выберите **Typegrain**. Увидеть страницы снова: **Настройки > О приложении > Пройти первые шаги ещё раз**.
+
 **3. Расскажите, что думаете**
 - В приложении: **Настройки > Помощь и отзывы > Сообщить об ошибке** или **Поделиться идеей**. Другой аккаунт не нужен, сообщение получит только разработчик.
 - Или напишите на support@typegrain-sw.com.
@@ -78,7 +80,7 @@ Google Play cannot take over your data by itself. Move it with a file:
 Сам Google Play ваши данные не перенесёт. Перенесите их файлом:
 1. В том Typegrain, который у вас стоит, откройте **Настройки > Резервная копия** и нажмите **Сохранить в файл**. Проверьте, что файл лежит там, куда вы его сохранили, например в «Загрузках».
 2. Установите Typegrain из Google Play. Если он не устанавливается, удалите прежний и попробуйте ещё раз.
-3. В новом откройте **Настройки > Резервная копия > Восстановить из файла** и выберите файл. Затем включите клавиатуру (часть 2). Если остались два Typegrain, удалите старый.
+3. В новом сначала пройдите первые шаги (часть 2). Затем откройте **Настройки > Резервная копия > Восстановить из файла** и выберите файл: то, что в нём есть, заменит выбранное на первых шагах. Если остались два Typegrain, удалите старый.
 
 - **Переносится:** настройки, сохранённые слова, список «Не предлагать», недавние эмодзи и то, чему клавиатура научилась на вашем наборе.
 - **Не переносится:** история буфера обмена, ваше фото на фоне, ваши звуки клавиш, ИИ-модели и языковые пакеты, недавние указания в «Стиле». На вопросы о возрасте и отправке данных нужно будет ответить снова.
@@ -108,6 +110,7 @@ Google Play cannot take over your data by itself. Move it with a file:
 6. **הכול מוכן!** אפשר לנסות את המקלדת כבר שם.
 
 אם הדפים האלה לא נפתחו, הקישו בראש האפליקציה על **הפעלת המקלדת** והפעילו את המתג שליד Typegrain, ואז חזרו, הקישו על **החלפת מקלדת** ובחרו ב-**Typegrain**. כדי לראות את הדפים שוב: **הגדרות > אודות > לעבור שוב על הצעדים הראשונים**.
+
 **3. ספרו לנו מה דעתכם**
 - באפליקציה: **הגדרות > עזרה ומשוב > דיווח על באג**, או **שיתוף רעיון**. לא צריך חשבון נוסף, וההודעה מגיעה רק למפתח.
 - אפשר גם לכתוב אל support@typegrain-sw.com.
@@ -120,7 +123,7 @@ Google Play cannot take over your data by itself. Move it with a file:
 לא ניתן להעביר את הנתונים דרך Google Play. מעבירים אותם בקובץ:
 1. ב-Typegrain שיש לכם, פתחו **הגדרות > גיבוי ושחזור** והקישו על **שמירה בקובץ**. ודאו שהקובץ נמצא במקום ששמרתם בו, למשל בתיקיית ההורדות.
 2. התקינו את Typegrain מ-Google Play. אם ההתקנה נכשלת, הסירו את הישנה ונסו שוב.
-3. בחדשה, פתחו **הגדרות > גיבוי ושחזור > שחזור מקובץ** ובחרו את הקובץ. אחר כך הפעילו את המקלדת (חלק 2). אם נשארו שתי Typegrain, הסירו את הישנה.
+3. בחדשה, עברו קודם על הצעדים הראשונים (חלק 2). אחר כך פתחו **הגדרות > גיבוי ושחזור > שחזור מקובץ** ובחרו את הקובץ: מה שיש בו מחליף את מה שבחרתם בצעדים הראשונים. אם נשארו שתי Typegrain, הסירו את הישנה.
 
 - **עובר:** ההגדרות, המילים השמורות, הרשימה "לעולם לא להציע", האימוג'י האחרונים ומה שהמקלדת למדה מההקלדה שלכם.
 - **לא עובר:** היסטוריית לוח ההעתקה, תמונת הרקע שלכם, צלילי המקשים שלכם, מודלי AI וחבילות תרגום, וההוראות האחרונות בכלי "סגנון". על השאלות בנוגע לגיל ולשליחת נתונים עונים מחדש.
