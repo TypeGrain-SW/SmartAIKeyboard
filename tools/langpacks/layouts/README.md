@@ -47,8 +47,9 @@ If a phone table exists, it is the first layout. Where we chose otherwise (Norwe
 - In Ukrainian the apostrophe letter (ʼ) counts as typed by `'`, because its word list is written so. The other
 languages that have it (Hausa, Breton, Quechua, Uzbek and three more) have it under `c`, beside `'`, or on a key.
 
-A letter of the language that has no key of its own (seven in `georgian-qwerty`, `և` in Armenian) stands first in the long press
-of its key: the app shows the first one in the corner of the key (#1310).
+In `georgian-qwerty` (seven letters) and `armenian-phonetic` (`և`) a letter of the language that has no key of its own stands
+first in the long press of its key, so the app shows it in the corner of the key (#1310). Other pages, as `jcuken-ru` with `ъ`
+under `ь`, still have such a letter behind a symbol.
 
 Georgian has `cased="false"`: its letters count as small letters in Unicode, but nobody writes with its capitals, so
 the page needs no Shift.
