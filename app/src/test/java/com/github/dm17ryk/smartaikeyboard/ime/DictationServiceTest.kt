@@ -346,8 +346,8 @@ class DictationServiceTest {
     @Test
     fun `a word typed after dictated text is not one typed again in place of its correction`() {
         fun typeAgain(restarts: Boolean, says: Boolean): String {
-            open(TEXT, id = if (says) 5 else 6)
             (field("session") as AutocorrectSession).fieldOf(null) // another app: nothing of the round before holds
+            open(TEXT, id = if (says) 5 else 6)
             type("we teh x") // a field left empty is a sent message, and that ends it by itself
             assertEquals("we the x", text().lowercase())
             repeat(5) { delete() }
