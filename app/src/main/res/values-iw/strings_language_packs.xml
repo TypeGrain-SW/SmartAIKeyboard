@@ -4,7 +4,7 @@
     <string name="language_packs_updates">עדכונים</string>
     <string name="language_packs_update">עדכון</string>
     <string name="language_packs_more">שפות נוספות</string>
-    <string name="language_packs_all_here">כל השפות הקיימות כבר נמצאות בטלפון.</string>
+    <string name="language_packs_all_here">כל השפות הזמינות כבר נמצאות בטלפון.</string>
     <string name="language_packs_ask">הצגת השפות</string>
     <string name="language_packs_ask_note">הרשימה מגיעה מהאינטרנט. שום דבר עליכם או על ההקלדה שלכם לא נשלח.</string>
     <string name="language_packs_named">%1$s: %2$s</string>
@@ -12,14 +12,14 @@
     <string name="language_packs_downloaded">הורדה</string>
     <string name="language_packs_takes">תופסת %1$s בטלפון.</string>
     <string name="language_packs_remove">הסרה</string>
-    <string name="language_packs_remove_title">להסיר את %1$s?</string>
+    <string name="language_packs_remove_title">להסיר את השפה %1$s?</string>
     <string name="language_packs_remove_text">השפה תרד מהמקלדת והקבצים שלה יימחקו. אפשר להוריד אותה שוב.</string>
     <string name="language_packs_remove_update">הגרסה שהורדה תימחק. השפה תישאר כפי שהגיעה עם האפליקציה.</string>
     <string name="language_packs_not_removed">ההסרה לא הצליחה. נסו שוב.</string>
     <string name="language_packs_network">החיבור נותק. נסו שוב.</string>
     <string name="language_packs_offline">אין חיבור כרגע. נסו שוב מאוחר יותר.</string>
-    <string name="language_packs_wifi">ההורדה ממתינה ל-Wi-Fi. אפשר לאשר נתונים ניידים במסך ההורדות.</string>
-    <string name="language_packs_server">השרת לא מסר את הקובץ. נסו שוב מאוחר יותר.</string>
+    <string name="language_packs_wifi">ההורדה ממתינה ל-Wi-Fi. אפשר לאשר שימוש בנתונים סלולריים בדף ההורדות.</string>
+    <string name="language_packs_server">השרת לא שלח את הקובץ. נסו שוב מאוחר יותר.</string>
     <string name="language_packs_broken">הקובץ הגיע פגום ולכן לא נעשה בו שימוש. נסו שוב.</string>
     <string name="language_packs_space">אין מספיק מקום בטלפון, או שלא ניתן היה לשמור את הקובץ.</string>
     <!-- %1$s is a size, like "120 MB" -->

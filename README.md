@@ -71,7 +71,7 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 **Look and feel**
 - More than 80 themes in 14 collections, each with a light and a dark side, in System, Light, Dark or AMOLED mode, plus Material You, which follows your wallpaper colors.
 - A background behind the keys: wood, metal, leather, moods, or your own photo.
-- Mechanical keycaps in 17 shapes, keyboard cases, 25 fonts for the letters, and sliders for keyboard height, key width, rounding and spacing. Letters grow with a taller keyboard, and **Large keys** gives big keys with big letters in one tap.
+- Mechanical keycaps in 17 shapes, keyboard cases, 27 fonts for the letters, and sliders for keyboard height, key width, rounding and spacing. Letters grow with a taller keyboard, and **Large keys** gives big keys with big letters in one tap.
 - Backlight, 14 lighting effects, reflections between keys and a color for the pressed key.
 - Key sounds (Clicky, Thock, Typewriter and more) and vibration you can tune. The space bar can have its own vibration strength.
 
@@ -84,8 +84,8 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 
 ## Install
 1. **Get the APK.** Download it from the [Releases](https://github.com/TypeGrain-SW/SmartAIKeyboard/releases) page, or use the link you were given. Open the file on the phone. If Android asks, allow your browser or file app to install unknown apps. The Google Play release is [planned](https://github.com/TypeGrain-SW/SmartAIKeyboard/milestones).
-2. **Turn it on.** Open **Typegrain** from the app list and tap **Enable keyboard**. In the list that opens, switch on **Typegrain**. Android warns that a keyboard can collect what you type: it says this for every keyboard. See [Privacy](#privacy).
-3. **Choose it.** Back in Typegrain, tap **Switch keyboard** and pick **Typegrain**. In other apps, use the keyboard icon in the navigation bar to switch.
+2. **Turn it on.** Open **Typegrain** from the app list. The first time, **Getting started** opens: tap **Turn on Typegrain**, and in the list that opens, switch on **Typegrain**. Android warns that a keyboard can collect what you type: it says this for every keyboard. See [Privacy](#privacy).
+3. **Choose it.** Back in Typegrain, pick **Typegrain** in the list of keyboards. If the list does not open by itself, tap **Choose Typegrain**. The next pages set the languages, the look and the feel, and the last one has a field to try the keyboard. Later, **Enable keyboard** and **Switch keyboard** on the app's home page do the same two steps. In other apps, use the keyboard icon in the navigation bar to switch.
 
 **Updates.** The APK from Releases looks for a new version there once a day, with no account, and offers it in **Settings > About**: one tap downloads it, checks its SHA-256 checksum and installs it. The Google Play build has no Debug mode and no self-update; Google Play updates it.
 

@@ -58,7 +58,7 @@
     <string name="label_backdrop_bokeh">אורות העיר</string>
     <string name="label_backdrop_neon_grid">רשת ניאון</string>
     <string name="label_backdrop_pastel">פסטל</string>
-    <string name="label_backdrop_photo">התמונה שלך</string>
+    <string name="label_backdrop_photo">התמונה שלכם</string>
     <string name="label_weight_regular">רגיל</string>
     <string name="label_weight_medium">בינוני</string>
     <string name="label_weight_bold">מודגש</string>
@@ -81,7 +81,7 @@
     <string name="label_clipkeep_min_15">15 דקות</string>
     <string name="label_clipkeep_hour_1">שעה</string>
     <string name="label_clipkeep_hours_6">6 שעות</string>
-    <string name="label_startlang_per_app">אפליקציה</string>
+    <string name="label_startlang_per_app">לפי אפליקציה</string>
     <string name="label_startlang_last">האחרונה</string>
     <string name="label_startlang_fixed">תמיד אחת</string>
     <string name="desc_startlang_per_app">נפתחת בשפה שבה השתמשתם לאחרונה באפליקציה הזו: עברית בצ׳אט אחד, אנגלית באחר. אפליקציה חדשה מקבלת את השפה האחרונה שבה השתמשתם.</string>
