@@ -50,7 +50,7 @@
     <string name="typing_clipboard_history">Хранить историю буфера обмена</string>
     <string name="typing_clipboard_note">Скопированные тексты показываются в инструменте «Буфер обмена» в течение выбранного выше времени; закреплённые остаются, пока вы их не уберёте. История хранится на телефоне и не попадает в резервные копии. Копии, помеченные как конфиденциальные, например пароли из менеджера паролей, никогда не сохраняются.</string>
     <string name="typing_language_section">Язык</string>
-    <string name="typing_language_note">Закрытые поля, например пароли, никогда не запоминаются.</string>
+    <string name="typing_language_note">Приватные поля, например пароли, никогда не запоминаются.</string>
 
     <!-- Страница «Автоисправление и подсказки» (#604) -->
     <string name="typing_autocorrect_section">Автоисправление</string>
@@ -76,7 +76,7 @@
     <!-- Страница «Словарь и обучение» (#604) -->
     <string name="dict_learning_section">Обучение</string>
     <string name="dict_learn_switch">Учиться на моём наборе</string>
-    <string name="dict_learn_note">Клавиатура запоминает ваши слова и фразы, ваши опечатки и то, куда попадает палец на клавишах, чтобы со временем лучше исправлять и подсказывать. Всё остаётся на этом телефоне и никогда не запоминается в полях паролей и в закрытых полях.</string>
+    <string name="dict_learn_note">Клавиатура запоминает ваши слова и фразы, ваши опечатки и то, куда попадает палец на клавишах, чтобы со временем лучше исправлять и подсказывать. Всё остаётся на этом телефоне и никогда не запоминается в полях паролей и в приватных полях.</string>
     <string name="dict_saved_section">Сохранённые слова</string>
     <string name="dict_saved_note">Слова, которым клавиатура научилась у вас. Смотрите, откуда взято каждое, изменяйте или удаляйте его, или добавляйте свои.</string>
     <string name="dict_start_over">Начать заново</string>
@@ -102,7 +102,7 @@
     <string name="learned_name_written">Написано с большой буквы</string>
     <string name="learned_name_stopped">Не предлагается: вы отменили заглавную. Вернётся, если написать имя с большой буквы ещё несколько раз.</string>
     <string name="learned_no_match">Ни одно изученное слово не содержит «%1$s».</string>
-    <string name="learned_none_in">Изученных слов на языке %1$s пока нет.</string>
+    <string name="learned_none_in">Изученных слов пока нет (%1$s).</string>
     <string name="learned_showing">Показано %1$d из %2$d. Остальные найдите поиском.</string>
     <string name="learned_removed_none">Ничего не удалено.</string>
     <string name="learned_keep">Оставить</string>
@@ -119,7 +119,7 @@
     <string name="learned_edit_title">Изменить слово</string>
     <string name="learned_save">Сохранить</string>
     <string name="learned_change_failed">Не удалось изменить слово.</string>
-    <string name="learned_add_title">Добавить слово в язык %1$s</string>
+    <string name="learned_add_title">Добавить слово (%1$s)</string>
     <string name="learned_already">«%1$s» уже есть в ваших словах.</string>
     <!-- Add or edit a word: its letters are of no language that is on (#1086) -->
     <string name="learned_no_language">Ни в одном включённом языке нет таких букв. Сначала включите нужный язык на странице «Языки».</string>
@@ -142,7 +142,7 @@
     <string name="learned_source_picked">Вы выбрали его в подсказках</string>
     <string name="learned_source_hand">Добавлено вами</string>
     <string name="learned_source_ai">Добавлено проверкой ИИ</string>
-    <string name="learned_source_unknown">Выучено раньше</string>
+    <string name="learned_source_unknown">Изучено раньше</string>
     <string name="learned_source_name">Имя</string>
     <!-- Почему слово убрано (#759) -->
     <string name="learned_removed_deleted">Удалено вами</string>

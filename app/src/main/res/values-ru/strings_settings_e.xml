@@ -19,7 +19,7 @@
     <string name="label_shape_round">Круглая</string>
     <string name="label_shape_low">Низкий профиль</string>
     <string name="label_shape_studio">Студия</string>
-    <string name="label_shape_typewriter">Печатная машинка</string>
+    <string name="label_shape_typewriter">Пишущая машинка</string>
     <string name="label_shape_antique">Старинная</string>
     <string name="label_light_none">Обычная</string>
     <string name="label_light_static">Статичная</string>
@@ -69,7 +69,7 @@
     <string name="label_fontcat_serif">С засечками</string>
     <string name="label_fontcat_slab">Брусковый</string>
     <string name="label_fontcat_mono">Моноширинный</string>
-    <string name="label_fontcat_typewriter">Печатная машинка</string>
+    <string name="label_fontcat_typewriter">Пишущая машинка</string>
     <string name="label_fontcat_handwriting">Рукописный</string>
     <string name="label_fontcat_pixel">Пиксельный</string>
     <string name="label_fontcat_display">Акцидентный</string>

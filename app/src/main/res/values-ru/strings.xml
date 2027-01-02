@@ -10,7 +10,7 @@
     <string name="help_us_intro">Typegrain становится лучше с вашей помощью. Оба способа ниже — по желанию, и ничего не включится, пока вы сами этого не решите.</string>
     <string name="help_us_skip">Пропустить</string>
     <string name="help_us_crash_section">Отчёты о сбоях</string>
-    <string name="help_us_step_stops">Клавиатура падает</string>
+    <string name="help_us_step_stops">Сбой в клавиатуре</string>
     <string name="help_us_step_stops_desc">Шаг 1: телефон с открытой клавиатурой и знаком тревоги: клавиатура остановилась.</string>
     <string name="help_us_step_report">Уходит отчёт, и в нём нет ни одного слова</string>
     <string name="help_us_step_report_desc">Шаг 2: отчёт состоит из строк кода, а не из текста: зачёркнутое облачко с репликой.</string>
@@ -83,7 +83,7 @@
     <string name="modes_for_upright">Для вертикального экрана; для горизонтального выбор свой.</string>
     <string name="modes_for_sideways">Для горизонтального экрана; для вертикального выбор свой.</string>
     <string name="tool_picture_art">Картинка в арт</string>
-    <string name="tool_draw_me">Нарисуй меня</string>
+    <string name="tool_draw_me">Нарисуй мне</string>
     <string name="tool_incognito">Инкогнито</string>
     <string name="tool_switched_on_desc">%1$s, включено</string>
     <string name="quick_fix_running">Исправляю… ✕</string>
@@ -182,14 +182,14 @@
     <string name="feedback_form_device_switch">Добавить сборку, модель телефона и версию Android</string>
     <string name="feedback_form_device_adds">Добавится ровно это: сборка %1$s · %2$s · Android %3$s</string>
     <string name="feedback_form_device_none">Ничего о телефоне не добавляется.</string>
-    <string name="feedback_form_privacy">Отправляется только то, что вы напишете здесь, и данные телефона, если вы их добавите: никаких журналов, ничего из того, что вы печатали в других приложениях. Клавиатура не учится на этих полях, а режим отладки их не записывает.</string>
+    <string name="feedback_form_privacy">Отправляется только то, что вы напишете здесь, и данные телефона, если вы их добавите: никаких логов, ничего из того, что вы печатали в других приложениях. Клавиатура не учится на этих полях, а режим отладки их не записывает.</string>
     <string name="feedback_form_preview">Посмотреть</string>
     <string name="feedback_form_incomplete">Сначала напишите заголовок и сообщение.</string>
     <string name="feedback_form_unavailable">В этой сборке нет личного ящика для отзывов. «Открыть на GitHub» работает с аккаунтом GitHub.</string>
     <string name="feedback_form_open_github">Открыть на GitHub</string>
     <string name="feedback_form_open_github_desc">Опубликуйте сами со своего аккаунта GitHub, чтобы следить за ответом открыто</string>
     <string name="feedback_preview_title">Вот что будет отправлено</string>
-    <string name="feedback_preview_private">Сообщение уходит разработчику лично, как задача в закрытом репозитории, который видит только разработчик. Ничего не публикуется. Полезную ошибку или идею разработчик может позже перенести в открытый проект вручную, но никогда вместе с вашим контактом.</string>
+    <string name="feedback_preview_private">Сообщение уходит разработчику лично, как задача в закрытом репозитории, который видит только разработчик. Ничего не публикуется. Полезное сообщение об ошибке или идею разработчик может позже перенести в открытый проект вручную, но никогда вместе с вашим контактом.</string>
     <string name="feedback_preview_kind">Тип: %1$s</string>
     <string name="feedback_preview_title_line">Заголовок: %1$s</string>
     <string name="feedback_preview_text">Сообщение:</string>
@@ -213,11 +213,11 @@
     <string name="ai_report_text_switch">Добавить текст результата</string>
     <string name="ai_report_text_off">Текст результата не отправляется. Включите, чтобы увидеть, что именно добавится. В нём могут повторяться части вашего текста.</string>
     <string name="ai_report_text_on">Добавится ровно этот текст. В нём могут повторяться части вашего текста, поэтому сначала прочитайте его:</string>
-    <string name="ai_report_text_private">Текст результата добавить нельзя: он получен в режиме инкогнито или в личном поле.</string>
+    <string name="ai_report_text_private">Текст результата добавить нельзя: он получен в режиме инкогнито или в приватном поле.</string>
     <string name="ai_report_privacy">Отправляется только то, что показано на этой странице, и случайный номер, который виден при просмотре. Текст, который вы дали инструменту, никогда не добавляется. Клавиатура не учится на этих полях, а режим отладки их не записывает.</string>
     <string name="feedback_sending">Отправляется…</string>
     <string name="feedback_thanks_title">Спасибо!</string>
-    <string name="feedback_thanks_text">Ваше сообщение дошло до разработчика лично.</string>
+    <string name="feedback_thanks_text">Ваше сообщение доставлено лично разработчику.</string>
     <string name="feedback_kept_title">Сохранено на телефоне</string>
     <string name="feedback_queued_offline">Пока не отправлено: ящик разработчика сейчас недоступен. Сообщение сохранено на телефоне и уйдёт само при следующем запуске приложения или клавиатуры.</string>
     <string name="feedback_queued_install_limit">Сегодня вы уже отправили максимум сообщений за день. Это сообщение сохранено на телефоне и уйдёт само после %1$s.</string>
@@ -269,11 +269,11 @@
     <!-- Whether the letter page shows its row of digits (#387); each layout has its own setting -->
     <string name="number_row_switch">Ряд цифр</string>
     <string name="number_row_note">Выключено: ряда цифр нет; цифра — в углу верхней клавиши, по долгому нажатию. У обычной раскладки и у крупных клавиш для слабого зрения эта настройка своя.</string>
-    <string name="icon_follows_enter_switch">Значок следует за цветом Enter</string>
-    <string name="icon_follows_enter_note">Значок приложения берёт цвет клавиши Enter темы: Sky, Mint, Ember, Cobalt, Sage или Brick, ближайший по цвету. Выключено: значок Sky. С темой Material You остаётся тематический значок. Некоторые лаунчеры на миг прячут значок или переносят его на главном экране, когда он меняется.</string>
+    <string name="icon_follows_enter_switch">Значок в цвет клавиши Enter</string>
+    <string name="icon_follows_enter_note">Значок приложения берёт цвет клавиши Enter темы: «Небо», «Мята», «Угли», «Кобальт», «Шалфей» или «Кирпич», ближайший по цвету. Выключено: значок «Небо». С темой Material You остаётся тематический значок. Некоторые лаунчеры на миг прячут значок или переносят его на главном экране, когда он меняется.</string>
     <!-- Lens mode for low vision (#401) -->
     <string name="lens_heading">Лупа для слабого зрения</string>
-    <string name="lens_note">Режим лупы включается и выключается инструментом «Лупа» (кнопка-сетка на панели; его можно закрепить). В режиме лупы коснитесь клавиш и ведите пальцем: лупа над пальцем покажет клавиши вдвое крупнее, клавиша под пальцем обведена. Отпустите палец, чтобы напечатать её. Удерживайте клавишу, чтобы открыть её дополнительные символы, затем проведите к нужному и отпустите; отпустите в стороне от них, чтобы отменить. Свайпы и другие жесты в режиме лупы выключены.</string>
+    <string name="lens_note">Режим лупы включается и выключается инструментом «Лупа» (кнопка с сеткой на панели; его можно закрепить). В режиме лупы коснитесь клавиш и ведите пальцем: лупа над пальцем покажет клавиши вдвое крупнее, клавиша под пальцем обведена. Отпустите палец, чтобы напечатать её. Удерживайте клавишу, чтобы открыть её дополнительные символы, затем проведите к нужному и отпустите; отпустите в стороне от них, чтобы отменить. Свайпы и другие жесты в режиме лупы выключены.</string>
     <string name="lens_offset_slider">Лупа над пальцем</string>
     <string name="lens_offset_note">Насколько выше пальца лупа. Увеличьте, если палец закрывает лупу. У верхнего края клавиатуры лупа уходит в сторону.</string>
     <string name="lens_hold_slider">Время удержания в режиме лупы</string>
@@ -314,7 +314,7 @@
 
     <!-- Долгое нажатие: частый выбор первым (#120), на странице Typing -->
     <string name="long_press_by_use">Частый выбор первым при долгом нажатии</string>
-    <string name="long_press_by_use_note">При долгом нажатии буква или символ, которые вы чаще всего выбираете на этой клавише, встают прямо над пальцем, когда вы выбрали их дважды. Считается только на этом телефоне и никогда в режиме инкогнито, в закрытых полях или когда обучение на наборе выключено. Счёт стирается вместе со всем изученным в разделе «Словарь и обучение». Выключено: у каждой клавиши свой обычный порядок.</string>
+    <string name="long_press_by_use_note">При долгом нажатии буква или символ, которые вы чаще всего выбираете на этой клавише, встают прямо над пальцем, когда вы выбрали их дважды. Считается только на этом телефоне и никогда в режиме инкогнито, в приватных полях или когда обучение на наборе выключено. Счёт стирается вместе со всем изученным в разделе «Словарь и обучение». Выключено: у каждой клавиши свой обычный порядок.</string>
 
     <!-- Время долгого нажатия (#39), на странице Typing -->
     <string name="long_press_time">Время долгого нажатия</string>
@@ -331,14 +331,14 @@
 
     <!-- Имена собственные с заглавной буквы (#370), на странице Typing -->
     <string name="capitalize_names">Имена с заглавной буквы</string>
-    <string name="capitalize_names_note">Имена, набранные строчными, получают заглавную букву: страны, города, компании, имена людей. Слово, которое бывает и обычным словом, как «роза», только предлагается над клавишами. Нажмите клавишу удаления сразу после, чтобы оставить слово строчными; клавиатура это запомнит.</string>
+    <string name="capitalize_names_note">Имена, набранные строчными, получают заглавную букву: страны, города, компании, имена людей. Слово, которое бывает и обычным словом, как «роза», только предлагается над клавишами. Сразу после замены нажмите Delete, чтобы оставить слово строчными; клавиатура это запомнит.</string>
     <string name="faster_delete">Стирание с ускорением при удержании</string>
-    <string name="faster_delete_note">Удерживайте клавишу удаления: она стирает буквы, затем целые слова, затем предложения. Выключено: только буквы. Сдвиньте палец с клавиши влево, чтобы выбрать слова, или вверх, чтобы выбрать предложения.</string>
+    <string name="faster_delete_note">Удерживайте Delete: стираются буквы, затем целые слова, затем предложения. Выключено: только буквы. Сдвиньте палец с Delete влево, чтобы выбрать слова, или вверх, чтобы выбрать предложения.</string>
 
     <!-- Логи набора через сервис отчётов о сбоях (#336) -->
     <string name="logs_section">Логи набора</string>
     <string name="logs_intro">Помогите клавиатуре учиться на настоящем наборе. Эти логи раз в день уходят разработчику через сервис отчётов о сбоях, по Wi-Fi или другой безлимитной сети, под случайным идентификатором установки, а не под вашим именем или номером телефона. Оба переключателя выключены, пока вы их не включите.</string>
-    <string name="logs_debug_on">Включён режим отладки: вместо этого он отправляет полный лог, пока вы не выключите его на странице Debug.</string>
+    <string name="logs_debug_on">Включён режим отладки: вместо этого он отправляет полный лог, пока вы не выключите его на странице «Отладка».</string>
     <string name="logs_stats_switch">Анонимная статистика набора</string>
     <string name="logs_stats_note">Никакие слова и текст не покидают телефон. Отправляются нажатия (где и как долго, но не какая буква), исправления и длины слов, какими инструментами, стилями и языками вы пользуетесь, размеры текстов и картинок и сведения о телефоне и приложении. Выключение удаляет ещё не отправленные логи.</string>
     <string name="logs_stats_consent_title">Отправлять анонимную статистику набора?</string>
@@ -378,18 +378,18 @@
     <string name="debug_relay_consent_no">Не сейчас</string>
     <string name="debug_off_title">Выключить режим отладки?</string>
     <string name="debug_off_stops">Запись остановится, а ещё не отправленные полные логи будут удалены с телефона.</string>
-    <string name="debug_off_stats_go_on">Полный лог остановится, а его ещё не отправленные логи будут удалены с телефона. Анонимная статистика набора останется включённой и будет отправляться дальше, без слов и текста.</string>
-    <string name="debug_off_stats_words_go_on">Полный лог остановится, а его ещё не отправленные логи будут удалены с телефона. Анонимная статистика набора и «Отправлять и исправленные слова» останутся включёнными и будут отправляться дальше.</string>
-    <string name="debug_off_stats_wait">Полный лог остановится, а его ещё не отправленные логи будут удалены с телефона. Анонимная статистика набора останется включённой, без слов и текста, но ничего не будет отправляться, пока вы снова не согласитесь на неё в разделе «Помощь и отзывы».</string>
+    <string name="debug_off_stats_go_on">Запись полного лога прекратится, а ещё не отправленные полные логи будут удалены с телефона. Анонимная статистика набора останется включённой и будет отправляться дальше, без слов и текста.</string>
+    <string name="debug_off_stats_words_go_on">Запись полного лога прекратится, а ещё не отправленные полные логи будут удалены с телефона. Анонимная статистика набора и «Отправлять и исправленные слова» останутся включёнными и будут отправляться дальше.</string>
+    <string name="debug_off_stats_wait">Запись полного лога прекратится, а ещё не отправленные полные логи будут удалены с телефона. Анонимная статистика набора останется включённой, без слов и текста, но ничего не будет отправляться, пока вы снова не согласитесь на неё в разделе «Помощь и отзывы».</string>
     <string name="debug_off_after">Логи, которыми вы уже поделились, остаются там, куда ушли; уже отправленные удаляются через 30 дней. Отчёты о сбоях остаются на карточке сбоя.</string>
     <string name="debug_off_yes">Выключить и удалить</string>
 
-    <!-- Что сделала кнопка Send logs now, под ней на странице Debug (#368) -->
+    <!-- Что сделала кнопка Send logs now, под ней на странице «Отладка» (#368) -->
     <string name="logs_send_sending">Отправляю…</string>
     <string name="logs_send_nothing">Отправлять нечего: новых логов нет</string>
     <string name="logs_send_no_relay">В этой сборке нет сервиса отчётов о сбоях: логи нельзя отправить, используйте Share logs</string>
     <string name="logs_send_off">Логи выключены: включите режим отладки или анонимную статистику набора, чтобы их отправлять</string>
-    <string name="logs_send_no_consent">Логи режима отладки остаются на этом телефоне, пока вы не согласитесь их отправлять на странице Debug</string>
+    <string name="logs_send_no_consent">Логи режима отладки остаются на этом телефоне, пока вы не согласитесь их отправлять на странице «Отладка»</string>
     <string name="logs_send_error">Логи не отправлены: %1$s</string>
     <plurals name="logs_sent">
         <item quantity="one">Отправлен %d лог</item>
@@ -416,20 +416,20 @@
     <!-- Под полем «Try typing here» на главной странице, только в режиме отладки (#85) -->
     <string name="try_done">Готово</string>
     <string name="try_send_logs">Отправить логи</string>
-    <string name="try_buttons_note">Режим отладки: «Готово» считает текст отправленным сообщением: клавиатура записывает его в лог и учится на нём, а поле очищается. «Отправить логи» отправляет логи сразу, как на странице Debug.</string>
+    <string name="try_buttons_note">Режим отладки: «Готово» считает текст отправленным сообщением: клавиатура записывает его в лог и учится на нём, а поле очищается. «Отправить логи» отправляет логи сразу, как на странице «Отладка».</string>
 
     <!-- Обновления релизных сборок (#335) -->
     <string name="updates_title">Обновления</string>
-    <string name="updates_available">Вышел Typegrain %1$s</string>
-    <string name="updates_available_beta">Вышел Typegrain %1$s (бета)</string>
+    <string name="updates_available">Вышла Typegrain %1$s</string>
+    <string name="updates_available_beta">Вышла Typegrain %1$s (бета)</string>
     <string name="updates_install">Скачать и установить</string>
     <string name="updates_check">Проверить обновления</string>
     <string name="updates_checking">Проверяю…</string>
     <string name="updates_downloading">Скачиваю и проверяю…</string>
-    <string name="updates_note">Typegrain раз в день ищет новую версию на своей странице GitHub, без учётной записи. Скачивает её, только когда вы нажмёте «Скачать и установить», и устанавливает, только если она совпадает со своей опубликованной контрольной суммой SHA-256. Ваши настройки, словари и модели остаются.</string>
+    <string name="updates_note">Typegrain раз в день ищет новую версию на своей странице GitHub, без аккаунта. Скачивает её, только когда вы нажмёте «Скачать и установить», и устанавливает, только если она совпадает со своей опубликованной контрольной суммой SHA-256. Ваши настройки, словари и модели остаются.</string>
     <string name="updates_betas">Бета-версии</string>
     <string name="updates_betas_note">Предлагать и тестовые версии (бета) до их выпуска. Уже установленная бета-версия и так получает следующие.</string>
-    <string name="updates_by_obtainium">Typegrain установлен через Obtainium, поэтому обновления приходят через Obtainium.</string>
+    <string name="updates_by_obtainium">Typegrain установлена через Obtainium, поэтому обновления приходят через Obtainium.</string>
     <string name="updates_status_never">Ещё не проверялось</string>
     <string name="updates_status_up_to_date">Версия последняя (%1$s). Проверено %2$s</string>
     <string name="updates_status_found">Найдена версия %1$s. Проверено %2$s</string>
@@ -452,8 +452,8 @@
     <string name="backup_restore">Восстановить из файла</string>
     <string name="backup_restore_note">Восстановление заменяет ваши текущие настройки и слова теми, что в файле. Сначала проверяется весь файл: если хоть что-то в нём не так, ничего не меняется.</string>
     <string name="backup_never_section">Никогда не попадает в файл</string>
-    <string name="backup_never">История буфера обмена, ваше фото для фона, загруженные модели и языковые пакеты, язык, выбранный в каждом приложении, режим отладки с его токеном и журналами, отчёты о сбоях и всё, что указывает на этот телефон.</string>
-    <string name="backup_where">Файл остаётся там, куда вы его сохранили: на телефоне, карте памяти или в выбранной вами облачной папке. Typegrain ничего не загружает.</string>
+    <string name="backup_never">История буфера обмена, ваше фото для фона, скачанные модели и языковые пакеты, язык, выбранный в каждом приложении, режим отладки с его токеном и логами, отчёты о сбоях и всё, что указывает на этот телефон.</string>
+    <string name="backup_where">Файл остаётся там, куда вы его сохранили: на телефоне, карте памяти или в выбранной вами облачной папке. Typegrain никуда его не отправляет.</string>
     <string name="backup_password_title">Защитить файл паролем?</string>
     <string name="backup_password_note">С паролем файл зашифрован. Без пароля любой, кто откроет файл, прочтёт ваши слова обычным текстом.</string>
     <string name="backup_password_hint">Пароль</string>
@@ -466,7 +466,7 @@
     <string name="backup_saving">Сохраняем копию…</string>
     <string name="backup_saved">Копия сохранена.</string>
     <string name="backup_save_failed">Не удалось сохранить копию туда. Выберите другое место.</string>
-    <string name="backup_save_words_unreadable">Копия не сохранена: слова не прочитались. Освободите место или перезапустите.</string>
+    <string name="backup_save_words_unreadable">Слова не читаются, копия не создана. Освободите место или перезапустите телефон.</string>
     <string name="backup_save_interrupted">Сохранение прервалось. Попробуйте ещё раз.</string>
     <string name="backup_reading">Проверяем файл…</string>
     <string name="backup_open_password_title">Эта копия защищена паролем</string>
@@ -481,7 +481,7 @@
     <string name="backup_error_wrong_password">Неверный пароль или файл повреждён. Ничего не изменилось.</string>
     <string name="backup_error_too_large">Файл слишком большой для резервной копии Typegrain. Ничего не изменилось.</string>
     <string name="backup_error_newer">Эта копия создана более новой версией Typegrain. Обновите приложение и восстановите её. Ничего не изменилось.</string>
-    <string name="backup_error_not_written">Восстановление не удалось записать, поэтому всё вернулось как было.</string>
+    <string name="backup_error_not_written">Не удалось записать данные из копии, поэтому всё вернулось как было.</string>
     <string name="backup_error_words_unreadable">Освободите место или перезапустите телефон: слова не прочитались.</string>
     <string name="backup_error_read">Не удалось прочитать файл. Ничего не изменилось.</string>
 
@@ -516,7 +516,7 @@
     <!-- Изученные слова: действия со словом и его строка (#45) -->
     <string name="learned_never_suggest">Не предлагать</string>
     <string name="learned_suggest_again">Снова предлагать</string>
-    <string name="learned_never_suggest_done">Оно больше не будет предлагаться. Чтобы его снова предлагали, уберите его в «Не предлагать».</string>
+    <string name="learned_never_suggest_done">Оно больше не будет предлагаться. Чтобы его снова предлагали, уберите его из списка «Не предлагать».</string>
     <string name="learned_never_suggested_tag">не предлагается</string>
     <!-- Круглые клавиши (#434, #435) -->
     <string name="round_keys_hints_note">На совсем круглых клавишах только буква. Уменьшите скругление углов, и для символов появятся углы; символ по-прежнему доступен долгим нажатием.</string>
@@ -534,7 +534,7 @@
     <string name="rim_pewter">Олово</string>
     <string name="rim_glossy">Глянцевый</string>
     <string name="rim_matte">Матовый</string>
-    <string name="rim_worn">Старый</string>
+    <string name="rim_worn">Потёртый</string>
     <!-- Keys & look: how the letters on the keys are drawn (#487). -->
     <string name="letters_heading">Буквы на клавишах</string>
     <string name="letters_note">Стили заново рисуют каждую букву по её штрихам. Символы, буквы долгого нажатия и всплывающие клавиши остаются в шрифте.</string>
@@ -586,7 +586,7 @@
     <string name="skin_newyear_red_gold">Красно-золотые шары</string>
     <string name="skin_newyear_silver_blue">Серебристо-синие шары</string>
     <string name="skin_newyear_night">Ночные шары</string>
-    <string name="skin_newyear_red_gold_snow">Красное золото в снегу</string>
+    <string name="skin_newyear_red_gold_snow">Красное с золотом на снегу</string>
     <string name="skin_newyear_silver_blue_snow">Серебро и синь в снегу</string>
     <string name="skin_newyear_night_snow">Снежная ночь</string>
     <string name="skin_caption_shift">РЕГ.</string>
@@ -605,31 +605,31 @@
     <string name="skin_steam_rose_copper_description">Кольца из розовой меди вокруг чёрного верха на чёрной зернистой коже, широкие клавиши в форме капсулы.</string>
 
     <!-- Переезд на новый идентификатор приложения (#456): его предлагает последняя версия со старым идентификатором (мост), принимает новое приложение -->
-    <string name="move_title">Typegrain переезжает на новое имя</string>
-    <string name="move_text">Это последняя версия Typegrain под старым именем. Переезжайте на новый Typegrain сейчас: сохранённые и изученные слова, список «Не предлагать» и настройки переедут вместе с вами. Android попросит установить новое приложение, включить его клавиатуру, а затем удалить это старое.</string>
+    <string name="move_title">Typegrain переезжает под новое имя</string>
+    <string name="move_text">Это последняя версия Typegrain под старым именем. Переезжайте на новую Typegrain сейчас: сохранённые и изученные слова, список «Не предлагать» и настройки переедут вместе с вами. Android попросит установить новое приложение, включить его клавиатуру, а затем удалить старое.</string>
     <string name="move_button">Переехать</string>
-    <string name="move_downloading">Скачиваю и проверяю новый Typegrain…</string>
-    <string name="move_installing">Установите новый Typegrain, когда Android попросит.</string>
-    <string name="move_handing_over">Новый Typegrain установлен. Переношу слова и настройки…</string>
-    <string name="move_handed_over">Слова и настройки перенесены в новый Typegrain. Он попросит удалить это старое приложение.</string>
+    <string name="move_downloading">Скачиваю и проверяю новую Typegrain…</string>
+    <string name="move_installing">Установите новую Typegrain, когда Android попросит.</string>
+    <string name="move_handing_over">Новая Typegrain установлена. Переношу слова и настройки…</string>
+    <string name="move_handed_over">Слова и настройки перенесены в новую Typegrain. Она попросит удалить это старое приложение.</string>
     <string name="move_failed">Переезд остановился: %1$s Нажмите «Переехать», чтобы попробовать снова.</string>
-    <string name="move_failed_not_found">новый Typegrain для установки не найден.</string>
+    <string name="move_failed_not_found">новая Typegrain для установки не найдена.</string>
     <string name="move_failed_check">скачанное приложение не прошло проверку и удалено.</string>
     <string name="move_failed_download">скачать не удалось (%1$s).</string>
     <string name="move_failed_install">Android его не установил (%1$s).</string>
     <string name="move_failed_hand_over">слова и настройки не удалось передать.</string>
     <string name="move_failed_words_unreadable">сейчас не удалось прочитать изученные слова. Освободите место на телефоне или перезапустите его.</string>
     <string name="move_failed_no_pins">эта версия не может проверить новое приложение.</string>
-    <string name="move_failed_signer">Typegrain под новым именем подписан не ключом Typegrain, поэтому ему ничего не передано. Сначала удалите это приложение.</string>
-    <string name="move_failed_not_taken">новый Typegrain не принял слова и настройки.</string>
-    <string name="move_already_moved">Новый Typegrain уже получил ваши слова и настройки при прошлом переезде, поэтому они не скопированы повторно. Слова, набранные здесь с тех пор, остаются здесь.</string>
-    <string name="move_new_app_in_use">В новом Typegrain уже есть свои слова, поэтому поверх них ничего не скопировано. Чтобы всё же переехать, очистите хранилище нового Typegrain в настройках Android и нажмите «Переехать».</string>
-    <string name="move_notice_text">Нажмите, чтобы перенести слова и настройки в новый Typegrain</string>
-    <string name="move_done">Слова и настройки перенесены. Теперь включите клавиатуру нового Typegrain.</string>
-    <string name="move_in_failed">Не удалось перенести слова и настройки старого Typegrain. Нажмите «Переехать» в старом приложении, чтобы попробовать снова.</string>
-    <string name="move_in_already">Этот Typegrain уже получил слова и настройки старого приложения, поэтому они не скопированы повторно.</string>
-    <string name="move_in_has_words">В этом Typegrain уже есть свои слова, поэтому слова старого приложения не скопированы поверх них. Чтобы всё же перенести их, очистите хранилище этого приложения в настройках Android и нажмите «Переехать» в старом приложении.</string>
-    <string name="move_remove_old">Теперь удалите старый Typegrain: нажмите «ОК».</string>
+    <string name="move_failed_signer">Typegrain под новым именем подписана не ключом Typegrain, поэтому ей ничего не передано. Сначала удалите это приложение.</string>
+    <string name="move_failed_not_taken">новая Typegrain не приняла слова и настройки.</string>
+    <string name="move_already_moved">Новая Typegrain уже получила ваши слова и настройки при прошлом переезде, поэтому они не скопированы повторно. Слова, набранные здесь с тех пор, остаются здесь.</string>
+    <string name="move_new_app_in_use">В новой Typegrain уже есть свои слова, поэтому поверх них ничего не скопировано. Чтобы всё же переехать, очистите хранилище новой Typegrain в настройках Android и нажмите «Переехать».</string>
+    <string name="move_notice_text">Нажмите, чтобы перенести слова и настройки в новую Typegrain</string>
+    <string name="move_done">Слова и настройки перенесены. Теперь включите клавиатуру новой Typegrain.</string>
+    <string name="move_in_failed">Не удалось перенести слова и настройки старой Typegrain. Нажмите «Переехать» в старом приложении, чтобы попробовать снова.</string>
+    <string name="move_in_already">Эта Typegrain уже получила слова и настройки старого приложения, поэтому они не скопированы повторно.</string>
+    <string name="move_in_has_words">В этой Typegrain уже есть свои слова, поэтому слова старого приложения не скопированы поверх них. Чтобы всё же перенести их, очистите хранилище этого приложения в настройках Android и нажмите «Переехать» в старом приложении.</string>
+    <string name="move_remove_old">Теперь удалите старую Typegrain: нажмите «ОК».</string>
     <string name="clip_picture_desc">Изображение, %1$d на %2$d</string>
     <string name="clip_picture_unsupported">Приложение не принимает изображения</string>
     <string name="clip_picture_copy">Скопировать изображение</string>
@@ -653,7 +653,7 @@
     <string name="sound_linear">Линейный</string>
     <string name="sound_linear_desc">Плавный механический переключатель: только стук в самом низу.</string>
     <string name="sound_thock">Глубокий</string>
-    <string name="sound_thock_desc">Глубокая, приглушённая клавиатура с тяжёлыми колпачками.</string>
+    <string name="sound_thock_desc">Глубокий, приглушённый звук клавиатуры с тяжёлыми колпачками.</string>
     <string name="sound_typewriter">Пишущая машинка</string>
     <string name="sound_typewriter_desc">Литеры бьют по бумаге; Enter звенит звонком и возвращает каретку.</string>
     <string name="sound_soft_tap">Мягкое касание</string>
@@ -694,7 +694,7 @@
     <string name="sound_cough_desc">Записанный кашель; Enter кашляет дважды.</string>
     <string name="sound_alien">Голос пришельца</string>
     <string name="sound_alien_desc">Пришелец болтает, пока вы печатаете.</string>
-    <string name="sound_say_letters">Назови букву</string>
+    <string name="sound_say_letters">Буквы вслух</string>
     <string name="sound_say_letters_desc">Каждая буква называет себя, по-русски или по-английски; остальные клавиши щёлкают.</string>
     <string name="sound_adult_title">%1$s (18+)</string>
     <string name="sound_try_letter_sample">а</string>

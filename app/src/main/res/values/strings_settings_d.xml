@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Settings text moved out of code (#604), group D: About, What's new and the test guide -->
-    <string name="about_tagline">A keyboard that corrects and learns on the phone. English, Russian and Hebrew come first; more languages are on the way.</string>
+    <string name="about_tagline">A keyboard that corrects and learns on the phone. English, Russian and Hebrew are built in; more languages can be downloaded.</string>
     <string name="about_licenses_section">Licenses</string>
     <string name="about_licenses_text">Typegrain\'s source code is public under the PolyForm Noncommercial License 1.0.0: it is free for noncommercial use, such as personal study, research and hobby projects, or by charities, schools and public institutions. Commercial use needs a separate license from the author. Earlier versions published under the Apache License 2.0 stay under it. The name and logo are not covered by the code license. The data and libraries it is built with keep their own licenses: see Open source below.\n\nTranslation and language detection: Google ML Kit, under the ML Kit Terms of Service (developers.google.com/ml-kit/terms). THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\nSource code, the full notices and how to ask for a commercial license: github.com/TypeGrain-SW/SmartAIKeyboard\n\nLicense text: polyformproject.org/licenses/noncommercial/1.0.0\nRequired Notice: Copyright dm17ryk (https://github.com/dm17ryk)</string>
 

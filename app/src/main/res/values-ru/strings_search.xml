@@ -49,7 +49,7 @@
     <string name="search_words_translate">перевод, переводчик, офлайн, скачать, Wi-Fi</string>
     <string name="search_words_downloads">скачать, загрузка, интернет, трафик, мобильные данные, Wi-Fi</string>
     <string name="search_words_feedback">ошибка, проблема, сообщить, связаться, поддержка, разработчик</string>
-    <string name="search_words_logs">статистика, данные, сбой, отчёт, журнал, отправка</string>
+    <string name="search_words_logs">статистика, данные, сбой, отчёт, логи, журнал, отправка</string>
     <string name="search_words_legal">приватность, лицензия, условия, исходный код, GitHub</string>
     <string name="search_words_about">версия, сборка, обновление, изменения, новое</string>
     <string name="search_words_help">руководство, как, вики, инструкция, советы, обучение</string>
