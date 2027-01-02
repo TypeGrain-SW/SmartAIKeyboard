@@ -66,9 +66,7 @@ def expected(constant):
 
 def local(source, constant, name):
     """Where a file is under [source], as tools/own_speech/push_models.ps1 finds it."""
-    if name == 'silero_vad.int8.onnx':
-        return os.path.join(source, 'vad', name)
-    if constant != 'GIGAAM':
+    if constant != 'GIGAAM' or name == 'silero_vad.onnx':  # the speech detector is one file for all of them
         return os.path.join(source, 'tinyasr', 'models', name)
     parent = os.path.join(source, 'ru_giga4', 'x')
     folders = sorted(n for n in os.listdir(parent) if os.path.isdir(os.path.join(parent, n)))

@@ -52,7 +52,7 @@ class TinyLoaderTest {
         override fun openDetector(model: Long) = make("detector")
         override fun speech(detector: Long, window: FloatArray): Float {
             assertTrue(detector in alive)
-            return if (Level.peak(window) > 0.1f) chance else minOf(chance, 0.1f)
+            return if (Level.peak(window) > 0.1f) chance else minOf(chance, 0.02f)
         }
         override fun free(id: Long) {
             assertTrue("freed twice", alive.remove(id))

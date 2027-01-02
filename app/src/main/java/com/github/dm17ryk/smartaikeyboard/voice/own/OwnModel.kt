@@ -54,7 +54,7 @@ data class OwnModel(
         /** GigaAM v4 for Russian and English, with the files of its package and the detector in [dir]. */
         fun gigaAm(
             dir: File,
-            detector: File = File(dir, "silero_vad.int8.onnx"),
+            detector: File = File(dir, "silero_vad.onnx"),
             name: String = ModelFiles.GIGAAM,
             memoryMb: Int = GIGAAM_MEMORY_MB,
             phoneMb: Int = GIGAAM_PHONE_MB,

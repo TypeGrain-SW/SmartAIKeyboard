@@ -13,7 +13,7 @@ internal class Pieces(
     /** A piece, as it came from the microphone. */
     private val piece: (FloatArray) -> Unit,
 ) {
-    private val level = RunningLevel()
+    private val level = RunningLevel(SOFTEST)
     private val windows = ArrayDeque<FloatArray>()
     private val chances = ArrayDeque<Float>()
 
@@ -93,7 +93,13 @@ internal class Pieces(
 
     companion object {
         const val SPEECH = 0.5f
-        private const val SILENCE = 0.35f
+        private const val SILENCE = 0.15f
+
+        /**
+         * The detector's sound is made at most 2.5 times louder. It hears soft speech by itself; but a silent room made
+         * as loud as speech is what it gets used to, and then it misses the speech that comes (#1293).
+         */
+        private const val SOFTEST = 0.2f
 
         private fun windows(ms: Int) = ms * (SAMPLE_RATE / 1000) / SpeechDetector.WINDOW
 

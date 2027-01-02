@@ -219,6 +219,14 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun `an error after speech began is told with its reason, also from a recognizer that never says it is ready`() {
+        for (some in listOf(false, true)) {
+            val told = afterSilence(some) { phone.listener.onSpeechBegan(); phone.listener.onError(SpeechErrors.NETWORK) }
+            assertEquals("$some", listOf("end NO_NETWORK"), told)
+        }
+    }
+
+    @Test
     fun `a service that goes away while it listens after silence and cannot be opened again is told with its reason`() {
         for (failure in failedOpenings) for (some in listOf(false, true)) {
             val told = afterSilence(some) {

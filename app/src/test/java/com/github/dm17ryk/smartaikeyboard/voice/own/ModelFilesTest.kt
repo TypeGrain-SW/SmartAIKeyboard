@@ -13,7 +13,7 @@ class ModelFilesTest {
     @get:Rule
     val folder = TemporaryFolder()
 
-    private val names = listOf("encoder.int8.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt", "silero_vad.int8.onnx")
+    private val names = listOf("encoder.int8.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt", "silero_vad.onnx")
     private fun sum(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
     private val files = ModelFiles(mapOf(ModelFiles.GIGAAM to names.map { ModelFiles.Expected(it, it.length.toLong(), sum(it)) }))
     private val model get() = OwnModel.gigaAm(folder.root)
