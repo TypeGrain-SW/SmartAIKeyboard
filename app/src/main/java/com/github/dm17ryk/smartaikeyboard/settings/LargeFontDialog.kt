@@ -3,15 +3,20 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Rect
+import android.os.Build
 import android.text.method.ScrollingMovementMethod
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import androidx.annotation.RequiresApi
 import androidx.appcompat.widget.AlertDialogLayout
 import androidx.appcompat.widget.ButtonBarLayout
 import androidx.core.widget.NestedScrollView
@@ -19,8 +24,8 @@ import kotlin.math.roundToInt
 
 /**
  * The layout of every dialog of the app (layout/dialog_typegrain, set by the theme): the library's own, with
- * what a dialog needs when the system font is larger than normal (#1226). At the normal size it does nothing
- * of its own.
+ * what a dialog needs when the system font is larger than normal (#1226) or when it has a field, and the open
+ * keyboard leaves it little room (#1239). Any other dialog stays as the library lays it out.
  *
  * The library holds a title to two lines and a button to one, and cuts the rest with "…". Here a button's
  * label wraps, and everything above the buttons (title, text, and a field or other view of the dialog's own)
@@ -34,8 +39,11 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : AlertDialogLayou
 
     private val large = resources.configuration.fontScale > 1f
 
+    /** Everything above the buttons scrolls: at a large font, and in a dialog with a field at any size. */
+    private var scrolls = large
+
     private val afterLayout = ViewTreeObserver.OnGlobalLayoutListener {
-        fitButtons()
+        if (large) fitButtons()
         showFieldAfterResize()
     }
 
@@ -44,11 +52,35 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : AlertDialogLayou
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!large) return
-        findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.let { wrap(it) }
+        scrolls = large || field() != null
+        if (!scrolls) return
+        if (large) findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.let { wrap(it) }
         scrollAllButTheButtons()
-        buttonBar()?.let { it.setPadding(it.paddingLeft, it.paddingTop + dp(SPACE_DP), it.paddingRight, it.paddingBottom) }
+        // Made smaller, this view glides to the field in use on its own; with showFieldAfterResize the two add up,
+        // and the field goes out at the top (#1239). Without the glide it is there at once.
+        scroll()?.isSmoothScrollingEnabled = false
+        if (large) buttonBar()?.let { it.setPadding(it.paddingLeft, it.paddingTop + dp(SPACE_DP), it.paddingRight, it.paddingBottom) }
         viewTreeObserver.addOnGlobalLayoutListener(afterLayout)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) fitWhenKeyboardSettles()
+    }
+
+    /**
+     * The system makes the window smaller when the keyboard opens, but now and then (seen on Android 17) the
+     * dialog is not told and keeps its old size, its answers under the keys. So when the keyboard has come or
+     * gone, the window is laid out once more: that asks the system for the size it has now.
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun fitWhenKeyboardSettles() {
+        setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            override fun onProgress(insets: WindowInsets, running: MutableList<WindowInsetsAnimation>) = insets
+
+            override fun onEnd(animation: WindowInsetsAnimation) {
+                if (animation.typeMask and WindowInsets.Type.ime() == 0 || !isAttachedToWindow) return
+                val window = rootView
+                context.getSystemService(WindowManager::class.java).updateViewLayout(window, window.layoutParams)
+                requestLayout()
+            }
+        })
     }
 
     override fun onDetachedFromWindow() {
@@ -57,7 +89,7 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : AlertDialogLayou
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if (large) {
+        if (scrolls) {
             keepButtonsInView(widthMeasureSpec, heightMeasureSpec)
             leaveListRoom(heightMeasureSpec)
         }
@@ -123,8 +155,7 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : AlertDialogLayou
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
         )
         val first = buttons(bar).firstOrNull() ?: return
-        val field = findViewById<View>(androidx.appcompat.R.id.custom)?.let { firstField(it) }
-        val room = maxOf(field?.measuredHeight ?: 0, dp(ROOM_ABOVE_DP))
+        val room = maxOf(field()?.measuredHeight ?: 0, dp(ROOM_ABOVE_DP))
         val left = MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom - room
         val height = minOf(bar.measuredHeight, maxOf(left, bar.paddingTop + first.measuredHeight))
         if (panel.minimumHeight != height) panel.minimumHeight = height
@@ -152,6 +183,9 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : AlertDialogLayou
         val layout = button.layout ?: return false
         return (0 until layout.lineCount).any { layout.getEllipsisCount(it) > 0 }
     }
+
+    /** The dialog's own first field, if it has one. */
+    private fun field(): EditText? = findViewById<View>(androidx.appcompat.R.id.custom)?.let { firstField(it) }
 
     private fun firstField(view: View): EditText? = view as? EditText
         ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { firstField(group.getChildAt(it)) } }
