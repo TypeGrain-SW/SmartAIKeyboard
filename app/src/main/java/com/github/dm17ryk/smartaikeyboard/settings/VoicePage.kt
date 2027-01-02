@@ -71,6 +71,9 @@ internal fun voicePage(host: SettingsHost): PageContent {
 
         addView(ctx.section(R.string.voice_microphone_section))
         addView(microphone)
+        val typing = TypingPrefs(ctx)
+        addView(ctx.switch(R.string.voice_above_keys, typing.micAboveKeys) { typing.micAboveKeys = it }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        addView(ctx.note(R.string.voice_above_keys_note))
 
         addView(ctx.section(R.string.voice_privacy_section))
         addView(onlyOnPhoneSwitch(ctx, prefs) { languages.ask() }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))

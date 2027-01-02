@@ -40,7 +40,7 @@
 
     <string name="page_voice">Voice typing</string>
     <string name="page_voice_desc">Speak instead of typing: the speech engine, languages, privacy</string>
-    <string name="voice_intro">Hold the comma key and choose the microphone, or tap Voice typing in the tools. What you say is written where the cursor is.</string>
+    <string name="voice_intro">Tap the microphone above the keys, or hold the comma key and choose the microphone. Voice typing is in the tools too. What you say is written where the cursor is.</string>
     <string name="voice_engine_section">Speech engine</string>
     <string name="voice_engine_phone">This phone\'s speech recognition</string>
     <string name="voice_engine_own">Typegrain\'s own recognition</string>
@@ -56,6 +56,8 @@
     <string name="voice_microphone_off">The microphone is not allowed for voice typing yet.</string>
     <string name="voice_engine_not_set_up">%1$s is not set up yet.</string>
     <string name="voice_microphone_stop">Turn off voice typing</string>
+    <string name="voice_above_keys">Microphone above the keys</string>
+    <string name="voice_above_keys_note">Shown in the place of Undo while there is nothing to undo.</string>
     <string name="voice_languages_section">Your languages on this phone</string>
     <string name="voice_languages_note">What voice typing can do with the languages of your keyboard.</string>
     <string name="voice_lang_checking">checking…</string>

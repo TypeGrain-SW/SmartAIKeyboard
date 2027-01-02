@@ -66,7 +66,7 @@ internal class KeyLegend(
     /**
      * Draws the label at [labelShare] of its size and the hint at what is left for it. An icon in the corner
      * gets smaller into its corner as a hint does (#598): a label drawn under it, as a comma under the
-     * microphone when SHOW_VOICE_MARK is on, rises towards it as the label gets smaller.
+     * microphone, rises towards it as the label gets smaller.
      * The hint takes its size from the label at [hintFor] of its size: the page's share with Shift off, so a Shift
      * press that makes the capitals smaller leaves the hints as they are (#768). The label is drawn [scaleX] times as wide.
      */

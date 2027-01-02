@@ -44,7 +44,7 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 - Languages with the same letters share one page of keys, and each word is corrected in the language it belongs to. So English and Spanish, or Russian and Ukrainian, mix without switching. Touch and hold a key for the letters of all your languages.
 
 **Voice typing**
-- Hold the comma key and choose the microphone, or tap **Voice typing** in the tools. What you say is written where the cursor is, with punctuation.
+- Tap the microphone above the keys; it is in the place of **Undo** while there is nothing to undo. At any time hold the comma key and choose the microphone, or tap **Voice typing** in the tools. What you say is written where the cursor is, with punctuation.
 - Typegrain's own recognition works on the phone, without the internet. Its models download in **Settings > Voice typing**: Russian and English (161 MB), a smaller one for Russian, English and Ukrainian (35 MB), and Hebrew, still in beta (40 MB).
 - Other languages use the phone's own speech recognition. It may send sound to its servers only if you allow online recognition.
 - The microphone is on only while the voice panel says that it is listening. Typegrain does not keep the sound.

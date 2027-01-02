@@ -383,12 +383,7 @@ class TextCheckServiceTest {
         return (0 until box.childCount).map { box.getChildAt(it) as TextView }
     }
 
-    private fun undoButton(): ImageView {
-        val names = setOf(service.getString(R.string.toolbar_undo_desc), service.getString(R.string.toolbar_undo_none_desc))
-        val bar = keyboard.toolbar
-        return (0 until bar.childCount).map { bar.getChildAt(it) }.filterIsInstance<ImageView>()
-            .single { it.contentDescription in names }
-    }
+    private fun undoButton(): ImageView = keyboard.toolbar.undoButton
 
     private fun report() {
         while (selectionsDue.isNotEmpty()) {

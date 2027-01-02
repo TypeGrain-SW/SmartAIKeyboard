@@ -704,6 +704,7 @@ class UndoRedoFuzzTest {
     private fun start(corrects: Boolean) {
         applyScreen(Device.PHONE, Look.LIGHT)
         TypingPrefs(ApplicationProvider.getApplicationContext()).separateRedo = true
+        TypingPrefs(ApplicationProvider.getApplicationContext()).micAboveKeys = false
         keyboard = KeyboardHarness(Look.LIGHT)
         keyboard.start("en")
         service = keyboard.service

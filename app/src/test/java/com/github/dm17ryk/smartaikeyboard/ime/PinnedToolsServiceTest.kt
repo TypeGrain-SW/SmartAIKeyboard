@@ -116,7 +116,7 @@ class PinnedToolsServiceTest {
             keyboard.start(language = "en")
             keyboard.openToolRow()
             val toolbar = keyboard.toolbar as ViewGroup
-            val shown = (0 until toolbar.childCount).map { toolbar.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+            val shown = (0 until toolbar.childCount).map { toolbar.getChildAt(it) }.filter { it !== keyboard.toolbar.undoButton }.filter { it.visibility == View.VISIBLE }
             shown.mapNotNull { v -> Tool.entries.firstOrNull { it.description(app) == v.contentDescription?.toString() }?.label }
         }
     }

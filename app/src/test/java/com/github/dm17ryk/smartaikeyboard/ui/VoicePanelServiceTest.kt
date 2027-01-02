@@ -23,6 +23,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.voice.DownloadReport
 import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.Recognizer
@@ -109,6 +110,57 @@ class VoicePanelServiceTest {
         ShadowLooper.idleMainLooper(Duration.ofMillis(1500).toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)
         touch(key, MotionEvent.ACTION_UP)
         idle()
+    }
+
+    private val barMic get() = keyboard.toolbar.undoButton
+
+    private fun field(type: Int) {
+        val info = EditorInfo().apply { inputType = type; packageName = KeyboardHarness.NOTES_APP }
+        keyboard.service.onStartInput(info, false)
+        keyboard.service.onStartInputView(info, false)
+        idle()
+    }
+
+    @Test
+    fun `the microphone above the keys opens voice typing as the tile does, a second tap closes it`() {
+        assertEquals(app.getString(R.string.tool_voice), barMic.contentDescription)
+        ShadowLooper.idleMainLooper(1000, java.util.concurrent.TimeUnit.MILLISECONDS)
+        barMic.performClick()
+        idle()
+        // Never used before: it asks for the yes first, and nobody listens.
+        assertTrue(app.getString(R.string.voice_allow) in shown())
+        assertTrue(speech.questions.isEmpty())
+        barMic.performClick()
+        idle()
+        assertNull(panel)
+    }
+
+    @Test
+    fun `the microphone above the keys is not in password fields, nor when it is switched off`() {
+        val nothing = app.getString(R.string.toolbar_undo_none_desc)
+        field(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        assertEquals(nothing, barMic.contentDescription)
+        field(InputType.TYPE_CLASS_TEXT)
+        assertEquals(app.getString(R.string.tool_voice), barMic.contentDescription)
+        TypingPrefs(app).micAboveKeys = false
+        field(InputType.TYPE_CLASS_TEXT)
+        assertEquals(nothing, barMic.contentDescription)
+        allow()
+        holdComma()
+        assertNotNull("the comma's menu stays", panel)
+    }
+
+    @Test
+    fun `nothing listens before the finger leaves the comma`() {
+        allow()
+        val key = comma()
+        touch(key, MotionEvent.ACTION_DOWN)
+        ShadowLooper.idleMainLooper(3000, java.util.concurrent.TimeUnit.MILLISECONDS)
+        assertNull(panel)
+        assertTrue(speech.questions.isEmpty())
+        touch(key, MotionEvent.ACTION_UP)
+        idle()
+        assertNotNull(panel)
     }
 
     @Test

@@ -216,6 +216,11 @@ class TypingPrefs(context: Context) {
         get() = prefs.getBoolean(KEY_SEPARATE_REDO, false)
         set(v) = prefs.edit().putBoolean(KEY_SEPARATE_REDO, v).apply()
 
+    /** A microphone in Undo's place while there is nothing to undo or redo (#1281). */
+    var micAboveKeys: Boolean
+        get() = prefs.getBoolean(KEY_MIC_ABOVE_KEYS, true)
+        set(v) = prefs.edit().putBoolean(KEY_MIC_ABOVE_KEYS, v).apply()
+
     /**
      * When the saved words last changed in the settings (a word removed, everything forgotten;
      * epoch ms, 0 = never). The keyboard drops what it holds in memory and reloads when it changes.
@@ -288,6 +293,7 @@ class TypingPrefs(context: Context) {
         const val KEY_CLIPBOARD_KEEP = "clipboard_keep"
         const val KEY_GROUP_TOOLS = "group_tools"
         const val KEY_SEPARATE_REDO = "separate_redo"
+        const val KEY_MIC_ABOVE_KEYS = "mic_above_keys"
         const val KEY_INCOGNITO = "incognito"
         const val KEY_LENS_MODE = "lens_mode"
         /** When incognito was last switched off; Restore defaults keeps it (see SettingsReset). */

@@ -83,6 +83,7 @@ class SettingsResetTest {
             TypingPrefs.KEY_CURRENCY_KEY to "€",
             TypingPrefs.KEY_GROUP_TOOLS to "false",
             TypingPrefs.KEY_SEPARATE_REDO to "true",
+            TypingPrefs.KEY_MIC_ABOVE_KEYS to "false",
             // Lens mode (#401) goes off with the rest.
             TypingPrefs.KEY_LENS_MODE to "true",
             TypingPrefs.KEY_MODE_UPRIGHT to "STANDARD",

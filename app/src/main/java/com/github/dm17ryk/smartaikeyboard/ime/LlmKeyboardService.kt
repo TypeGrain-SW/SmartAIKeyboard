@@ -1057,6 +1057,7 @@ class LlmKeyboardService : InputMethodService() {
         if (restarting && !rememberAllowed(info)) artPanel?.stopRemembering()
         toolbar?.setAiVisible(!noAi)
         dyn.onVoice = if (info != null && FieldPrivacy.of(info).voice) ::openVoice else null
+        toolbar?.let(::offerBarMic)
         toolbar?.setGrouped(typingPrefs.groupTools)
         toolbar?.setSeparateRedo(typingPrefs.separateRedo)
         reloadPinnedTools()
@@ -2858,6 +2859,7 @@ class LlmKeyboardService : InputMethodService() {
             t.editingActions = ::editingActions
             t.onUndo = { undoTap() }
             t.onRedo = { redoTap() }
+            offerBarMic(t)
             t.feedback = { v -> tapFeedback(v) }
             t.onResize = { dy -> resizeBy(dy) }
             t.onResizeEnd = { dy -> endResize(dy) }
@@ -5533,6 +5535,11 @@ class LlmKeyboardService : InputMethodService() {
         // still go only where they were meant to.
         if (writesOn == null) voice.start()
         showVoice(voice.state)
+    }
+
+    /** The microphone above the keys (#1281), where the comma's menu has one too and the user wants it; its tap is the tile's. */
+    private fun offerBarMic(bar: ToolbarView) {
+        bar.onVoice = if (dyn.onVoice != null && typingPrefs.micAboveKeys) ({ useTool(Tool.VOICE) }) else null
     }
 
     private fun voicePanelView(): VoicePanelView = voicePanel ?: VoicePanelView(this).also { p ->

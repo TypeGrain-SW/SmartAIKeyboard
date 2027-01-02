@@ -223,6 +223,7 @@ internal object SettingsIndex {
             // "Retry" when the list did not come.
             add(R.string.voice_models_ask, words = R.string.search_words_voice, within = R.string.voice_models_section)
             add(R.string.voice_microphone_section, words = R.string.search_words_voice)
+            add(R.string.voice_above_keys, R.string.voice_above_keys_note, R.string.search_words_voice)
             add(R.string.voice_only_phone, R.string.voice_only_phone_note, R.string.search_words_voice)
             add(R.string.voice_languages_section, R.string.voice_languages_note, R.string.search_words_voice)
         }

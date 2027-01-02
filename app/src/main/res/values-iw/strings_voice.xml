@@ -33,7 +33,7 @@
 
     <string name="page_voice">הקלדה קולית</string>
     <string name="page_voice_desc">לדבר במקום להקליד: זיהוי הדיבור, שפות, פרטיות</string>
-    <string name="voice_intro">לחצו לחיצה ארוכה על מקש הפסיק ובחרו במיקרופון, או הקישו על \"הקלדה קולית\" בכלים. מה שתגידו ייכתב במקום שבו נמצא הסמן.</string>
+    <string name="voice_intro">הקישו על המיקרופון שמעל המקשים, או לחצו לחיצה ארוכה על מקש הפסיק ובחרו במיקרופון. \"הקלדה קולית\" נמצאת גם בכלים. מה שתגידו ייכתב במקום שבו נמצא הסמן.</string>
     <string name="voice_engine_section">זיהוי דיבור</string>
     <string name="voice_engine_phone">זיהוי הדיבור של הטלפון</string>
     <string name="voice_engine_own">זיהוי הדיבור של Typegrain</string>
@@ -49,6 +49,8 @@
     <string name="voice_microphone_off">המיקרופון עדיין לא מאושר להקלדה קולית.</string>
     <string name="voice_engine_not_set_up">%1$s עדיין לא הוגדר.</string>
     <string name="voice_microphone_stop">כיבוי ההקלדה הקולית</string>
+    <string name="voice_above_keys">מיקרופון מעל המקשים</string>
+    <string name="voice_above_keys_note">במקום „ביטול” כל עוד אין מה לבטל.</string>
     <string name="voice_languages_section">השפות שלכם בטלפון הזה</string>
     <string name="voice_languages_note">מה ההקלדה הקולית יכולה לעשות בשפות של המקלדת שלכם.</string>
     <string name="voice_lang_checking">בבדיקה…</string>

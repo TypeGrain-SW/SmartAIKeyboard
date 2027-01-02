@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
@@ -42,7 +43,8 @@ import kotlin.math.abs
  * The grabber (#25), which resizes the keyboard, is at the left of every bar.
  * Undo and the optional separate Redo (#367, #517) end the row in every state, after what [ToolbarState] lists, so they are always
  * in the same place; right to left they end it on the left. With Hide, and the grid while the tools are
- * grouped, they are compact (#388, #395), close together.
+ * grouped, they are compact (#388, #395), close together. While there is nothing to undo or redo, a microphone
+ * stands in Undo's place (#1281, [onVoice]).
  */
 class ToolbarView(context: Context) : LinearLayout(context) {
 
@@ -112,6 +114,16 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     var onUndo: () -> Unit = {}
     /** Puts back the edit Undo took back. */
     var onRedo: () -> Unit = {}
+    /**
+     * The microphone in Undo's place was tapped (#1281); null where voice typing is not offered or the user wants none
+     * there: Undo then stays, greyed out.
+     */
+    var onVoice: (() -> Unit)? = null
+        set(value) {
+            val changed = (value == null) != (field == null)
+            field = value
+            if (changed) refresh()
+        }
     private var canUndo = false
     private var canRedo = false
     private var separateRedo = false
@@ -122,26 +134,86 @@ class ToolbarView(context: Context) : LinearLayout(context) {
     private val undo = UndoButton()
     internal val menuShowing get() = undo.popup.showing
     internal fun dismissMenu() = undo.hold.dismiss()
+    /** Undo's button, for tests, whatever it shows now. */
+    internal val undoButton: ImageView get() = undo
 
     // The keyboard window has no AppCompat theme, so the AppCompat image view would only add a theme check and tinting.
     @SuppressLint("AppCompatCustomView")
     private inner class UndoButton : ImageView(this@ToolbarView.context) {
         val popup = HoldPopup(this)
-        // Holding must never turn into Undo, even when there is no action or no room for a popup.
+        // Holding must never turn into Undo or start listening: it opens the same menu on both faces, even when there is no action or no room for a popup.
         val hold = HoldGesture(this, popup, { longPressMs }, { openMenu(); true }, { super.dispatchTouchEvent(it) })
         private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
 
         init {
             setImageResource(R.drawable.ic_tb_undo)
             scaleType = ScaleType.CENTER_INSIDE
-            setOnClickListener { if (canUndo) { feedback(it); onUndo() } }
+            setOnClickListener {
+                // What the finger went down on counts, not what the button has become since.
+                val asMic = touchedMic ?: showsMic
+                val meantOther = if (touchedMic != null) touchedEarly else justChanged()
+                when {
+                    meantOther -> Unit
+                    asMic -> onVoice?.let { open -> feedback(it); open() }
+                    canUndo -> { feedback(it); undoneAt = SystemClock.uptimeMillis(); onUndo() }
+                }
+            }
+        }
+
+        /** The button is the microphone now, not Undo. */
+        var showsMic = false
+            private set
+        private var changedAt = NEVER
+        private var undoneAt = NEVER
+        /** What the finger that is down went down on; null for a click without a touch (a screen reader's). */
+        private var touchedMic: Boolean? = null
+        private var touchedEarly = false
+        private val settle = Runnable { refresh() }
+
+        private fun justChanged() = changedAt != NEVER && SystemClock.uptimeMillis() - changedAt < CHANGE_GUARD_MS
+
+        /**
+         * Undo or the microphone. A tap too many in a quick row of Undo must not start to listen: the microphone comes
+         * [MIC_AFTER_UNDO_MS] after the last one, and the greyed Undo stands there until then. Nothing changes under a
+         * finger that is down.
+         */
+        fun chooseFace() {
+            removeCallbacks(settle)
+            val wants = onVoice != null && !canUndo && !canRedo
+            if (wants == showsMic || touchedMic != null) return
+            val wait = if (wants && undoneAt != NEVER) undoneAt + MIC_AFTER_UNDO_MS - SystemClock.uptimeMillis() else 0L
+            if (wait > 0) {
+                postDelayed(settle, wait)
+                return
+            }
+            showsMic = wants
+            changedAt = SystemClock.uptimeMillis()
+            setImageResource(if (wants) R.drawable.ic_mic_24 else R.drawable.ic_tb_undo)
+        }
+
+        private fun letGo() {
+            if (touchedMic == null) return
+            touchedMic = null
+            refresh()
         }
 
         private fun openMenu() = popup.show(editingActions(), theme, textScale)
 
-        override fun dispatchTouchEvent(event: MotionEvent) = hold.dispatch(event)
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                touchedMic = showsMic
+                touchedEarly = justChanged()
+                // One more tap of the quick row, on the greyed Undo: the row goes on.
+                if (!showsMic && undoneAt != NEVER) undoneAt = SystemClock.uptimeMillis()
+            }
+            val taken = hold.dispatch(event)
+            // The click of this touch is posted: it runs before this.
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) post { letGo() }
+            return taken
+        }
 
         override fun onDetachedFromWindow() {
+            touchedMic = null
             hold.dismiss()
             super.onDetachedFromWindow()
         }
@@ -491,7 +563,15 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         paint(close, false)
         paint(hide, false)
         paint(grabber, false)
-        paintHistory(undo, canUndo, R.string.toolbar_undo_desc, R.string.toolbar_undo_none_desc)
+        undo.chooseFace()
+        if (undo.showsMic) {
+            // The same size and place as Undo; its name is set once, not over Undo's: a screen reader hears one change.
+            undo.isEnabled = true
+            paint(undo, active == Tool.VOICE)
+            undo.contentDescription = context.getString(R.string.tool_voice)
+        } else {
+            paintHistory(undo, canUndo, R.string.toolbar_undo_desc, R.string.toolbar_undo_none_desc)
+        }
         undo.invalidate()
         paintHistory(redo, canRedo, R.string.toolbar_redo_desc, R.string.toolbar_redo_none_desc)
         for ((tool, b) in pinButtons) {
@@ -682,6 +762,11 @@ class ToolbarView(context: Context) : LinearLayout(context) {
          * the room; each is still hit over the bar's whole height. The one value to change for that width.
          */
         const val COMPACT_DP = 28
+        /** How long after the last tap on Undo the microphone may take its place (#1281). */
+        const val MIC_AFTER_UNDO_MS = 1500L
+        /** A tap this soon after the button changed was meant for what stood there before, and does nothing. */
+        const val CHANGE_GUARD_MS = 300L
+        private const val NEVER = -1L
         /** The grabber's width: narrow, so the suggestions and the chip lose little of the row. */
         private const val GRABBER_DP = 24
         /** The narrowest the clipboard chip or the suggestions get: room for a few letters. */

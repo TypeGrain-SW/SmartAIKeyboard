@@ -161,6 +161,18 @@ class DynamicKeyboardView(
 
     /** Opens voice typing, first on the comma's long press (#948); null where it is not offered, and the comma is as it was. */
     var onVoice: (() -> Unit)? = null
+        set(value) {
+            field = value
+            showVoiceMark()
+        }
+
+    /** The microphone in the comma's corner (#1281), on the page shown; null where the look has no marks. */
+    private var voiceMark: View? = null
+
+    /** The mark is there only while the key's menu has the microphone; the key keeps its layout. */
+    private fun showVoiceMark() {
+        voiceMark?.visibility = if (onVoice != null) View.VISIBLE else View.INVISIBLE
+    }
 
     /** The page shown: its layout's name, else its label; what [LongPressOrder] counts picks under. */
     private var pageName = ""
@@ -1343,8 +1355,8 @@ class DynamicKeyboardView(
                 includeFontPadding = false
             }
         }
-        // A small icon in the corner instead of a symbol (the microphone on the comma, when SHOW_VOICE_MARK is on).
-        val corner: View? = cornerIcon?.takeIf { corners }?.let { res ->
+        // A small icon in the corner instead of a symbol (the microphone on the comma).
+        val corner: View? = cornerIcon?.takeIf { style.showHints && corners }?.let { res ->
             ImageView(context).apply {
                 setImageResource(res)
                 scaleType = ImageView.ScaleType.FIT_CENTER
@@ -1352,6 +1364,10 @@ class DynamicKeyboardView(
             }
         } ?: tvAlt
         corner?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        if (voice) {
+            voiceMark = corner.takeIf { it is ImageView }
+            showVoiceMark()
+        }
         // The theme's own legend: the animator lights it and applies the backlight last (#161). The corner
         // symbol follows the reflections as much of them as reaches where it sits, so it stays readable too.
         val onHint: ((Int) -> Unit)? = when (corner) {
@@ -1876,13 +1892,13 @@ class DynamicKeyboardView(
         parent.addView(cell?.root, fixedLp(fixedDp, leftM, rightM))
     }
 
-    /** The comma; with [SHOW_VOICE_MARK] on, a microphone in its corner (voice input will live on its long press). */
+    /** The comma, with a microphone in its corner while its long press offers voice typing (#1281). */
     fun addSpecialComa(parent: LinearLayout, fixedDp: Int, leftM: Int, rightM: Int) {
         val layout = KeyboardLoader.load(context, R.xml.special_comma)
         val key = layout.rows.firstOrNull()?.keys?.firstOrNull() ?: return
         val cell = makeKeyCell(
             key, defaultSinglePreviewDurationMs,
-            cornerIcon = R.drawable.ic_mic_24.takeIf { SHOW_VOICE_MARK },
+            cornerIcon = R.drawable.ic_mic_24,
             voice = true,
             mark = true,
         )
@@ -2361,7 +2377,7 @@ class DynamicKeyboardView(
             fit.minHintPx = LARGE_HINT_LEAST_DP * density / ink.hint
             fit.letterFloorPx = normalLetterPx()
         }
-        // An icon in the corner (the microphone over the comma, when SHOW_VOICE_MARK is on) keeps clear of the label's glow as well.
+        // An icon in the corner (the microphone over the comma) keeps clear of the label's glow as well.
         val iconGap = if (fit.corner is ImageView) fit.main.shadowRadius else 0f
         // A hint over its letter on the rim (#853) keeps further off it: nearer, it read as the letter's accent (Ц with ^).
         val legendGap = density * (if (rim) RIM_GAP_DP else hintGapDp(fit)) + iconGap + if (large) LARGE_ROUNDING_PX else 0f
@@ -3311,11 +3327,6 @@ class DynamicKeyboardView(
         const val ARROW_KEY_DP = 28
         const val ARROW_REPEAT_MS = 50L
         const val CORNER_ICON_DP = 12
-        /**
-         * Whether the comma key shows a microphone in its corner. Off until voice input exists (#53, #692): the
-         * key must not promise what the app cannot do. #53 turns it on again; the icon and its layout stay.
-         */
-        const val SHOW_VOICE_MARK = false
         /** The microphone among the lens's extra characters, which are texts (#948). */
         private const val VOICE_SIGN = "🎤"
 

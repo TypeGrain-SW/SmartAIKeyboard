@@ -278,6 +278,7 @@ class ToolbarButtonsPageTest {
         val toolbar = keyboard.toolbar as ViewGroup
         val descriptions = Tool.entries.map { it.description(app) }.toSet()
         (0 until toolbar.childCount).map { toolbar.getChildAt(it) }
+            .filter { it !== keyboard.toolbar.undoButton } // the microphone in Undo's place is no pinned tool (#1281)
             .filter { it.visibility == View.VISIBLE }
             .mapNotNull { it.contentDescription?.toString() }
             .filter { it in descriptions }

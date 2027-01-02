@@ -84,7 +84,7 @@ The script reads this table. Edit it here, between the markers, and keep each ca
 
 **To settle before uploading:**
 
-- **Make the phone set again after the microphone mark is gone.** The small microphone in the comma key's corner marks a voice input that is not built yet (#53). Decided (2026-12-22): #692 hides it until voice input exists. That change records the goldens again; then run the script again for all three languages, and upload only that set. It also picks up the bottom row drawn whole (#630).
+- **Make the phone set again after #1281.** Voice typing now has a microphone above the keys, while there is nothing to undo, and a small one on the comma key. #1281 records the goldens again; then run the script again for all three languages, and upload only that set. It also picks up the bottom row drawn whole (#630).
 - **The tablets' Settings home in Russian (12 and 16)** is missing too: `HOME_RU` is recorded on the phone only. Add `SettingsCase(SettingsScreen.HOME_RU, Device.TABLET7, Look.LIGHT)` to `cases()`.
 - **Skins on a tablet (10 and 14)** are phone goldens. `SkinsScreenshotTest` draws every skin on `Device.PHONE` only, and a tablet's keys are wider for their height. The shot shows the looks, not a tablet's layout. For real ones the test needs a device parameter, for example these four skins on `Device.TABLET7` and `Device.TABLET10`, named by the device instead of `phone_`. Do that before the tablet sets are used.
 
