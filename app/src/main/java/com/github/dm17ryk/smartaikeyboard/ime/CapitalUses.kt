@@ -35,7 +35,8 @@ internal object CapitalUses {
 
     /**
      * One use: of the word at [index] of the words (its first part, for a compound), [key] in lower case, as
-     * [form] was written, right after [previous] (as the corrector is asked; null: not known).
+     * [form] was written, right after [previous] (as the corrector is asked; null: not known; [AFTER_NAME] after a
+     * piece of a user name or an address, whose letters are kept nowhere).
      */
     data class Use(val index: Int, val key: String, val form: String, val capital: Boolean, val previous: String? = null)
 
@@ -108,7 +109,7 @@ internal object CapitalUses {
         val inRun = headlines(text, words, shaped)
         for ((i, w) in words.withIndex()) {
             if (code[i] || !placeCounts(text, w, afterComma)) continue
-            val previous = w.previous?.takeUnless { code.getOrNull(i - 1) == true }
+            val previous = if (code.getOrNull(i - 1) == true) AFTER_NAME else w.previous
             val whole = compound[i]
             if (whole != null) {
                 val (form, last) = whole
@@ -154,6 +155,9 @@ internal object CapitalUses {
 
     private fun spacesBetween(text: String, a: Word, b: Word): Boolean =
         a.range.last + 1 <= b.range.first && text.substring(a.range.last + 1, b.range.first).all { it == ' ' }
+
+    /** [Use.previous] after a piece of a name ([CodeToken]): no word, but the same one each time, so a phrase sent again counts once (#1264). */
+    const val AFTER_NAME = "@"
 
     /** Capitalised words in a row from here on count nothing. */
     const val MAX_RUN = 4

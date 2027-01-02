@@ -483,4 +483,16 @@ class CodeTokenLearningTest {
             assertEquals(takenBack, c.addUserWord("zorbex", WordSource.UNDO))
         }
     }
+
+    /** #1264: a phrase sent again is one use, also when the word before the capital is a piece of a name. */
+    @Test
+    fun `the same message with a name before a capital counts one use, different words before it count each`() {
+        for (l in languages.take(2)) { // Hebrew has no capitals
+            val name = l.word.replaceFirstChar(Char::uppercaseChar)
+            repeat(3) { l.send("${l.known} qrnt_vim $name ${l.known}") }
+            assertEquals(l.code, 1, l.capitals.row(l.word)!!.capitalUses)
+            l.send("${l.known} $name ${l.known}")
+            assertEquals("${l.code}: another word before it", 2, l.capitals.row(l.word)!!.capitalUses)
+        }
+    }
 }
