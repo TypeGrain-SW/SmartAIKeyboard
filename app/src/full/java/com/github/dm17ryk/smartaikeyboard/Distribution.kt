@@ -5,11 +5,13 @@ import android.content.Context
 import com.github.dm17ryk.smartaikeyboard.debug.DebugSync
 import com.github.dm17ryk.smartaikeyboard.move.AppMove
 import com.github.dm17ryk.smartaikeyboard.move.moveCard as bridgeMoveCard
+import com.github.dm17ryk.smartaikeyboard.settings.DEBUG_MODE_SWITCH
 import com.github.dm17ryk.smartaikeyboard.settings.PageContent
 import com.github.dm17ryk.smartaikeyboard.settings.SearchEntry
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsHost
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.settings.UpdatesSection
+import com.github.dm17ryk.smartaikeyboard.settings.askFullConsentIfPending
 import com.github.dm17ryk.smartaikeyboard.settings.debugPage
 import com.github.dm17ryk.smartaikeyboard.settings.fullSearchEntries
 import com.github.dm17ryk.smartaikeyboard.settings.obtainiumUpdates
@@ -75,6 +77,19 @@ object Distribution {
      * page leaves its own consent prompt to it then, and [after] runs once the round ends.
      */
     fun moveAsksConsents(activity: Activity, after: () -> Unit = {}): Boolean = AppMove.asksConsents(activity, after)
+
+    /** The Debug mode switch's label on the Debug page: where a refusal leads (#1304). Null in a build without it. */
+    val debugModeSwitch: String? = DEBUG_MODE_SWITCH
+
+    /**
+     * Send logs (#1304): asks for Debug mode's consent when this version's was not given yet, then runs [agreed] or
+     * [notNow]; once for [asker], however often it asks while the question is open. False when nothing has to be asked,
+     * and neither runs.
+     */
+    fun askLogConsent(activity: Activity, asker: Any, agreed: () -> Unit, notNow: () -> Unit): Boolean {
+        var yes = false
+        return activity.askFullConsentIfPending(asker, accepted = { yes = true }, done = { if (yes) agreed() else notNow() })
+    }
 
     /** Settings got an activity's answer: in the bridge, the new app's to the hand-over (#456). */
     fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int) {

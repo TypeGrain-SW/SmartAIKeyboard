@@ -39,10 +39,13 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
     var onDelete: (ClipItem) -> Unit = {}
     var onClear: () -> Unit = {}
     var onAbc: () -> Unit = {}
+    /** The button under the text that says why there are no cards ([setItems]). */
+    var onLink: () -> Unit = {}
     /** Plays the tap vibration if the keyboard's vibration is on. */
     var feedback: (View) -> Unit = {}
 
     private var textColor = 0xFFE0E0E0.toInt()
+    private var textColorOnDeck = textColor
     private var hintColor = 0xFF9E9E9E.toInt()
     private var iconColor = 0xFF9E9E9E.toInt()
     private var pinColor = 0xFF4FC3F7.toInt()
@@ -53,6 +56,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
 
     private var items = emptyList<ClipItem>()
     private var emptyText = ""
+    private var emptyLink: String? = null
 
     private val list = LinearLayout(context).apply {
         orientation = VERTICAL
@@ -79,8 +83,9 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         addView(bar, LayoutParams(MATCH, dp(BAR_DP)))
     }
 
-    /** Shows [items] as cards in the order given; [emptyText] says why there are none. */
-    fun setItems(items: List<ClipItem>, emptyText: String) {
+    /** Shows [items] as cards in the order given; [emptyText] says why there are none, and [link] names what helps ([onLink]). */
+    fun setItems(items: List<ClipItem>, emptyText: String, link: String? = null) {
+        emptyLink = link
         this.items = items
         this.emptyText = emptyText
         clear.visibility = if (items.any { !it.pinned }) View.VISIBLE else View.GONE // the note takes the room
@@ -105,6 +110,7 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         abc.applyTheme(theme, keys)
         glow = colors.glow
         clear.setTextColor(colors.text)
+        textColorOnDeck = colors.text
         clear.panelGlow(glow)
         note.setTextColor(hintColor)
         note.panelGlow(glow)
@@ -120,8 +126,9 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setTextColor(hintColor)
                 panelGlow(glow)
-                setPadding(dp(16), dp(24), dp(16), dp(24))
+                setPadding(dp(16), dp(24), dp(16), if (emptyLink == null) dp(24) else 0)
             }, LayoutParams(MATCH, WRAP))
+            emptyLink?.let { list.addView(linkButton(it), LayoutParams(WRAP, WRAP).apply { gravity = Gravity.CENTER_HORIZONTAL }) }
             return
         }
         for (item in items) list.addView(card(item), LayoutParams(MATCH, WRAP))
@@ -183,6 +190,19 @@ class ClipboardPanelView(context: Context) : LinearLayout(context) {
         contentDescription = label
         isFocusable = false
         setOnClickListener { feedback(it); action() }
+    }
+
+    private fun linkButton(label: String) = PanelText(context).apply {
+        text = label
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        minHeight = dp(PanelControl.TOUCH_DP)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        setTextColor(textColorOnDeck)
+        panelGlow(glow)
+        setPadding(dp(16), 0, dp(16), 0)
+        setOnClickListener { feedback(it); onLink() }
+        PanelControl.describeAs(this, "android.widget.Button")
     }
 
     private fun barButton(label: String, description: String, action: () -> Unit) = PanelText(context).apply {

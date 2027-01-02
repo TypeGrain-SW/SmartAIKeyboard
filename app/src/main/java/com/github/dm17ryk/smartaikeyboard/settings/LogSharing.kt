@@ -6,9 +6,11 @@ import android.content.ClipData
 import android.content.Intent
 import android.util.Log
 import androidx.core.content.FileProvider
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.InstallId
+import com.github.dm17ryk.smartaikeyboard.debug.LogSendRefusal
 import com.github.dm17ryk.smartaikeyboard.debug.LogShare
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashCatcher
@@ -55,13 +57,39 @@ internal fun Activity.shareLogs(subject: String, text: String, done: (String?) -
 
 /**
  * Send logs now (#368): the finished logs go through the crash relay at once, on any network
- * ([RelayLogs.uploadNow]). [show] gets "Sending…" at once, then the run's result, on the main thread.
- * The Debug page's button and the one under the home page's try field (#85) are the same.
+ * ([RelayLogs.uploadNow]). Without Debug mode's consent of this version it is asked for first, right here (#1304):
+ * nothing is sent before the answer, nor after Not now. [line] says "Sending…", then the run's result, or why
+ * nothing goes, with links to where it is allowed. The Debug page's button and the one under the home page's try
+ * field (#85) are the same.
  */
-internal fun Activity.sendLogsNow(show: (String) -> Unit) {
-    show(getString(R.string.logs_send_sending))
-    RelayLogs.uploadNow(this) { status -> runOnUiThread { show(status) } }
+internal fun SettingsHost.sendLogsNow(line: LinkLine) {
+    val ctx = activity
+    fun refused(refusal: LogSendRefusal) = line.show(ctx.getString(refusal.text), refusalLinks(refusal))
+    fun send(agreed: Boolean) {
+        line.show(ctx.getString(R.string.logs_send_sending))
+        RelayLogs.uploadNow(ctx, agreed) { answer ->
+            ctx.runOnUiThread { answer.refusal?.let(::refused) ?: line.show(answer.text) }
+        }
+    }
+    // Not now, but the consent came from elsewhere meanwhile: nothing goes at this tap, and the line does not deny it.
+    fun notNow() = if (RelayLogs.needsFullConsent(ctx)) refused(LogSendRefusal.NO_CONSENT) else line.show(ctx.getString(R.string.logs_send_agreed))
+    val asked = Distribution.askLogConsent(ctx, line, agreed = { send(agreed = true) }, notNow = ::notNow)
+    if (!asked) send(agreed = false)
 }
+
+/** Where [refusal] can be changed; the Debug page only in a build that has it. */
+internal fun SettingsHost.refusalLinks(refusal: LogSendRefusal): List<PageLink> {
+    val stats = linkTo(SettingsPage.HELP, R.string.logs_stats_switch)
+    return when (refusal) {
+        LogSendRefusal.NO_RELAY -> emptyList() // nothing the user can allow
+        LogSendRefusal.OFF -> listOfNotNull(debugModeLink(), stats)
+        LogSendRefusal.NO_CONSENT -> listOfNotNull(debugModeLink())
+        LogSendRefusal.NO_STATS_CONSENT -> listOf(stats)
+    }
+}
+
+/** To the Debug mode switch; the Debug page asks for a missing consent as it opens. Null in the Play build. */
+internal fun SettingsHost.debugModeLink(): PageLink? = Distribution.debugModeSwitch?.let { linkTo(SettingsPage.DEBUG, it) }
 
 /**
  * The short text that goes with a shared zip: [heading], the build, the phone and the install id

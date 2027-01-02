@@ -328,6 +328,7 @@ private class MySoundsScreen(private val host: SettingsHost) {
             else -> return
         }
         root.addView(ctx.statusLine(text).also { newsLine = it })
+        if (!MySounds.working && MySounds.message == R.string.my_sounds_no_mic) root.addLink(host.activity.permissionsLink())
     }
 
     private fun cardParams() = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ctx.dp(8) }

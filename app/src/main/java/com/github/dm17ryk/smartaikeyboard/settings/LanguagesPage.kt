@@ -61,7 +61,7 @@ private class LanguagesScreen(private val host: SettingsHost) {
     private val list = ctx.column()
 
     /** What can be downloaded; empty while there is no catalogue to ask. */
-    private val offers = LanguageOffers(ctx, LanguagesUi.work(ctx), ::render)
+    private val offers = LanguageOffers(host, LanguagesUi.work(ctx), ::render)
 
     /** The rows as last drawn, so a moved or switched language keeps the screen reader's focus. */
     private val rows = mutableMapOf<String, View>()
@@ -243,7 +243,10 @@ fun languagePage(host: SettingsHost): PageContent {
                 languages.setOn(id, on)
                 post { render() }
             }.apply { isEnabled = !last })
-            if (last) addView(ctx.note(ctx.getString(R.string.languages_last, ctx.languageInText(id))))
+            if (last) {
+                addView(ctx.note(ctx.getString(R.string.languages_last, ctx.languageInText(id))))
+                addLink(host.linkTo(SettingsPage.LANGUAGES))
+            }
             addView(ctx.section(R.string.language_layout_section))
             val names = layouts.map { ctx.layoutTitle(it.layoutName) }
             if (layouts.size > 1) {
@@ -260,7 +263,7 @@ fun languagePage(host: SettingsHost): PageContent {
             addView(ctx.section(R.string.language_words_section))
             addView(ctx.subheading(if (language.dictionary) R.string.languages_full else R.string.languages_layout_only))
             addView(ctx.note(if (language.dictionary) R.string.language_full_note else R.string.language_layout_only_note))
-            addPack(work, id, last)
+            addPack(host, work, id, last)
         }
     }
     render()

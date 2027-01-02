@@ -28,7 +28,10 @@ fun modelPage(host: SettingsHost): PageContent {
     val root = ctx.column {
         addView(ctx.cardTitle(model?.name ?: CatalogModel.displayName(repo.substringAfter('/'))))
         addView(ctx.dataLine(repo))
-        if (model != null) aboutModel(ctx, model).forEach { addView(it) }
+        if (model != null) {
+            aboutModel(ctx, model).forEach { addView(it) }
+            if (model.gated && !HfToken(ctx).isSaved()) addLink(host.linkTo(SettingsPage.DOWNLOADS, R.string.downloads_token_title))
+        }
         addView(ctx.button(R.string.model_open_hf) { host.activity.openLink(model?.pageUrl ?: "${HfApi.SITE}/$repo") })
         addView(ctx.section(R.string.model_files))
         addView(ctx.note(R.string.model_files_note))

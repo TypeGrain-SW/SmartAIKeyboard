@@ -57,7 +57,15 @@ class DebugPrefs(context: Context) {
     /** Human-readable result of the last log send ([LogSendStatus]), shown under Send logs now (#368). */
     var logStatus: String
         get() = prefs.getString(KEY_LOG_STATUS, "").orEmpty()
-        set(v) = prefs.edit().putString(KEY_LOG_STATUS, v).apply()
+        set(v) = prefs.edit().putString(KEY_LOG_STATUS, v).remove(KEY_LOG_REFUSAL).apply()
+
+    /** Why the send of [logStatus] did not begin: its line leads to where that is allowed (#1304). Null when it did. */
+    val logRefusal: LogSendRefusal?
+        get() = prefs.getString(KEY_LOG_REFUSAL, null).let { name -> LogSendRefusal.entries.firstOrNull { it.name == name } }
+
+    /** Keeps [status] as [logStatus], with what refused the send, if anything did. */
+    fun keepLogStatus(status: String, refusal: LogSendRefusal?) =
+        prefs.edit().putString(KEY_LOG_STATUS, status).putString(KEY_LOG_REFUSAL, refusal?.name).apply()
 
     companion object {
         /** Shared-preferences file name; holds the token, so it is excluded from backup (backup_rules.xml, data_extraction_rules.xml). */
@@ -67,6 +75,7 @@ class DebugPrefs(context: Context) {
         private const val KEY_LAST_CHECK = "last_check"
         private const val KEY_STATUS = "status"
         private const val KEY_LOG_STATUS = "log_status"
+        private const val KEY_LOG_REFUSAL = "log_refusal"
     }
 }
 
@@ -206,12 +215,14 @@ object DebugLog {
      * upload can see the consent before what was recorded without it is held back. When one of them
      * cannot be held back (the folder unreadable, a rename failed), the consent is not saved: nothing at
      * Debug mode's level is sent, and the consent is asked again the next time. Call it before Debug
-     * mode is turned on, so its first events after the consent go to a new file.
+     * mode is turned on, so its first events after the consent go to a new file. With the consent there
+     * already nothing is held back: what was recorded since then may be sent (#1304).
      */
     fun acceptFullConsent(context: Context) {
         ensureInit(context)
         val app = context.applicationContext
         writer.execute {
+            if (LogChoice.fullConsented(RelayPrefs(app).logsFullConsent)) return@execute
             current = null
             if (logs?.holdBack() == true) {
                 RelayPrefs(app).logsFullConsent = LogChoice.FULL_CONSENT_VERSION
@@ -427,6 +438,11 @@ object DebugLog {
         current = null
         logs?.finishAll().orEmpty()
     }.get()
+
+    /** Waits until what was handed to the writer so far is done, as a consent just given ([acceptFullConsent]); off the main thread. */
+    fun awaitWriter() {
+        writer.submit {}.get()
+    }
 
     /** [v] as JSON, every text in it with the [hidden] words, their starts and completions as stars ([line]). */
     private fun toJson(v: Any?, hidden: BlockedWords): Any = when (v) {

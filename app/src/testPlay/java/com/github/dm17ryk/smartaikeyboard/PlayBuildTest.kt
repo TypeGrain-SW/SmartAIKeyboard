@@ -11,6 +11,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
 import com.github.dm17ryk.smartaikeyboard.debug.LogChoice
 import com.github.dm17ryk.smartaikeyboard.debug.LogLevel
+import com.github.dm17ryk.smartaikeyboard.debug.LogSendRefusal
 import com.github.dm17ryk.smartaikeyboard.debug.RelayLogs
 import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
@@ -23,6 +24,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.HelpStep
 import com.github.dm17ryk.smartaikeyboard.settings.LogsOffer
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
+import com.github.dm17ryk.smartaikeyboard.settings.refusalLinks
 import com.github.dm17ryk.smartaikeyboard.settings.TutorialStep
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -170,6 +172,19 @@ class PlayBuildTest {
         val texts = shown(SettingsPage.DEBUG.name)
         assertTrue(app.getString(SettingsPage.ABOUT.titleRes) in texts)
         assertFalse(app.getString(SettingsPage.DEBUG.descriptionRes) in texts)
+    }
+
+    @Test
+    fun `what Send logs refuses (#1304) never leads to Debug mode, and asks nothing about it`() {
+        DebugPrefs(app).enabled = true
+        Robolectric.buildActivity(SettingsActivity::class.java).use { controller ->
+            val activity = controller.setup().get()
+            idle()
+            assertNull(Distribution.debugModeSwitch)
+            assertFalse(Distribution.askLogConsent(activity, asker = this, agreed = { error("agreed") }, notNow = { error("refused") }))
+            val links = LogSendRefusal.entries.flatMap { activity.refusalLinks(it) }.map { it.label }.distinct()
+            assertEquals(listOf(app.getString(R.string.open_page, app.getString(R.string.page_help))), links)
+        }
     }
 
     @Test

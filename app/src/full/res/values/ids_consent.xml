@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The open question about Debug mode's logs, on its screen's window (#1304). -->
+    <item name="open_consent" type="id" />
+</resources>

@@ -62,6 +62,7 @@ import com.github.dm17ryk.smartaikeyboard.emoji.EmojiGroup
 import com.github.dm17ryk.smartaikeyboard.emoji.EmojiPrefs
 import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.AiReportOpener
+import com.github.dm17ryk.smartaikeyboard.settings.Highlight
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.settings.voiceSize
@@ -5063,6 +5064,7 @@ class LlmKeyboardService : InputMethodService() {
                 p.showNote(getString(R.string.clip_cleared))
             }
             p.onAbc = { closeClipboard() }
+            p.onLink = { requestHideSelf(0); startActivity(Highlight.CLIPBOARD_HISTORY.intent(this)) }
             p.feedback = { v -> tapFeedback(v) }
             p.applyTheme(dyn.style.theme, dyn.style)
             clipPanel = p
@@ -5101,7 +5103,7 @@ class LlmKeyboardService : InputMethodService() {
         mainHandler.removeCallbacks(clipPanelExpiry)
         val panel = clipPanel ?: return
         if (!typingPrefs.clipboardHistory) {
-            panel.setItems(emptyList(), getString(R.string.clip_off))
+            panel.setItems(emptyList(), getString(R.string.clip_off), getString(R.string.open_page, getString(SettingsPage.TYPING.titleRes)))
             return
         }
         val keep = typingPrefs.clipboardKeep.ms

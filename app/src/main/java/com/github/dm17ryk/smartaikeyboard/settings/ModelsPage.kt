@@ -66,7 +66,7 @@ fun modelsPage(host: SettingsHost): PageContent {
         val active = registry.active()
         val onChange = { client.unload(); host.reload() }
         defaultBox.removeAllViews()
-        defaultBox.addView(installedCard(ctx, registry, ModelEntry.DEFAULT, active.builtIn, onChange, ::downloadDefault), navRowParams(ctx))
+        defaultBox.addView(installedCard(ctx, registry, ModelEntry.DEFAULT, active.builtIn, onChange, ::downloadDefault, downloads = host.linkTo(SettingsPage.DOWNLOADS)), navRowParams(ctx))
         yoursBox.removeAllViews()
         registry.users().forEach { entry ->
             yoursBox.addView(installedCard(ctx, registry, entry, entry.id == active.id, onChange, ::downloadDefault), navRowParams(ctx))

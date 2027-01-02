@@ -214,8 +214,9 @@ class SettingsIndexTest {
             SettingsPage.ABOUT -> named(R.string.tutorial_again, R.string.help_us_privacy, R.string.help_terms)
             // How its list is sorted, and which language of it is shown.
             SettingsPage.LEARNED_WORDS -> control.kind == "choice under" && control.name.isEmpty()
-            // How the list is sorted; the models' own buttons.
+            // How the list is sorted; the models' own buttons; the link to Models, a page of its own, while nothing is downloading.
             SettingsPage.MODELS, SettingsPage.DOWNLOADS -> named(R.string.downloads_token_save, R.string.downloads_token_delete) ||
+                (page == SettingsPage.DOWNLOADS && control.name == ctx.getString(R.string.open_page, ctx.getString(SettingsPage.MODELS.titleRes))) ||
                 listOf(R.string.models_download_size, R.string.models_sort).any { control.name.startsWith(ctx.getString(it).substringBefore("%")) }
             SettingsPage.TOOLBAR_BUTTONS -> Tool.entries.any { it.title(ctx) == control.name }
             else -> false

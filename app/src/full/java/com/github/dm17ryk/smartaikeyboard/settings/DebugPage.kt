@@ -9,7 +9,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.isVisible
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
@@ -53,11 +52,8 @@ fun debugPage(host: SettingsHost): PageContent {
     fun show(msg: String) = ctx.runOnUiThread { status.text = msg }
     // The logs' own line, right under Send logs now (#368): what it sent, and what the log buttons above it
     // did. Hidden until there is something to say.
-    val logStatus = ctx.statusLine(prefs.logStatus).apply { isVisible = text.isNotEmpty() }
-    fun showLog(msg: String) = ctx.runOnUiThread {
-        logStatus.text = msg
-        logStatus.isVisible = true
-    }
+    val logStatus = LinkLine(ctx, prefs.logStatus, prefs.logRefusal?.let(host::refusalLinks).orEmpty())
+    fun showLog(msg: String, links: List<PageLink> = emptyList()) = ctx.runOnUiThread { logStatus.show(msg, links) }
     val installId = TextView(ctx).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         setTextIsSelectable(true)
@@ -92,7 +88,7 @@ fun debugPage(host: SettingsHost): PageContent {
         addView(ctx.row(
             ctx.button("Share logs") {
                 if (!prefs.enabled) {
-                    showLog("Turn on Debug mode first")
+                    showLog("Turn on Debug mode first", listOfNotNull(host.debugModeLink()))
                 } else {
                     showLog("Making the zip…")
                     ctx.shareLogs("Typegrain debug logs", ctx.logsText("Typegrain debug logs")) { problem ->
@@ -106,7 +102,7 @@ fun debugPage(host: SettingsHost): PageContent {
                 showLog(if (renewed == null) "There is no install id yet: it is made when logs are turned on" else "New install id saved")
             },
         ))
-        addView(ctx.button("Send logs now") { ctx.sendLogsNow(::showLog) })
+        addView(ctx.button("Send logs now") { host.sendLogsNow(logStatus) })
         addView(logStatus)
         addView(ctx.section("Dev builds"))
         addView(ctx.note(texts.devBuilds))
@@ -171,7 +167,7 @@ fun debugPage(host: SettingsHost): PageContent {
     // consent each time the page opens, until it agrees; until then its full log stays on the phone.
     fun askFullConsent() {
         if (Distribution.moveAsksConsents(ctx)) return // right after a move its own round asks (#474)
-        ctx.askFullConsentIfPending(accepted = {
+        ctx.askFullConsentIfPending(asker = root, accepted = {
             showLog("Debug mode's logs are sent from now on; those recorded before stay on this phone")
         })
     }
@@ -193,7 +189,7 @@ private fun debugSwitch(ctx: Activity, prefs: DebugPrefs, changed: (Boolean) -> 
         switch.isChecked = on
         quiet = false
     }
-    switch = ctx.switch("Debug mode", prefs.enabled) { on ->
+    switch = ctx.switch(DEBUG_MODE_SWITCH, prefs.enabled) { on ->
         if (quiet) return@switch
         moveTo(!on)
         val apply = {
@@ -212,6 +208,9 @@ private fun debugSwitch(ctx: Activity, prefs: DebugPrefs, changed: (Boolean) -> 
     }
     return switch
 }
+
+/** The Debug mode switch's label, which a refusal points out (#1304). */
+internal const val DEBUG_MODE_SWITCH = "Debug mode"
 
 /** Reads and saves of the debug token (Keystore work), in order and off the main thread. */
 private val tokenWork = Executors.newSingleThreadExecutor { r -> Thread(r, "debug-token").apply { isDaemon = true } }

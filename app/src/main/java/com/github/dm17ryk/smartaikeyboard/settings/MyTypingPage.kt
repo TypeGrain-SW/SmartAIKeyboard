@@ -27,11 +27,12 @@ import kotlin.math.roundToLong
  * ([TouchTable.MIN_PRESSES]). Counting follows the learning switch of Dictionary & learning.
  */
 fun myTypingPage(host: SettingsHost): PageContent {
-    val page = MyTypingScreen(host.activity)
+    val page = MyTypingScreen(host)
     return PageContent(page.root, onStart = page::reload)
 }
 
-private class MyTypingScreen(private val ctx: Context) {
+private class MyTypingScreen(private val host: SettingsHost) {
+    private val ctx: Context = host.activity
     private val counts = TypingCounts.of(ctx)
     private val numbers = ctx.column()
     private var capitals = false
@@ -66,7 +67,10 @@ private class MyTypingScreen(private val ctx: Context) {
     private fun render(): Unit = numbers.run {
         removeAllViews()
         capitals = StylePrefs.loadShown(ctx).uppercaseLegends
-        if (!TypingPrefs(ctx).learnFromTyping) addView(ctx.bodyText(ctx.getString(R.string.my_typing_learning_off)))
+        if (!TypingPrefs(ctx).learnFromTyping) {
+            addView(ctx.bodyText(ctx.getString(R.string.my_typing_learning_off)))
+            addLink(host.linkTo(SettingsPage.DICTIONARY, R.string.dict_learn_switch))
+        }
         val all = tables.orEmpty()
         delete.isEnabled = all.isNotEmpty() || failed
         if (all.isEmpty()) {

@@ -365,6 +365,22 @@ class LanguagePacksPageTest {
     }
 
     @Test
+    fun `a download that waits for Wi-Fi leads to the mobile data switch (#1304)`() {
+        offers = listOf(offer("de", "Deutsch", "German"))
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            press(activity, "Show the languages")
+            run()
+            decision = NetworkRule.Decision.WAIT_FOR_WIFI
+            press(activity, "Download")
+            run()
+            press(activity, "Open Downloads")
+            idle()
+            val mobile = descendants(activity.window.decorView).filterIsInstance<TextView>().single { it.text.toString() == "Use mobile data" }
+            assertTrue("the switch is pointed out", mobile.foreground != null)
+        }
+    }
+
+    @Test
     fun `an update keeps a language off, and the keyboard sees that something changed`() {
         LanguagesUi.languages(app).setOn("ru", false)
         offers = listOf(offer("ru", "Русский", "Russian"))

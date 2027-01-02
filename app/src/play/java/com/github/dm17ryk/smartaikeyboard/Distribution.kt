@@ -52,6 +52,13 @@ object Distribution {
     @Suppress("UNUSED_PARAMETER")
     fun moveAsksConsents(activity: Activity, after: () -> Unit = {}): Boolean = false
 
+    /** No Debug mode to lead to (#1304). */
+    val debugModeSwitch: String? = null
+
+    /** No Debug mode, so no consent to its logs to ask for (#1304). */
+    @Suppress("UNUSED_PARAMETER")
+    fun askLogConsent(activity: Activity, asker: Any, agreed: () -> Unit, notNow: () -> Unit): Boolean = false
+
     /** No hand-over to hear back from (#456). */
     @Suppress("UNUSED_PARAMETER")
     fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int) = Unit

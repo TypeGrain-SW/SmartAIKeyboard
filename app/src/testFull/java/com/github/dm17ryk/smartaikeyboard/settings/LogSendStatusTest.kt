@@ -2,7 +2,6 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
 import android.content.Intent
-import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
@@ -82,7 +81,7 @@ class LogSendStatusTest {
     private fun lineUnder(activity: SettingsActivity, label: String): TextView {
         val button = descendants(activity.window.decorView).filterIsInstance<TextView>().first { it.text.toString() == label }
         val page = button.parent as ViewGroup
-        return page.getChildAt(page.indexOfChild(button) + 1) as TextView
+        return descendants(page.getChildAt(page.indexOfChild(button) + 1)).filterIsInstance<TextView>().first() // alone, or over its links (#1304)
     }
 
     @Test
@@ -95,7 +94,7 @@ class LogSendStatusTest {
             idle()
             val logLine = lineUnder(activity, "Send logs now")
             assertEquals("12:00 Sent 3 logs", logLine.text.toString())
-            assertEquals(View.VISIBLE, logLine.visibility)
+            assertTrue(logLine.isShown)
             assertEquals("11:00 Up to date", lineUnder(activity, "Check for update").text.toString())
         }
     }
