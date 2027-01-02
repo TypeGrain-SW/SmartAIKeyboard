@@ -42,6 +42,21 @@ class SharedLettersTest {
         assertNull("known in both", fix("no", "casa"))
     }
 
+    /** "прийду" is "приду" misspelled in Russian and a right word in Ukrainian (#1236): the table of the one leaves the other alone. */
+    @Test
+    fun `a listed misspelling that is a word of another language in use stays as typed`() {
+        val russian = TestData.corrector("ru")
+        val ukrainian = Languages.buildCorrector(
+            TestData.source("ru").rules, Lexicon.build(FILLER + listOf("сьогодні" to 9_000, "увечері" to 3_000, "прийду" to 2_000, "додому" to 5_000)),
+            TestData.letterRows("ru"), true,
+        )
+        fun parts(vararg languages: Pair<String, Corrector>) = SharedLetters(languages.map { (lang, corrector) -> SharedLetters.Part(lang, corrector) })
+        for (before in listOf(arrayOf("сьогодні"), arrayOf("сьогодні", "увечері"), emptyArray())) {
+            assertNull("after ${before.toList()}", after(parts("ru" to russian, "uk" to ukrainian), *before).correct("прийду").result.autoCorrection)
+            assertEquals("Russian alone", "приду", after(parts("ru" to russian), *before).correct("прийду").result.autoCorrection)
+        }
+    }
+
     @Test
     fun `a slip is put right in the language it was meant in`() {
         assertEquals("house", fix("houze"))
