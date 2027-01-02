@@ -294,20 +294,22 @@ object LogChoice {
     /**
      * The version of Debug mode's consent that covers sending its full log through the relay (#336).
      * An install that accepted none (one upgraded from before #336, when Debug mode's consent did not
-     * say so) or an older one is asked again; a new consent text that changes what is sent raises it.
+     * say so) or an older one is asked again; a new consent text that changes what is sent or what it is used for raises it.
+     * Version 2 says that a model of typing is built from the logs (#1179).
      */
-    const val FULL_CONSENT_VERSION = 1
+    const val FULL_CONSENT_VERSION = 2
 
     /** Whether the consent version [accepted] (0: none) covers sending Debug mode's full log. */
     fun fullConsented(accepted: Int): Boolean = accepted >= FULL_CONSENT_VERSION
 
     /**
      * The version of "Anonymous typing stats"' consent (#890). Version 1 names every kind of data the
-     * statistics level sends (DumpScrubber.FIELDS); an install that turned the switch on before it (0:
+     * statistics level sends (DumpScrubber.FIELDS), version 2 also that a model of
+     * typing is built from its logs (#1179); an install that turned the switch on before it (0:
      * no version stored) or under an older one is asked again ([statsConsentPending]). A new consent
-     * text that changes what is sent raises it.
+     * text that changes what is sent or what it is used for raises it.
      */
-    const val STATS_CONSENT_VERSION = 1
+    const val STATS_CONSENT_VERSION = 2
 
     /** Whether the stats consent version [accepted] (0: none) covers sending the statistics. */
     fun statsConsented(accepted: Int): Boolean = accepted >= STATS_CONSENT_VERSION
@@ -322,10 +324,11 @@ object LogChoice {
 
     /**
      * The version of "Also send corrected words"' consent (#437). Version 1 names every case words are
-     * sent in; an install that turned the switch on before it (0: no version stored) or under an older
-     * one is asked again ([wordsConsentPending]). A new consent text that changes what is sent raises it.
+     * sent in, version 2 also the model of typing (#1179); an install that turned the switch on before it
+     * (0: no version stored) or under an older one is asked again ([wordsConsentPending]). A new consent text that
+     * changes what is sent or what it is used for raises it.
      */
-    const val WORDS_CONSENT_VERSION = 1
+    const val WORDS_CONSENT_VERSION = 2
 
     /** Whether the words consent version [accepted] (0: none) covers sending the corrected words. */
     fun wordsConsented(accepted: Int): Boolean = accepted >= WORDS_CONSENT_VERSION

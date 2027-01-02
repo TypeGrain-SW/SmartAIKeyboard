@@ -24,9 +24,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
-/** What an image shows: a page of the wizard, or page 4 after Choose. */
+/** What an image shows: a page of the wizard, page 1 after Android's list with the keyboard still off (#1243), or page 4 after Choose. */
 enum class WizardShot(val id: String, val page: WizardPage) {
     KEYBOARD("1_keyboard", WizardPage.KEYBOARD),
+    KEYBOARD_STILL_OFF("1_keyboard_still_off", WizardPage.KEYBOARD),
     LANGUAGES("2_languages", WizardPage.LANGUAGES),
     FEEL("3_feel", WizardPage.FEEL),
     HELP("4_help", WizardPage.HELP),
@@ -58,6 +59,7 @@ class WizardScreenshotTest(private val case: WizardCase) {
     fun clear() {
         FirstRunHelp.keyboardReadyForTests = null
         WizardUi.open(WizardPage.KEYBOARD)
+        WizardUi.listOpened = false
     }
 
     @Test
@@ -69,7 +71,7 @@ class WizardScreenshotTest(private val case: WizardCase) {
         }
         val app = ApplicationProvider.getApplicationContext<Context>()
         FirstRunHelp.wizard(app).finish() // opened below on the page wanted, not by itself
-        FirstRunHelp.keyboardReadyForTests = case.shot != WizardShot.KEYBOARD
+        FirstRunHelp.keyboardReadyForTests = case.shot.page != WizardPage.KEYBOARD
         if (case.shot == WizardShot.READY) assertTrue(WizardConsents.agree(app, HelpKind.entries.toSet()))
         Robolectric.buildActivity(SettingsActivity::class.java).use { controller ->
             val activity = controller.setup().get()
@@ -80,6 +82,7 @@ class WizardScreenshotTest(private val case: WizardCase) {
             activity.open(SettingsPage.WIZARD)
             idle()
             WizardUi.open(case.shot.page)
+            WizardUi.listOpened = case.shot == WizardShot.KEYBOARD_STILL_OFF
             if (case.shot == WizardShot.CHOOSE) WizardUi.choosing = true
             activity.open(SettingsPage.WIZARD)
             idle()
@@ -95,7 +98,8 @@ class WizardScreenshotTest(private val case: WizardCase) {
                 val pinned = descendants(scroll).none { it === footer }
                 assertEquals("the answers stand before the whole text", fits || !pinned, true)
                 if (case.shot == WizardShot.HELP && case.device != Device.PHONE_LAND && case.look.fontScale == 1f) {
-                    assertTrue("the consent does not fit the screen", fits && pinned)
+                    // What is built from the logs is long (#1179): the page may scroll, the answers then end it.
+                    assertEquals("the answers stand under a whole page, or after the text", fits, pinned)
                 }
             } else {
                 assertTrue("the last button is off the screen", at[1] + footer.height <= root.height)

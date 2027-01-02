@@ -77,6 +77,7 @@ fun debugPage(host: SettingsHost): PageContent {
         addView(ctx.note(texts.never))
         addView(ctx.subheading("Where it goes"))
         addView(ctx.note(texts.where))
+        addView(ctx.note(ctx.getString(R.string.logs_model)))
         addView(ctx.note(ctx.getString(R.string.logs_access)))
         if (!RelayLogs.available) addView(ctx.note("This build has no crash relay: its logs leave only with Share logs."))
         addView(ctx.subheading("How to stop"))

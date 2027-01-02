@@ -11,8 +11,9 @@ import com.github.dm17ryk.smartaikeyboard.feedback.AgeGate
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 
-/** A consent text followed by who sees the logs and for how long (#336), the same words everywhere. */
-internal fun Activity.withLogAccess(text: Int): String = getString(text) + "\n\n" + getString(R.string.logs_access)
+/** A consent text, what is built from the logs (#1179), then who sees them and for how long (#336): the same words everywhere. */
+internal fun Activity.withLogAccess(text: Int): String =
+    getString(text) + "\n\n" + getString(R.string.logs_model) + "\n\n" + getString(R.string.logs_access)
 
 /**
  * "Typing logs" (#336), only in a build with a crash relay: "Anonymous typing stats" (no words) and,
@@ -83,6 +84,7 @@ internal fun Activity.typingLogsSettings(age: AgeCheckUi): View = column {
     addView(words)
     addView(note(getString(R.string.logs_words_note)))
     addView(installId)
+    addView(note(getString(R.string.logs_model)))
     addView(note(getString(R.string.logs_access)))
     age.onChange(::showSwitches)
     showSwitches()

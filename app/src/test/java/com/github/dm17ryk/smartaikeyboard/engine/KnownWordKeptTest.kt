@@ -28,6 +28,41 @@ class KnownWordKeptTest {
         assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
     }
 
+    /** A finger hits a key twice or brushes the one beside it: "к анам" is not "к нам" with a letter from across the keyboard (#788). */
+    @Test
+    fun `a listed word is not a common one with an extra letter from a far key`() {
+        val wrong = ArrayList<String>()
+        for ((lang, before, typed, common) in listOf(
+            listOf("ru", "к", "анам", "нам"), listOf("ru", "<s>", "амой", "мой"),
+            listOf("ru", "очень", "занятна", "занята"), listOf("ru", "старые", "домна", "дома"),
+        )) {
+            val r = TestData.corrector(lang, withNames = true).correct(typed, before)
+            if (r.autoCorrection != null) wrong += "$before $typed: ${r.autoCorrection}"
+            else if (r.suggestions.none { it.text == common }) wrong += "$before $typed: $common is not offered"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    /** The finger on its way to Space, or from it, brushes a letter above it: "thank youn" is "thank you" (#788). */
+    @Test
+    fun `a letter brushed with Space beside a listed word is still put right`() {
+        val wrong = ArrayList<String>()
+        for ((lang, before, typed, meant) in listOf(
+            listOf("en", "thank", "youn", "you"), listOf("en", "in", "thev", "the"),
+            listOf("ru", "напомнила", "мнет", "мне"), listOf("he", "חשובה", "יותרת", "יותר"),
+            listOf("en", "a", "clot", "lot"), listOf("ru", "не", "сбыло", "было"), listOf("he", "ללמוד", "נקשה", "קשה"),
+        )) {
+            val got = TestData.corrector(lang, withNames = true).correct(typed, before).autoCorrection
+            if (got != meant) wrong += "$before $typed: $got, not $meant"
+        }
+        assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+    }
+
+    @Test
+    fun `a letter hit twice in a listed word is still put right`() {
+        assertEquals("the", TestData.corrector("en", withNames = true).correct("thee", "help").autoCorrection)
+    }
+
     @Test
     fun `with no touches the pair data must have the word there`() {
         assertNull(corrector("ru", "до").correct("др", "и").autoCorrection)
