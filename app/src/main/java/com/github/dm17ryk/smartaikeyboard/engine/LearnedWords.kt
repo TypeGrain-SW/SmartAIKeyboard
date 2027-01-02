@@ -187,6 +187,17 @@ class LearnedWords {
         return true
     }
 
+    /**
+     * Takes [word] out as if it had never been learned: not on the removed list, so it can be learned again
+     * ([Corrector.takeBackUserWord], #1229). Returns false when it is not a learned word.
+     */
+    @Synchronized fun drop(word: String): Boolean {
+        val w = wordKey(normalize(word))
+        if (words.remove(w) == null) return false
+        noteWord(w, moved = false)
+        return true
+    }
+
     /** Moves the word to the removed list. Returns false when it is not a learned word. */
     @Synchronized fun remove(word: String, reason: RemovedReason, now: Long, note: String? = null): Boolean {
         val w = wordKey(normalize(word))

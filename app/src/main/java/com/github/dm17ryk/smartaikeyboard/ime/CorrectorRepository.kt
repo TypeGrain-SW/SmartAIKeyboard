@@ -193,6 +193,7 @@ class CorrectorRepository(
                 old.onWordAsked = {}
                 old.onWordUsed = {}
                 old.onWordForgotten = {}
+                old.onWordTakenBack = {}
                 old.personal = null
             }
             requestedLang = null
@@ -814,6 +815,7 @@ class CorrectorRepository(
         built.onWordAsked = { word -> if (learned.ask(word, clock())) saveLearned(lang, learned) }
         built.onWordUsed = { word -> if (learned.bump(word, clock())) saveLearned(lang, learned) }
         built.onWordForgotten = { word -> if (learned.remove(word, RemovedReason.FIXED, clock())) saveLearned(lang, learned) }
+        built.onWordTakenBack = { word -> if (learned.drop(word)) saveLearned(lang, learned) }
         built.mayLearn = { word -> !learned.isRemoved(word) }
         built.mayForget = { word -> learned.get(word)?.kept != true }
         built.personal = personal
