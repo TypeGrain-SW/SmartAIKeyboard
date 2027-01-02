@@ -68,3 +68,27 @@ internal interface SpeechDetector {
         const val WINDOW = 512
     }
 }
+
+/**
+ * Silero's detector since its version 5 (#1293): with each window it wants the end of the one before, and without it
+ * hears nothing. [compute] is given both in one.
+ */
+internal class SileroDetector(private val compute: (FloatArray) -> Float, private val forget: () -> Unit) : SpeechDetector {
+    private val sound = FloatArray(BEFORE + SpeechDetector.WINDOW)
+
+    override fun speech(window: FloatArray): Float {
+        sound.copyInto(sound, 0, SpeechDetector.WINDOW)
+        window.copyInto(sound, BEFORE)
+        return compute(sound)
+    }
+
+    override fun reset() {
+        sound.fill(0f)
+        forget()
+    }
+
+    companion object {
+        /** So many samples of the window before. */
+        const val BEFORE = 64
+    }
+}

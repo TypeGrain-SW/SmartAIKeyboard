@@ -137,7 +137,7 @@ internal class FakeLoader : ModelLoader {
 
     private open inner class AfterPause : PauseModel {
         override val detector = object : SpeechDetector {
-            override fun speech(window: FloatArray) = if (Level.peak(window) > 0.1f) sure else 0.1f
+            override fun speech(window: FloatArray) = if (Level.peak(window) > 0.1f) sure else 0.02f // as it says of a quiet room
             override fun reset() = Unit
         }
 

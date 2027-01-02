@@ -55,8 +55,8 @@ function Invoke-AsApp([string]$command) { Invoke-Adb @('shell', "run-as $Package
 
 # Where a file is on this PC.
 function Find-Local([string]$constant, [string]$name) {
-    if ($name -eq 'silero_vad.int8.onnx') { return Join-Path $Source "vad\$name" }
-    if ($constant -ne 'GIGAAM') { return Join-Path $Source "tinyasr\models\$name" } # unpacked, as they stay on the phone
+    # Unpacked, as they stay on the phone. The speech detector is one file for all models.
+    if ($constant -ne 'GIGAAM' -or $name -eq 'silero_vad.onnx') { return Join-Path $Source "tinyasr\models\$name" }
     $folder = Get-ChildItem -LiteralPath (Join-Path $Source 'ru_giga4\x') -Directory | Select-Object -First 1
     if (-not $folder) { throw "No GigaAM folder under $Source\ru_giga4\x" }
     Join-Path $folder.FullName $name

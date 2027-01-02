@@ -223,7 +223,7 @@ By: The Silero Team
 License: MIT License
 License link: https://github.com/snakers4/silero-vad/blob/master/LICENSE
 Link: https://github.com/snakers4/silero-vad
-Note: Finds where speech begins and ends. Changes: the one that comes with GigaAM was made smaller (quantized to int8) by the sherpa-onnx project; the one with the TinyASR models is as they ship it.
+Note: Finds where speech begins and ends. The same file comes with each speech model. Changes: none, it is as they ship it.
 
 Name: TinyASR speech models for Hebrew, Russian, Ukrainian and English (not in the app; downloaded when you tap Download)
 Artifacts: model:tinyasr-en-ru-uk model:tinyasr-he
