@@ -254,6 +254,22 @@ class MisspellingsTest {
         }
     }
 
+    /** "ингридиент" and its forms were words of the list (#1236); words, names and words of a neighbour language stay as typed. */
+    @Test
+    fun `the misspellings of 1236 in the forms the list has are put right, and words like them stay`() {
+        for (ending in listOf("", "а", "у", "ом", "е", "ы", "ов", "ам", "ами", "ах")) {
+            assertEquals("ингредиент$ending", ru.correct("ингридиент$ending").autoCorrection)
+        }
+        assertEquals("бессонница", ru.correct("бессоница").autoCorrection)
+        assertEquals("искусство", ru.correct("исскуство").autoCorrection)
+        assertEquals("девчонками", ru.correct("девченками").autoCorrection)
+        val ruTable = TestData.misspellings("ru")
+        for (w in listOf("маленька", "небольша", "хорошея", "плахой", "лимузен", "прийду", "хто", "група")) assertNull(w, ruTable.fixOf(w))
+        val enTable = TestData.misspellings("en")
+        for (w in listOf("widnes", "hendred", "succes", "posible", "exemple")) assertNull(w, enTable.fixOf(w))
+        assertNull(en.correct("Widnes").autoCorrection)
+    }
+
     /** A misspelling typed with a neighbouring key on top reaches the table's right form (#404). */
     @Test
     fun `a misspelling with a slip on top becomes its right form`() {

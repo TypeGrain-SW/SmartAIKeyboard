@@ -216,15 +216,15 @@ cant	can't	<s> i you we he she they it who why that and but still just really pr
 wont	won't	<s> i you we he she they it who why that and but there still just probably definitely certainly
 lets	let's	<s> so now
 
-# More of the same (#1236). Left out: noone, surley and docter (surnames), heros, miniscule and scarey (variants), nucular, probly, bizness and
-# liberry (written on purpose), personel, tought, throught and wheather (more than one reading).
+# More of the same (#1236). Left out: noone, surley and docter (surnames), widnes and hendred (places), heros, miniscule and scarey (variants), nucular, probly, bizness and
+# liberry (written on purpose), personel, tought, throught and wheather (more than one reading); and
+# words of another language in the same letters: agressive, succes, posible, responsable, exemple, highschool (German).
 beatiful	beautiful
 wonderfull	wonderful
 completly	completely
 coffe	coffee
 sherriff	sheriff
 sherrif	sheriff
-sergent	sergeant
 heared	heard
 shoud	should
 histoy	history
@@ -233,27 +233,18 @@ necessay	necessary
 absolutly	absolutely
 medecine	medicine
 happenning	happening
-responsable	responsible
-confortable	comfortable
 runing	running
 totaly	totally
 mistery	mystery
 trully	truly
-profesor	professor
 awsome	awesome
-mariage	marriage
-imposible	impossible
-milion	million
 hansome	handsome
 stoped	stopped
 bussines	business
 definetely	definitely
 defiinitely	definitely
 defnitely	definitely
-brillant	brilliant
 particulary	particularly
-posible	possible
-excelent	excellent
 hapiness	happiness
 happyness	happiness
 happines	happiness
@@ -264,7 +255,6 @@ victoy	victory
 comitted	committed
 nonsence	nonsense
 nonesense	nonsense
-succes	success
 suddently	suddenly
 comissioner	commissioner
 commisioner	commissioner
@@ -276,14 +266,12 @@ offical	official
 officialy	officially
 mystey	mystery
 choise	choice
-assistent	assistant
 stomache	stomach
 gentelmen	gentlemen
 industy	industry
 anniversay	anniversary
 jelous	jealous
 magesty	majesty
-exemple	example
 supose	suppose
 supossed	supposed
 intrested	interested
@@ -298,7 +286,6 @@ personnally	personally
 emporer	emperor
 ordinay	ordinary
 carreer	career
-tatto	tattoo
 becae	became
 baseketball	basketball
 successfull	successful
@@ -336,12 +323,10 @@ pratically	practically
 swiming	swimming
 factoy	factory
 habbit	habit
-apartement	apartment
 appartments	apartments
 forgotton	forgotten
 forgetten	forgotten
 forgoten	forgotten
-hendred	hundred
 headquaters	headquarters
 liqour	liquor
 extremly	extremely
@@ -351,15 +336,11 @@ desease	disease
 entertainnment	entertainment
 challange	challenge
 aggresive	aggressive
-agressive	aggressive
-agression	aggression
 libray	library
 unkown	unknown
 passangers	passengers
 althought	although
-widnes	witness
 mentionned	mentioned
-servent	servant
 stoping	stopping
 farewel	farewell
 centuy	century
@@ -372,11 +353,8 @@ theives	thieves
 territoy	territory
 threating	threatening
 awfull	awful
-intrest	interest
 monseur	monsieur
 annoucement	announcement
-apreciate	appreciate
-departement	department
 transfered	transferred
 transfering	transferring
 batallion	battalion
@@ -421,7 +399,6 @@ seperation	separation
 monstruous	monstrous
 possesed	possessed
 posessed	possessed
-portugese	Portuguese
 irresistable	irresistible
 conquerer	conqueror
 vengence	vengeance
@@ -440,10 +417,8 @@ tresspassing	trespassing
 committe	committee
 puting	putting
 soliders	soldiers
-highschool	high school
 goodmorning	good morning
 upto	up to
-dosent	doesn't
 
 #not in the word list: misspellings typed by people; the letter model learns nothing from them
 
@@ -477,7 +452,6 @@ repitition	repetition
 restaraunt	restaurant
 rythym	rhythm
 sieze	seize
-sence	sense
 tendancy	tendency
 thier	their
 tyrany	tyranny
@@ -489,7 +463,6 @@ wnat	want
 becouse	because
 becauce	because
 thankfull	thankful
-anual	annual
 balence	balance
 brocolli	broccoli
 cauliflour	cauliflower
@@ -509,10 +482,8 @@ togather	together
 sandwitch	sandwich
 shouldof	should have
 sinse	since
-technologie	technology
 underware	underwear
 desicion	decision
 lisence	license
 maintainance	maintenance
 nessecary	necessary
-idont	I don't
