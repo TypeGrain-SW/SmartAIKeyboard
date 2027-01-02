@@ -474,7 +474,8 @@ class SpellingSlipTest {
         for (word in listOf("перифразировать", "интраверт", "парезы", "придонное", "гарная")) for (before in listOf(null, BigramModel.START, "и")) {
             assertNull("a real word: $word after $before", ru.correct(word, before).autoCorrection)
         }
-        for ((form, before) in listOf("родившейся" to "марины", "нуждающееся" to "хорошего")) {
+        for ((form, before) in listOf("встретившейся" to "марины", "пересекающееся" to null)) {
+            assertFalse("$form: the dictionary knows it now, take another form it lacks", ru.isKnown(form))
             assertNull("another form of the word", ru.correct(form, before).autoCorrection)
         }
         val gentle = TestData.corrector("ru", misspellings = Misspellings.EMPTY)

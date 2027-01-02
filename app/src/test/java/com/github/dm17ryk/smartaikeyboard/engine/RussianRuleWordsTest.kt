@@ -43,6 +43,33 @@ class RussianRuleWordsTest {
         }
     }
 
+    /** The words of #1263, and seen forms of words the list had: participles, gerunds, superlatives (tools/dict_paradigms/seen). */
+    @Test
+    fun `the forms found missing in 1263 are known and stay as typed`() {
+        val forms = (
+            "подкопить подкопил подкопила подкопили подкоплю подкопит подкопим подкопят майнинг майнинга майнингу майнингом майнинге " +
+            "смайлик смайликам смайликах согрев согрева согреву согревом согреве углублять углубляю углубляем углубляет углубляют " +
+            "замёрзшая замерзшая владеющая принесший запутавшиеся ответившим бросившись отчаявшись мощнейшая"
+            ).split(' ')
+        assertEquals(emptyList<String>(), forms.filterNot(ru::isKnown))
+        for (previous in listOf(null, "и")) {
+            assertEquals("$previous", emptyList<String>(), forms.filter { ru.correct(it, previous).autoCorrection != null })
+        }
+        for ((typed, meant) in listOf("прдкопил" to "подкопил", "майнмнг" to "майнинг", "смайлткам" to "смайликам", "углубляпм" to "углубляем")) {
+            assertEquals(typed, meant, ru.correct(typed).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `every seen form is in the list, but for the excluded ones`() {
+        val seen = words(File(tools, "seen/ru.txt").readLines(Charsets.UTF_8))
+        assertTrue("${seen.size}", seen.size > 8000)
+        assertEquals("a form twice", seen.size, seen.toSet().size)
+        val listed = generated.toHashSet()
+        assertEquals("run the generator", emptyList<String>(), seen.filter { it !in listed && it.fold() !in excluded })
+        assertEquals("a \"ё\" the word does not have", emptyList<String>(), generated.filter { "ёдш" in it })  // "привёдший" for "приведший"
+    }
+
     @Test
     fun `a slip in such a word is put right`() {
         for ((typed, meant) in listOf("десктрп" to "десктоп", "продувпются" to "продуваются", "кофемрлка" to "кофемолка")) {
@@ -52,10 +79,11 @@ class RussianRuleWordsTest {
 
     @Test
     fun `a common word keeps the fixes a rare form near it would take`() {
-        for (form in listOf("двушка", "двушку", "зачес", "обираюсь", "обираемся", "обираетесь", "егоза", "быт")) assertTrue(form, !ru.isKnown(form))
+        for (form in listOf("двушка", "двушку", "зачес", "обираюсь", "обираемся", "обираетесь", "егоза", "быт") + SEEN_TOO_NEAR.map { it.first }) assertTrue(form, !ru.isKnown(form))
         for ((typed, meant) in listOf("зачес" to "зачем", "обираюсь" to "собираюсь", "обираемся" to "собираемся", "двушка" to "девушка", "двушку" to "девушку")) {
             assertEquals(typed, meant, ru.correct(typed).autoCorrection)
         }
+        for ((typed, before, meant) in SEEN_TOO_NEAR) assertEquals("$typed after $before", meant, ru.correct(typed, before).autoCorrection)
     }
 
     @Test
@@ -267,6 +295,10 @@ val NOUN_ENDINGS = " а я у ю о е ы и ь й ой ей ом ем ью ов
             "он пожалело -> пожалел; по средами -> средам; на ужи -> ужин; за ужи -> ужин; он упомянуло -> упомянул; " +
             "по ядам -> рядам"
             ).split("; ").toSet()
+
+        /** Forms of #1263 that took the fix of a far more common word: as typed, the word before, what is meant. */
+        val SEEN_TOO_NEAR = listOf(Triple("матерю", null, "матерью"), Triple("материт", null, "матери"), Triple("материла", null, "материал"),
+            Triple("поймам", "мы", "поймаем"), Triple("постое", "это", "простое"), Triple("целю", "я", "целую"))
 
         /** Generated forms that are a recorded pair too, and stay: they are real words (#788, #1213). */
         val PAIRS_THAT_ARE_WORDS = (

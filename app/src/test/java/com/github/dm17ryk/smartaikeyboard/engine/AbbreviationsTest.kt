@@ -109,6 +109,7 @@ class AbbreviationsTest {
         assertEquals("ИИ", ru.correct("ии").autoCorrection)
         assertEquals("КГБ", ru.correct("кгб").autoCorrection)
         assertEquals("РФ", ru.correct("рф").autoCorrection)
+        for (previous in listOf(null, "в", "после")) assertEquals("$previous", "ПТУ", ru.correct("пту", previous).autoCorrection)
     }
 
     @Test
