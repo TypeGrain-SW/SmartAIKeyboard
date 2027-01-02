@@ -226,8 +226,9 @@ class VoiceSession(
 
     private fun failed(code: Int) {
         val error = SpeechErrors.of(code)
+        val isOpening = state == State.STARTING
         // Still busy with the utterance before, or with the one of the panel opened a moment ago: soon free.
-        if (state == State.STARTING && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES) {
+        if (isOpening && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES) {
             busyTries++
             recognition?.cancel()
             return again(BUSY_MS)
@@ -241,7 +242,8 @@ class VoiceSession(
             // Nothing understood of the words shown, which are kept: as good as an end of the utterance.
             error == SpeechError.NOTHING_HEARD && (some || mayStillSpeak()) -> again(0)
             error == SpeechError.NOTHING_HEARD && segments > 0 -> end(null)
-            else -> end(unlessSilent(error))
+            // Once the microphone is open somebody may be speaking: then the reason is told.
+            else -> end(if (isOpening) unlessSilent(error) else error)
         }
     }
 

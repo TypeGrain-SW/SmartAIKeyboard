@@ -196,6 +196,25 @@ class VoiceSessionTest {
     }
 
     @Test
+    fun `an error while it listens after such an opening is told with its reason`() {
+        val reasons = mapOf(
+            SpeechErrors.NETWORK to SpeechError.NO_NETWORK, 3 to SpeechError.MICROPHONE, 4 to SpeechError.SERVICE,
+            SpeechErrors.CLIENT to SpeechError.SERVICE, 9 to SpeechError.NO_PERMISSION,
+        )
+        for (some in listOf(false, true)) {
+            for ((code, reason) in reasons) {
+                val told = afterSilence(some) { phone.listener.onReady(); phone.listener.onError(code) }
+                assertEquals("$code $some", listOf("listening", "end $reason"), told)
+            }
+            val goneTwice = afterSilence(some) {
+                phone.listener.onReady()
+                repeat(2) { phone.listener.onError(gone); timer.advance(VoiceSession.REOPEN_MS); phone.listener.onReady() }
+            }
+            assertEquals("gone twice $some", listOf("listening", "reopening", "listening", "end SERVICE"), goneTwice)
+        }
+    }
+
+    @Test
     fun `a service that goes away after every utterance, the silent ones too, still hears the sentence after the pause`() {
         val told = afterSilence(some = false) {
             phone.listener.onReady()
