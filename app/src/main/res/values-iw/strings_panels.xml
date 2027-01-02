@@ -48,7 +48,7 @@
     <string name="panel_nothing_put_copy">הטקסט בשדה השתנה, ולכן לא נוסף כלום. העתיקו את התרגום.</string>
     <string name="panel_no_pack">אין חבילת שפה לצמד הזה. בחרו ב-AI או בשפה אחרת.</string>
     <string name="panel_translate_failed">התרגום נכשל. נסו שוב.</string>
-    <string name="panel_draw_what">כתבו מה לצייר, למשל ״%1$s״, והקישו על ״ציירו אותי״. או הקלידו אמוג\'י.</string>
+    <string name="panel_draw_what">כתבו מה לצייר, למשל ״%1$s״, והקישו על ״ציירו לי״. או הקלידו אמוג\'י.</string>
     <string name="panel_no_glyph">בגופן האמוג\'י של הטלפון אין ציור ל-%1$s. נסו אמוג\'י אחר.</string>
     <string name="panel_draw_asking">מבקש ממודל ה-AI בטלפון ציור של ״%1$s״…</string>
     <string name="panel_draw_none">אין ציור ל״%1$s״. נסו מילה כמו %2$s, או הקלידו אמוג\'י.</string>

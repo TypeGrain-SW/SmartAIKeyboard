@@ -63,7 +63,7 @@
     <!-- Settings > Background (#604) -->
     <string name="backdrop_match_button">מקשים שמתאימים לרקע</string>
     <string name="backdrop_match_note">המקשים הופכים לזכוכית צבועה בצבעי הרקע, והאותיות נשארות קריאות בקלות.</string>
-    <string name="backdrop_section_moods">מצבי רוח</string>
+    <string name="backdrop_section_moods">אווירות</string>
     <string name="backdrop_section_photo">התמונה שלכם</string>
     <string name="backdrop_photo_pick_note">בחרו תמונה מהטלפון. המקלדת שומרת עותק משלה, שלעולם לא עוזב את הטלפון.</string>
     <string name="backdrop_choose_photo">בחירת תמונה</string>

@@ -4,7 +4,7 @@
 
 Typegrain is an Android keyboard for every language. English, Russian and Hebrew are built in, and 37 more languages download in the app, each with its own dictionary. This page shows how to install it, turn it on, keep it up to date and tell the developer about a problem. You need Android 7.0 or newer.
 
-Most Settings pages are in English for now. The first steps and the feedback form follow the phone's language.
+Settings, the first steps and the feedback form are in the phone's language if it is English, Russian or Hebrew, and in English on other phones. The pages **What's new**, **Test guide** and **Debug** are always in English.
 
 ## 1. Download and install
 

@@ -71,7 +71,7 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 **Look and feel**
 - More than 80 themes in 14 collections, each with a light and a dark side, in System, Light, Dark or AMOLED mode, plus Material You, which follows your wallpaper colors.
 - A background behind the keys: wood, metal, leather, moods, or your own photo.
-- Mechanical keycaps in 17 shapes, keyboard cases, 25 fonts for the letters, and sliders for keyboard height, key width, rounding and spacing. Letters grow with a taller keyboard, and **Large keys** gives big keys with big letters in one tap.
+- Mechanical keycaps in 17 shapes, keyboard cases, 27 fonts for the letters, and sliders for keyboard height, key width, rounding and spacing. Letters grow with a taller keyboard, and **Large keys** gives big keys with big letters in one tap.
 - Backlight, 14 lighting effects, reflections between keys and a color for the pressed key.
 - Key sounds (Clicky, Thock, Typewriter and more) and vibration you can tune. The space bar can have its own vibration strength.
 
