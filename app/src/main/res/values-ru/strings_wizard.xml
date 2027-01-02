@@ -32,8 +32,8 @@
     <string name="wizard_help_title">Помогите клавиатуре</string>
     <string name="wizard_help_intro">Если вы согласитесь, Typegrain будет отправлять разработчику три вещи. До этого ничего не отправляется.</string>
     <string name="wizard_help_intro_some_on">Кое-что вы уже отправляете, это отмечено ниже. Остальное начнёт отправляться, только если вы согласитесь.</string>
-    <string name="wizard_help_intro_debug_on">Режим отладки уже отправляет свой полный журнал. То, что ниже, начнёт отправляться, только если вы согласитесь.</string>
-    <string name="wizard_help_intro_also_debug">Режим отладки также отправляет свой полный журнал.</string>
+    <string name="wizard_help_intro_debug_on">Режим отладки уже отправляет свой полный лог. То, что ниже, начнёт отправляться, только если вы согласитесь.</string>
+    <string name="wizard_help_intro_also_debug">Режим отладки также отправляет свой полный лог.</string>
     <string name="wizard_help_crashes">Отчёты о сбоях</string>
     <string name="wizard_help_crashes_text">Что сломалось и в каком состоянии было приложение. Без вашего текста. Модель телефона, версии и место в коде видны всем на GitHub.</string>
     <string name="wizard_help_stats">Анонимная статистика набора</string>
@@ -58,7 +58,7 @@
     <string name="wizard_ready_languages">Языки: %1$s.</string>
     <string name="wizard_ready_sent">Включено: %1$s. Спасибо! Выключить можно в любой момент в настройках, в разделе «Помощь и отзывы».</string>
     <string name="wizard_ready_not_sent">Отчёты о сбоях и логи набора выключены. Включить их можно в любой момент в настройках, в разделе «Помощь и отзывы».</string>
-    <string name="wizard_ready_debug_on">Включён режим отладки: отправляется полный лог. Выключить его можно на странице Debug.</string>
+    <string name="wizard_ready_debug_on">Включён режим отладки: отправляется полный лог. Выключить его можно на странице «Отладка».</string>
     <string name="wizard_ready_name_crashes">отчёты о сбоях</string>
     <string name="wizard_ready_name_stats">статистика набора</string>
     <string name="wizard_ready_name_words">исправленные слова</string>

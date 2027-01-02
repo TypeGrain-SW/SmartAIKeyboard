@@ -13,8 +13,8 @@
     <string name="language_packs_takes">Занимает на телефоне %1$s.</string>
     <string name="language_packs_remove">Удалить</string>
     <string name="language_packs_remove_title">Удалить %1$s?</string>
-    <string name="language_packs_remove_text">Язык исчезнет с клавиатуры, а его файлы будут удалены. Его можно загрузить снова.</string>
-    <string name="language_packs_remove_update">Загруженная версия будет удалена. Язык останется таким, каким был в приложении.</string>
+    <string name="language_packs_remove_text">Язык исчезнет с клавиатуры, а его файлы будут удалены. Его можно скачать снова.</string>
+    <string name="language_packs_remove_update">Скачанная версия будет удалена. Язык останется таким, каким был в приложении.</string>
     <string name="language_packs_not_removed">Не удалось удалить. Попробуйте ещё раз.</string>
     <string name="language_packs_network">Соединение прервалось. Попробуйте ещё раз.</string>
     <string name="language_packs_offline">Сейчас нет соединения. Попробуйте позже.</string>
@@ -28,6 +28,6 @@
     <string name="language_packs_cancelled">Отменено</string>
     <string name="language_packs_new_app">Нужна более новая версия Typegrain. Сначала обновите приложение.</string>
     <string name="language_packs_list_refused">Список не прошёл проверку и не используется. Попробуйте позже.</string>
-    <string name="language_packs_card">На телефоне есть язык, которого ещё нет на клавиатуре. Другие языки можно загрузить.</string>
+    <string name="language_packs_card">На телефоне есть язык, которого ещё нет на клавиатуре. Другие языки можно скачать.</string>
     <string name="language_packs_card_open">Посмотреть языки</string>
 </resources>

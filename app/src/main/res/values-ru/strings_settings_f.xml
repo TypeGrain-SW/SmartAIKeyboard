@@ -28,7 +28,7 @@
     <string name="download_failure_no_space">На телефоне не хватает места. Освободите место и нажмите «Повторить».</string>
     <string name="download_failure_network_lost">Соединение прервалось. Нажмите «Повторить», чтобы продолжить с того места, где оно остановилось.</string>
     <string name="download_failure_file_changed">Файл на сервере изменился, поэтому скачанная часть удалена. Нажмите «Повторить», чтобы начать заново.</string>
-    <string name="download_failure_needs_token">Hugging Face требует учётную запись для этой модели. Примите её условия на её странице, добавьте токен ниже и нажмите «Повторить».</string>
+    <string name="download_failure_needs_token">Для этой модели Hugging Face требует аккаунт. Примите её условия на её странице, добавьте токен ниже и нажмите «Повторить».</string>
     <string name="download_failure_gone">Этого файла больше нет на сервере.</string>
     <string name="download_failure_server">Сервер не отдал файл. Попробуйте позже.</string>
     <string name="download_failure_damaged">Скачанный файл был повреждён и удалён. Нажмите «Повторить», чтобы скачать его снова.</string>

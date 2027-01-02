@@ -8,7 +8,7 @@
     <string name="page_keys">Клавиши и вид</string>
     <string name="page_keys_desc">Форма клавиш, механические колпачки, корпус клавиатуры, размер и буквы</string>
     <string name="page_lights">Подсветка</string>
-    <string name="page_lights_desc">Фоновая подсветка, световые эффекты, отражения и нажатая клавиша</string>
+    <string name="page_lights_desc">Фоновая подсветка, световые эффекты, блики и нажатая клавиша</string>
     <string name="page_vibration">Звук и вибрация</string>
     <string name="page_vibration_desc">Звуки клавиш и сила их вибрации</string>
     <string name="page_typing">Набор текста</string>
