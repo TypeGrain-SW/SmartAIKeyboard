@@ -372,6 +372,14 @@ class Pack(unittest.TestCase):
         for lang, more in make_pack.RUDE_MORE.items():
             self.assertLessEqual(more, set(make_pack.rude_words([], None, lang)))  # none is in not_rude.tsv
 
+    def test_a_form_is_marked_when_the_pack_lacks_the_word_itself(self):
+        self.assertEqual(make_pack.rude_words([], {'huorat': 1, 'talo': 1}, 'fi'), ['huorat'])
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, 'x.txt')
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write('ѣѣѡѯ\n')  # "туся" in a damaged list
+            self.assertEqual(make_pack.rude_words([path], {'тусята': 1}, 'bg'), ['тусята'])
+
     def test_a_rude_word_behind_an_elided_one(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, 'list.txt')
