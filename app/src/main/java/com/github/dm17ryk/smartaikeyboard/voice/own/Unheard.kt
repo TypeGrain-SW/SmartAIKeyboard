@@ -70,7 +70,7 @@ internal class Unheard(
 
     companion object {
         /** Most speech that the detector missed had more; a street, into which the model wrote whole sentences, 0.16 and 0.22. */
-        private const val DOUBT = 0.3f
+        private const val DOUBT = 0.1f
         private const val LOUDER_DB = 10.0
 
         /** So much is kept before something may be speech, 5 s: more silence would hide that the speech is louder. */

@@ -27,16 +27,16 @@ internal object Level {
 
 /**
  * The same for sound that is still coming: follows its peak, at once when it gets louder and slowly when it
- * gets quieter, so that the pauses between words stay quiet.
+ * gets quieter, so that the pauses between words stay quiet. Sound below [quietest] is made louder no further.
  */
-internal class RunningLevel {
+internal class RunningLevel(private val quietest: Float = Level.QUIETEST) {
     private var peak = 0f
     private var gain = 0f
 
     fun next(samples: FloatArray): FloatArray {
         if (samples.isEmpty()) return samples
         val fallen = peak * (1f - FALL_PER_SECOND * samples.size / SAMPLE_RATE).coerceAtLeast(0f)
-        peak = maxOf(Level.peak(samples), fallen, Level.QUIETEST)
+        peak = maxOf(Level.peak(samples), fallen, quietest)
         val to = Level.TARGET / peak
         // At once down, as the louder sound would be cut off; up in a slide, as a jump is a click.
         val from = if (gain == 0f) to else minOf(gain, to)

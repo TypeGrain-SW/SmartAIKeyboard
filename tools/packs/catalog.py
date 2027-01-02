@@ -43,7 +43,7 @@ MAX_SPEECH_UNPACKED_BYTES = 2 << 30
 SPEECH_ID = re.compile(r'[a-z0-9]+([.-][a-z0-9]+)*')
 SPEECH_LICENSE = 'LICENSE.txt'
 SPEECH_ENGINES = {
-    'nemo-transducer': lambda rest: rest == {'encoder.int8.onnx', 'decoder.onnx', 'joiner.onnx', 'tokens.txt', 'silero_vad.int8.onnx'},
+    'nemo-transducer': lambda rest: rest == {'encoder.int8.onnx', 'decoder.onnx', 'joiner.onnx', 'tokens.txt', 'silero_vad.onnx'},
     'tinyasr': lambda rest: len(rest) == 2 and 'silero_vad.onnx' in rest
         and sum(bool(re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*\.tzf', name)) for name in rest) == 1,
 }
