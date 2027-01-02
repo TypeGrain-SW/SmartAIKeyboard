@@ -158,7 +158,12 @@ internal class FakeLoader : ModelLoader {
 
 internal object Sound {
     fun speech(ms: Int, loud: Float = 0.3f) = FloatArray(ms * SAMPLE_RATE / 1000) { if (it % 2 == 0) loud else -loud }
+
+    /** Nothing but zeros, as from a microphone that another app has. */
     fun silence(ms: Int) = FloatArray(ms * SAMPLE_RATE / 1000)
+
+    /** A quiet room. */
+    fun room(ms: Int) = speech(ms, loud = 0.0005f)
 }
 
 internal fun model(folder: File, kind: OwnModel.Kind, name: String = "test"): OwnModel {

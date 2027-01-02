@@ -314,8 +314,11 @@ class OwnSpeech internal constructor(
     }
 
     companion object {
-        /** So long without speech is [SpeechEvent.Silence]. */
-        const val SILENCE_MS = 5_000L
+        /** So long without speech is [SpeechEvent.Silence]: people think of the next sentence for longer than 5 s (#1283). */
+        const val SILENCE_MS = 15_000L
+
+        /** So long nothing but zeros, as from a microphone that another app has, is it too. */
+        const val DEAD_MS = 5_000L
 
         /** So long speech is heard and no new text comes of it (a TV): [SpeechEvent.Silence] too (#1222). */
         const val NO_TEXT_MS = 20_000L

@@ -54,6 +54,7 @@ internal class OwnRecognition(
     /** A model may have to be loaded first, and of its text the user may have seen nothing yet. */
     override val finalMs: Long get() = FINAL_MS
     override val tellsItsEnd: Boolean get() = true
+    override val waitsInSilence: Boolean get() = true
     override val isOnlyWriting: Boolean get() = isStopping
     override val hasMore: Boolean get() = listening != null || waiting.isNotEmpty()
 
@@ -262,6 +263,7 @@ internal class OwnSpeechService(
 
         override val finalMs: Long get() = chosen?.finalMs ?: super.finalMs
         override val tellsItsEnd: Boolean get() = chosen?.tellsItsEnd ?: super.tellsItsEnd
+        override val waitsInSilence: Boolean get() = chosen?.waitsInSilence ?: super.waitsInSilence
         override val isOnlyWriting: Boolean get() = chosen?.isOnlyWriting ?: super.isOnlyWriting
         override val hasMore: Boolean get() = chosen?.hasMore ?: super.hasMore
 
