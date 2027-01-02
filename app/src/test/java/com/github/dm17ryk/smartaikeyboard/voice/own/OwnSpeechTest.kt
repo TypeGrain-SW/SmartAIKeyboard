@@ -522,6 +522,22 @@ class OwnSpeechTest {
     }
 
     @Test
+    fun `what is said after the end for want of new text is still heard, as Stop may come before that end is told`() {
+        loader.lastWord = 3
+        val listening = listen(live)
+        listening.say(Sound.speech(21_000))
+        assertEquals(listOf("final w1 w2 w3", "Silence"), told.filter { it.startsWith("final") || it == "Silence" })
+        loader.lastWord = Int.MAX_VALUE
+        told.clear()
+        listening.say(Sound.speech(500))
+        listening.finishNow()
+        // The rest of the 21 s has its words too.
+        assertTrue(told.toString(), told.any { it.startsWith("final w1 w2 w3 w4 w5") })
+        assertEquals("Ended", told.last())
+        assertEquals(0, loader.openStreams)
+    }
+
+    @Test
     fun `a word blocked in the middle of speech loses nothing of it`() {
         var blocked = BlockedWords.EMPTY
         val listening = listen(live, Hints(listOf("Кочамо"), blocked = { blocked }) { false })

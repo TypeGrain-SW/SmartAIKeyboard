@@ -94,10 +94,14 @@ internal class FakeLoader : ModelLoader {
         private var words = 0
         private var silence = 0
 
+        /** As TinyASR's: once finished it hears nothing any more, also after [next]. */
+        private var isFinished = false
+
         override fun accept(samples: FloatArray): String {
             recognizeError?.let { throw it }
             blocks++
             whileRecognizing()
+            if (isFinished) return ""
             if (Level.peak(samples) > 0.1f) {
                 words = minOf(words + 1, lastWord)
                 silence = 0
@@ -109,7 +113,10 @@ internal class FakeLoader : ModelLoader {
 
         override fun isPause() = silence >= 10
 
-        override fun finish() = (1..words).joinToString(" ") { "w$it" }
+        override fun finish(): String {
+            isFinished = true
+            return (1..words).joinToString(" ") { "w$it" }
+        }
 
         override fun next() {
             words = 0
