@@ -139,11 +139,16 @@ internal fun Context.changeList(size: Int, shown: ChangesShown, add: LinearLayou
         val end = minOf(shown.count, size)
         for (i in from until end) list.add(i)
         if (end == size) return
-        list.addView(button(getString(R.string.catalog_show_more, size - end)) {
-            list.removeViewAt(list.childCount - 1) // this button
+        lateinit var more: View
+        more = button(getString(R.string.catalog_show_more, size - end)) {
+            val next = list.childCount
             shown.count = end + CHANGES_AT_ONCE
             putUp(end)
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            // With a keyboard or a D-pad the focus goes on to the first new change that takes it, not to the top of the page.
+            if (more.isFocused) (next until list.childCount).firstOrNull { list.getChildAt(it).requestFocus() }
+            list.removeView(more)
+        }
+        list.addView(more, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
     putUp(0)
 }

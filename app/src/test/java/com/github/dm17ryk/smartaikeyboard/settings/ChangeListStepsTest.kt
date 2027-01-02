@@ -63,6 +63,26 @@ class ChangeListStepsTest {
     }
 
     @Test
+    fun `with a keyboard the focus goes on to the first new change`() {
+        // Outside a window the screen counts as touched, and a button takes the focus only when it may have it then too.
+        val list = ctx.changeList(60, ChangesShown()) { i ->
+            addView(TextView(context).apply { text = "day $i" }) // takes no focus
+            addView(TextView(context).apply { text = "row $i"; isFocusableInTouchMode = true })
+        }
+        val button = more(list)!!.apply { isFocusableInTouchMode = true }
+        assertTrue(button.requestFocus())
+        button.performClick()
+        assertEquals("row 25", (list.findFocus() as? TextView)?.text)
+    }
+
+    @Test
+    fun `after a touch no change takes the focus`() {
+        val list = ctx.changeList(60, ChangesShown()) { i -> addView(TextView(context).apply { text = "row $i"; isFocusableInTouchMode = true }) }
+        more(list)!!.performClick()
+        assertNull(list.findFocus())
+    }
+
+    @Test
     fun `a short list has no button`() {
         for (size in listOf(0, 1, CHANGES_AT_ONCE)) {
             val list = list(size, ChangesShown())
