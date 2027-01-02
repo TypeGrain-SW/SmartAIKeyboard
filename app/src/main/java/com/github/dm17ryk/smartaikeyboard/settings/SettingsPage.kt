@@ -199,6 +199,8 @@ class PageContent(
     val footer: View? = null,
     val preview: Boolean? = null,
     val previewLetters: KeyboardLanguage? = null,
+    /** The window has the focus again, also where the screen never left it (two apps side by side). */
+    val onFocus: () -> Unit = {},
     // Last, so a page can pass it as a trailing lambda: PageContent(root) { style -> ... }.
     val onStyle: (KeyboardStyle) -> Unit = {},
 )

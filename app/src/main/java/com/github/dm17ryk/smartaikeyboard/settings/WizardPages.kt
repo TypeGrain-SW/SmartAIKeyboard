@@ -124,6 +124,7 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
     val choose = ctx.wideButton(ctx.getString(R.string.wizard_keyboard_choose)) {
         FirstRunHelp.showPicker(ctx)
     }
+    val (hint, renderHint) = ctx.keyboardHint()
     val enabled = ctx.doneLine(R.string.wizard_keyboard_turned_on)
     val chosen = ctx.doneLine(R.string.wizard_keyboard_chosen)
     // Until the keyboard is on, turning it on is the main thing here; Next is as easy to tap all the same.
@@ -134,6 +135,7 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
         val on = FirstRunHelp.keyboardEnabled(ctx)
         val ready = FirstRunHelp.keyboardReady(ctx)
         enable.visibility = if (on) View.GONE else View.VISIBLE
+        renderHint()
         enabled.visibility = if (on) View.VISIBLE else View.GONE
         choose.visibility = if (ready) View.GONE else View.VISIBLE
         choose.isEnabled = on
@@ -143,7 +145,7 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
     render()
     val view = ctx.column {
         addTop("⌨️", R.string.wizard_keyboard_title, R.string.wizard_keyboard_text)
-        listOf(enable, enabled, choose, chosen).forEach { addView(it, gapAbove(8)) }
+        listOf(enable, hint, enabled, choose, chosen).forEach { addView(it, gapAbove(8)) }
         addView(ctx.note(R.string.wizard_keyboard_note), gapAbove(16))
     }
     return WizardPart(view, listOf(next), onStart = ::render)

@@ -131,7 +131,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Settings home with its announcement (the new key sounds, a Carved stone keys picture) and a "Did you know?" tip above the categories (#181), `settings/home_cards/`; every other Settings image has both cards closed | phone | light, dark, right to left |
 | Settings: crash card, Help & feedback, About | phone, phone turned, large tablet turned | light, dark |
 | Settings: the page "Help make Typegrain better" | phone, phone turned, small tablet, large tablet turned | light, dark, right to left |
-| Settings: the first start's wizard (#1180), each of its pages and Choose on the fourth, `settings/wizard/` | phone; phone turned, small tablet, large tablet turned | light, dark, right to left, 130 % font in both directions, Russian (light, dark, 130 %); light |
+| Settings: the first start's wizard (#1180), each of its pages, the first also after a visit to Android's list with the keyboard still off (#1243), and Choose on the fourth, `settings/wizard/` | phone; phone turned, small tablet, large tablet turned | light, dark, right to left, 130 % font in both directions, Russian (light, dark, 130 %); light |
 | Settings: "Send crash reports automatically" pointed out (its Turn it on) | phone | light, dark |
 | Settings: Emoticons ↔ emoji, top of the page | phone | light, dark, right to left |
 | Settings: Emoticons ↔ emoji, end of the page (emoji to text, kaomoji) | phone | light, right to left |

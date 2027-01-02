@@ -15,7 +15,6 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.os.ParcelFileDescriptor
-import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.RequiresApi
@@ -35,6 +34,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DevChannel
 import com.github.dm17ryk.smartaikeyboard.debug.DevLatest
 import com.github.dm17ryk.smartaikeyboard.feedback.CrashRelay
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
+import com.github.dm17ryk.smartaikeyboard.settings.openKeyboardList
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.askFullConsentIfPending
 import com.github.dm17ryk.smartaikeyboard.settings.askLogsAgainIfPending
@@ -585,8 +585,11 @@ object AppMove {
         val app = context.applicationContext
         val settings = Intent(app, SettingsActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        app.startActivities(arrayOf(settings, Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)))
-        Toast.makeText(app, R.string.move_done, Toast.LENGTH_LONG).show()
+        app.openKeyboardList { list ->
+            app.startActivities(arrayOf(settings, list))
+            // First of the two messages: what to tap stays up while the list is looked at.
+            Toast.makeText(app, R.string.move_done, Toast.LENGTH_LONG).show()
+        }
     }
 
     /** Settings came to the screen: the bridge's hand-over, or the new app's request to remove the old one. */
