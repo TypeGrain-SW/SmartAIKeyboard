@@ -193,6 +193,12 @@ android {
         jniLibs.excludes += listOf("armeabi-v7a", "x86", "x86_64")
             .flatMap { listOf("lib/$it/libsherpa-onnx-jni.so", "lib/$it/libonnxruntime.so") }
     }
+    bundle {
+        // Google Play would send a phone only the texts of its own languages, but the lens speaks the names of the
+        // keys in the keyboard's language (ime/LensSpeech.kt): every phone gets all texts, as from GitHub (#1249).
+        // tools/check_play_build.py checks it in the bundle.
+        language { enableSplit = false }
+    }
     lint {
         // Lint fails on errors (CI runs it, #94); app/lint.xml holds the few scoped exceptions, each with its reason.
         lintConfig = file("lint.xml")
