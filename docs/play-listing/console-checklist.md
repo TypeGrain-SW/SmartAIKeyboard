@@ -2,7 +2,7 @@
 
 > **Where it stands on 2027-01-02:** version 0.2.5 (build 205) is live in the closed test and in the internal test since 2 January 2027. The items below were not all compared with Play Console since. Each rule below with a link to support.google.com was read on 2026-12-22 or 2026-12-26; the others are from the reading of 2026-12-12. What Play Console asks for before Typegrain can be published, with a proposed answer for each and what is still open. Check every item against Play Console itself before filling it in: the forms change.
 
-`[DECISION]` marks a choice for the maintainer. The first app on this account goes through a closed test (#675): what must be done before its first upload is in [The closed test](#the-closed-test-675). In `docs/legal/`, the privacy policy is version 1.2 of 2 January 2027 and the terms are version 1.1 of 1 January 2027.
+`[DECISION]` marks a choice for the maintainer. The first app on this account goes through a closed test (#675): what must be done before its first upload is in [The closed test](#the-closed-test-675). In `docs/legal/`, the privacy policy is version 1.3 of 2 January 2027 and the terms are version 1.1 of 1 January 2027.
 
 ## Before the first upload
 
