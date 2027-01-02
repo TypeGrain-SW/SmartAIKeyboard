@@ -39,7 +39,7 @@ Please stay in the test for at least 14 days in a row, use the keyboard as you n
 Google Play cannot take over your data by itself. Move it with a file:
 1. In the Typegrain you have, open **Settings > Backup and restore** and tap **Save to a file**. Check that the file is where you saved it, for example in Downloads.
 2. Install Typegrain from Google Play. If it will not install, uninstall the one you have, then try again.
-3. In the new one, first go through the first steps (part 2). Then open **Settings > Backup and restore > Restore from a file** and pick the file: what is in it replaces what you chose in the first steps. If two Typegrains are left, uninstall the old one.
+3. In the new one, first go through the first steps (part 2). Then open **Settings > Backup and restore > Restore from a file** and pick the file. The file replaces your settings, also what you chose in the first steps: check your languages afterwards. If two Typegrains are left, uninstall the old one.
 
 - **Moves:** settings, saved words, Never suggest words, recent emoji, and what the keyboard learned from your typing.
 - **Does not move:** clipboard history, your background photo, your own key sounds, AI models and translation packs, recent instructions in Fix & style. You also answer the questions about age and sending data again.
@@ -80,7 +80,7 @@ Google Play cannot take over your data by itself. Move it with a file:
 Сам Google Play ваши данные не перенесёт. Перенесите их файлом:
 1. В том Typegrain, который у вас стоит, откройте **Настройки > Резервная копия** и нажмите **Сохранить в файл**. Проверьте, что файл лежит там, куда вы его сохранили, например в «Загрузках».
 2. Установите Typegrain из Google Play. Если он не устанавливается, удалите прежний и попробуйте ещё раз.
-3. В новом сначала пройдите первые шаги (часть 2). Затем откройте **Настройки > Резервная копия > Восстановить из файла** и выберите файл: то, что в нём есть, заменит выбранное на первых шагах. Если остались два Typegrain, удалите старый.
+3. В новом сначала пройдите первые шаги (часть 2). Затем откройте **Настройки > Резервная копия > Восстановить из файла** и выберите файл. Файл заменит ваши настройки, в том числе выбранное на первых шагах: потом проверьте языки. Если остались два Typegrain, удалите старый.
 
 - **Переносится:** настройки, сохранённые слова, список «Не предлагать», недавние эмодзи и то, чему клавиатура научилась на вашем наборе.
 - **Не переносится:** история буфера обмена, ваше фото на фоне, ваши звуки клавиш, ИИ-модели и языковые пакеты, недавние указания в «Стиле». На вопросы о возрасте и отправке данных нужно будет ответить снова.
@@ -123,7 +123,7 @@ Google Play cannot take over your data by itself. Move it with a file:
 לא ניתן להעביר את הנתונים דרך Google Play. מעבירים אותם בקובץ:
 1. ב-Typegrain שיש לכם, פתחו **הגדרות > גיבוי ושחזור** והקישו על **שמירה בקובץ**. ודאו שהקובץ נמצא במקום ששמרתם בו, למשל בתיקיית ההורדות.
 2. התקינו את Typegrain מ-Google Play. אם ההתקנה נכשלת, הסירו את הישנה ונסו שוב.
-3. בחדשה, עברו קודם על הצעדים הראשונים (חלק 2). אחר כך פתחו **הגדרות > גיבוי ושחזור > שחזור מקובץ** ובחרו את הקובץ: מה שיש בו מחליף את מה שבחרתם בצעדים הראשונים. אם נשארו שתי Typegrain, הסירו את הישנה.
+3. בחדשה, עברו קודם על הצעדים הראשונים (חלק 2). אחר כך פתחו **הגדרות > גיבוי ושחזור > שחזור מקובץ** ובחרו את הקובץ. הקובץ מחליף את ההגדרות שלכם, גם את מה שבחרתם בצעדים הראשונים: בדקו אחר כך את השפות. אם נשארו שתי Typegrain, הסירו את הישנה.
 
 - **עובר:** ההגדרות, המילים השמורות, הרשימה "לעולם לא להציע", האימוג'י האחרונים ומה שהמקלדת למדה מההקלדה שלכם.
 - **לא עובר:** היסטוריית לוח ההעתקה, תמונת הרקע שלכם, צלילי המקשים שלכם, מודלי AI וחבילות תרגום, וההוראות האחרונות בכלי "סגנון". על השאלות בנוגע לגיל ולשליחת נתונים עונים מחדש.
