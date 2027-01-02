@@ -1059,6 +1059,7 @@ class LlmKeyboardService : InputMethodService() {
         if (restarting && !rememberAllowed(info)) artPanel?.stopRemembering()
         toolbar?.setAiVisible(!noAi)
         dyn.onVoice = if (info != null && FieldPrivacy.of(info).voice) ::openVoice else null
+        toolbar?.let(::offerBarMic)
         toolbar?.setGrouped(typingPrefs.groupTools)
         toolbar?.setSeparateRedo(typingPrefs.separateRedo)
         reloadPinnedTools()
@@ -2839,6 +2840,7 @@ class LlmKeyboardService : InputMethodService() {
         strip = s
         pinnedTools = savedPins()
         // The strip sits in the toolbar's row, next to its grid button, while a word is typed (#160).
+        val micStays = voiceOpen && toolbar?.showsMic == true
         toolbar = ToolbarView(this).also { t ->
             t.onTools = { if (toolsOpen) closeTools() else openTools() }
             t.onTool = { tool -> useTool(tool) }
@@ -2863,6 +2865,7 @@ class LlmKeyboardService : InputMethodService() {
             t.editingActions = ::editingActions
             t.onUndo = { undoTap() }
             t.onRedo = { redoTap() }
+            offerBarMic(t)
             t.feedback = { v -> tapFeedback(v) }
             t.onResize = { dy -> resizeBy(dy) }
             t.onResizeEnd = { dy -> endResize(dy) }
@@ -2922,7 +2925,10 @@ class LlmKeyboardService : InputMethodService() {
         layoutModes.attach(view as LinearLayout, view.findViewById(R.id.keyboard_body), dyn.style.theme)
         renderCurrentLayout(container)
         showSuggestions(session.currentWord)
-        if (keepVoice) showVoicePanelAgain(container)
+        if (keepVoice) {
+            showVoicePanelAgain(container)
+            if (micStays) toolbar?.keepMic()
+        }
 
         // ВАЖНО: отступ по нижним inset’ам даём ИМЕННО контейнеру клавиш,
         // и не «съедаем» inset’ы (возвращаем их), чтобы система не рисовала поверх «полосу».
@@ -5542,6 +5548,11 @@ class LlmKeyboardService : InputMethodService() {
         // still go only where they were meant to.
         if (writesOn == null) voice.start()
         showVoice(voice.state)
+    }
+
+    /** The microphone above the keys (#1281), where the comma's menu has one too and the user wants it; its tap is the tile's. */
+    private fun offerBarMic(bar: ToolbarView) {
+        bar.onVoice = if (dyn.onVoice != null && typingPrefs.micAboveKeys) ({ useTool(Tool.VOICE) }) else null
     }
 
     private fun voicePanelView(): VoicePanelView = voicePanel ?: VoicePanelView(this).also { p ->

@@ -33,7 +33,7 @@
 
     <string name="page_voice">Голосовой ввод</string>
     <string name="page_voice_desc">Говорите, а не печатайте: распознавание речи, языки, конфиденциальность</string>
-    <string name="voice_intro">Удерживайте клавишу с запятой и выберите микрофон или нажмите «Голосовой ввод» в инструментах. Сказанное появится там, где стоит курсор.</string>
+    <string name="voice_intro">Нажмите микрофон над клавишами или удерживайте клавишу с запятой и выберите микрофон. «Голосовой ввод» есть и в инструментах. Сказанное появится там, где стоит курсор.</string>
     <string name="voice_engine_section">Распознавание речи</string>
     <string name="voice_engine_phone">Распознавание речи этого телефона</string>
     <string name="voice_engine_own">Распознавание Typegrain</string>
@@ -49,6 +49,8 @@
     <string name="voice_microphone_off">Микрофон пока не разрешён для голосового ввода.</string>
     <string name="voice_engine_not_set_up">%1$s ещё не настроено.</string>
     <string name="voice_microphone_stop">Отключить голосовой ввод</string>
+    <string name="voice_above_keys">Микрофон над клавишами</string>
+    <string name="voice_above_keys_note">Стоит на месте «Отменить», пока отменять нечего.</string>
     <string name="voice_languages_section">Ваши языки на этом телефоне</string>
     <string name="voice_languages_note">Что голосовой ввод умеет с языками вашей клавиатуры.</string>
     <string name="voice_lang_checking">проверяется…</string>

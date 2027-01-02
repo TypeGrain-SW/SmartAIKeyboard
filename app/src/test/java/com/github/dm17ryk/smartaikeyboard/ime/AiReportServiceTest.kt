@@ -110,9 +110,7 @@ class AiReportServiceTest {
     /** The rows of the held Undo's menu, just opened. */
     private fun menu(): List<String> {
         keyboard.toolbar.dismissMenu()
-        val undo = descendants(keyboard.toolbar).first {
-            it.contentDescription?.toString() in listOf(R.string.toolbar_undo_desc, R.string.toolbar_undo_none_desc).map(app::getString)
-        }
+        val undo = keyboard.toolbar.undoButton
         assertTrue(undo.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
         idle()
         return rows().map { it.text.toString() }

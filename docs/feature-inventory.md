@@ -279,7 +279,7 @@ Ours: have / partial / missing. Effort S (<1 day), M (days), L (week+). Value fo
 | 23 | Quick delete (slide from backspace selects words) / Shift+Del forward | Shift+Del | slide-delete | have | - | M |
 | 24 | Gesture (swipe) typing | yes (off by default) | Flow | missing | L | H |
 | 25 | Gestures (swipe left = delete word, down = hide) | no | yes | missing | S | L |
-| 26 | Voice typing key (on-device) | yes | yes (+multi-modal) | missing | M | M |
+| 26 | Voice typing key (on-device) | yes | yes (+multi-modal) | have (#53; above the keys while there is nothing to undo, and on the comma, #1281) | M | M |
 | 27 | Number row toggle | yes | yes | partial (always shown?) | S | M |
 | 28 | Number position on ?123 (row / numpad left/right) | numbers on top keys | yes | missing | S | L |
 | 29 | Number pad / calculator tools | yes | no | missing | M | L |

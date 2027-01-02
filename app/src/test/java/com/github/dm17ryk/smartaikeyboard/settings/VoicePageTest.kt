@@ -92,6 +92,18 @@ class VoicePageTest {
     }
 
     @Test
+    fun `the microphone above the keys is on, and the switch keeps what is chosen`() {
+        assertTrue(TypingPrefs(app).micAboveKeys)
+        val page = open(SettingsPage.VOICE)
+        val switch = descendants(page.window.decorView).filterIsInstance<CompoundButton>()
+            .first { it.text.toString() == app.getString(R.string.voice_above_keys) }
+        assertTrue(switch.isChecked)
+        switch.performClick()
+        idle()
+        assertFalse(TypingPrefs(app).micAboveKeys)
+    }
+
+    @Test
     fun `going online needs a yes to the warning, and staying on the phone needs none`() {
         val page = open(SettingsPage.VOICE)
         val switch = descendants(page.window.decorView).filterIsInstance<CompoundButton>()

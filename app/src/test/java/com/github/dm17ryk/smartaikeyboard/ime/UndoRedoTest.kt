@@ -77,6 +77,8 @@ class UndoRedoTest {
     ) {
         applyScreen(Device.PHONE, Look.LIGHT)
         TypingPrefs(ApplicationProvider.getApplicationContext()).separateRedo = separate
+        // Undo alone, greyed out while it can do nothing; the microphone in its place has BarMicTest.
+        TypingPrefs(ApplicationProvider.getApplicationContext()).micAboveKeys = false
         keyboard = KeyboardHarness(Look.LIGHT)
         keyboard.start(language)
         service = keyboard.service

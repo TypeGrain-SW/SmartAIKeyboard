@@ -58,6 +58,7 @@ class CursorWordServiceTest {
     ) {
         applyScreen(Device.PHONE, Look.LIGHT)
         TypingPrefs(ApplicationProvider.getApplicationContext()).separateRedo = true
+        TypingPrefs(ApplicationProvider.getApplicationContext()).micAboveKeys = false
         keyboard = KeyboardHarness(Look.LIGHT)
         keyboard.start(language)
         service = keyboard.service
