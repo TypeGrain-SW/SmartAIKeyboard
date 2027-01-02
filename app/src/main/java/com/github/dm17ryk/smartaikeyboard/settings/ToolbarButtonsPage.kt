@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.PinnedTools
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.Tools
+import com.github.dm17ryk.smartaikeyboard.ui.WordFitText
 import com.google.android.material.materialswitch.MaterialSwitch
 
 // Toolbar buttons (#24): which tools are on the bar above the keys, and in what order. It reads and writes
@@ -84,8 +85,9 @@ private class ToolbarButtonsScreen(private val ctx: Context) {
         offBar.removeAllViews()
         rows.clear()
         if (pinned.isEmpty()) onBar.addView(ctx.note(ctx.getString(R.string.toolbar_buttons_none)))
-        pinned.forEachIndexed { i, tool -> add(onBar, tool, ctx.toolRow(tool, Place(i, pinned.size), this::act)) }
-        Tools.unpinned(pinned).forEach { tool -> add(offBar, tool, ctx.toolRow(tool, null, this::act)) }
+        pinned.forEachIndexed { i, tool -> add(onBar, tool, ctx.toolRow(tool, Place(i, pinned.size), pinned, this::act)) }
+        val unpinned = Tools.unpinned(pinned)
+        unpinned.forEach { tool -> add(offBar, tool, ctx.toolRow(tool, null, unpinned, this::act)) }
     }
 
     private fun add(list: LinearLayout, tool: Tool, row: View) {
@@ -131,36 +133,41 @@ private enum class RowAction { TOGGLE, UP, DOWN }
  * A tool's row: its icon and name, Move up and Move down when it is on the bar ([place]), and a switch.
  * The whole row is one switch for a screen reader: "Translate, on the bar, 2 of 5", with Move up and
  * Move down as its actions, so the order can be changed without dragging. A tap anywhere but the arrows
- * turns it on or off.
+ * turns it on or off. Where the longest word in the [list] has no room beside the arrows and the switch, the
+ * names get a little smaller, or the arrows and the switch go under them (#1267).
  */
-private fun Context.toolRow(tool: Tool, place: Place?, onAction: (Tool, RowAction) -> Unit): View = LinearLayout(this).apply {
+private fun Context.toolRow(tool: Tool, place: Place?, list: List<Tool>, onAction: (Tool, RowAction) -> Unit): View = LinearLayout(this).apply {
     val on = place != null
     val title = tool.title(context)
     orientation = LinearLayout.HORIZONTAL
     gravity = Gravity.CENTER_VERTICAL
     minimumHeight = dp(ROW_MIN_HEIGHT_DP)
-    setPaddingRelative(dp(12), dp(4), dp(8), dp(4))
+    setPaddingRelative(dp(12), dp(ROW_PAD_DP), dp(8), dp(ROW_PAD_DP))
     background = outline()
     foreground = TypedValue().let {
         context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
         context.getDrawable(it.resourceId)
     }
-    val label = TextView(context).apply {
+    val label = WordFitText(context).apply {
         text = title
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+        setFullSize(16f)
     }
+    val controls = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
     addView(ImageView(context).apply {
         setImageResource(tool.icon)
         // The keyboard's icons are white: drawn here in the page's text color, light or dark.
         imageTintList = label.textColors
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(16) })
-    addView(label, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+    addView(
+        LabelAndControls(context, label, controls, list.map { it.title(context) }).apply { minimumHeight = dp(ROW_MIN_HEIGHT_DP - 2 * ROW_PAD_DP) },
+        LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f),
+    )
     if (place != null) {
-        addView(arrow("↑", place.index > 0) { onAction(tool, RowAction.UP) }, LinearLayout.LayoutParams(dp(ARROW_DP), dp(ARROW_DP)))
-        addView(arrow("↓", place.index < place.count - 1) { onAction(tool, RowAction.DOWN) }, LinearLayout.LayoutParams(dp(ARROW_DP), dp(ARROW_DP)))
+        controls.addView(arrow("↑", place.index > 0) { onAction(tool, RowAction.UP) }, LinearLayout.LayoutParams(dp(ARROW_DP), dp(ARROW_DP)))
+        controls.addView(arrow("↓", place.index < place.count - 1) { onAction(tool, RowAction.DOWN) }, LinearLayout.LayoutParams(dp(ARROW_DP), dp(ARROW_DP)))
     }
-    addView(MaterialSwitch(context).apply {
+    controls.addView(MaterialSwitch(context).apply {
         isChecked = on
         // The row takes the taps and speaks for it.
         isClickable = false
@@ -211,6 +218,7 @@ private fun Context.arrow(glyph: String, enabled: Boolean, onClick: () -> Unit) 
 }
 
 private const val ROW_MIN_HEIGHT_DP = 56
+private const val ROW_PAD_DP = 4
 private const val ARROW_DP = 48
 private const val DISABLED_ALPHA = 0.25f
 
