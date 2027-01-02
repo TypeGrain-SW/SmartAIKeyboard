@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
+import com.github.dm17ryk.smartaikeyboard.ui.OldPhoneIcons
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 
@@ -48,7 +49,7 @@ private fun tipCard(host: SettingsHost, tip: Tip): View {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(context).apply {
-                text = tip.glyph
+                text = OldPhoneIcons.shown(tip.glyph)
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
