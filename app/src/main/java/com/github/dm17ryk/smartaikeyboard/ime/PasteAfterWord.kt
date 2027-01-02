@@ -3,7 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
 /** Whether text pasted right after a word being typed ends that word (#964). */
 internal object PasteAfterWord {
     /** Marks that end a word whatever follows them. */
-    private const val ENDS = ",!?;…"
+    private const val ENDS = ",!?;…،؛؟۔"
     /** Marks that end a word only before a space or at the end of the text: ".com" and ":8080" go on with it. */
     private const val ENDS_BEFORE_SPACE = ".:"
 

@@ -384,6 +384,7 @@
     <string name="key_name_shift">Shift</string>
     <string name="key_name_delete">Delete</string>
     <string name="key_name_cursor_left">Cursor left</string>
+    <string name="key_name_half_space">Half-space</string>
     <string name="key_name_cursor_right">Cursor right</string>
     <string name="key_name_space">Space</string>
     <string name="key_name_enter">Enter</string>

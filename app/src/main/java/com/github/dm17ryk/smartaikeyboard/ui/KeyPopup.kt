@@ -205,8 +205,6 @@ class KeyPopup(private val context: Context) {
         return selectedIndex
     }
 
-    fun getSelected(): String? = cells.getOrNull(selectedIndex)?.text?.toString()
-
     /** Which of the options given to [showMulti] is picked now; -1 while no grid is shown. */
     fun pickedIndex(): Int = if (cells.isEmpty()) -1 else selectedIndex
 

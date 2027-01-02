@@ -412,7 +412,7 @@ internal fun capsModeBefore(
     }
     if (j == 0) return if (whole) mode else null
     val end = text[j - 1]
-    if (end != '.' && end != '?' && end != '!') return mode
+    if (end != '.' && end != '?' && end != '!' && end != '؟' && end != '۔') return mode
     if (end == '.') {
         // A period in a word with another period ("e.g.") is an abbreviation.
         var k = j - 2

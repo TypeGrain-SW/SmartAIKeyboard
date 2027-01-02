@@ -429,6 +429,11 @@ class Pack(unittest.TestCase):
         self.assertNotIn('the pack marks none', make_pack.credits_of([], {'ldnoobw-v2': 'x'})[0]['note'])
         self.assertNotIn('the pack marks none', make_pack.credits_of([], {}, {'rude.txt': b''})[0]['note'])
 
+    def test_the_persian_pack_keeps_the_half_space_in_the_word(self):
+        persian = make_pack.manifest_of('fa', 1, {}, [])
+        self.assertEqual(persian['rules'], {'wordMarks': '\u200c', 'letterMarks': '\u200c'})
+        self.assertGreaterEqual(persian['minFormat'], 6)  # an older app would refuse the rule
+
     def test_the_rules_of_the_fifth_wave(self):
         self.assertEqual(make_pack.rules_of('is'), {'compoundJoints': []})
         self.assertEqual(make_pack.rules_of('hy'), {'wordMarks': '՛՜՞'})

@@ -4,7 +4,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
  * Where the keyboard adds a space by itself (#40), as set in Settings > Typing. The defaults are how it
  * always typed: [afterComma] on, [afterPeriod] off, [afterPick] on.
  *
- * - [afterComma]: a comma, semicolon, "!" or "?" typed right after a word gets a space when the next
+ * - [afterComma]: a comma, semicolon, "!" or "?", also those of Arabic script, typed right after a word gets a space when the next
  *   letter comes ("yes,no" -> "yes, no"); a digit or anything else after it stays glued ("1,000").
  * - [afterPeriod]: likewise a period typed right after a word ("Yes.no" -> "Yes. no"). Off by default,
  *   since a period between letters is often a web address or an abbreviation ("site.com", "e.g.").
@@ -32,8 +32,8 @@ data class AutoSpace(
     val pickTrailing: String get() = if (afterPick) " " else ""
 
     companion object {
-        /** The marks the comma's switch covers. */
-        val COMMA_LIKE = setOf(",", ";", "!", "?")
+        /** The marks the comma's switch covers. The Urdu full stop too: unlike a period, it is in no address and no abbreviation (#1291). */
+        val COMMA_LIKE = setOf(",", ";", "!", "?", "،", "؛", "؟", "۔")
         const val PERIOD = "."
     }
 }

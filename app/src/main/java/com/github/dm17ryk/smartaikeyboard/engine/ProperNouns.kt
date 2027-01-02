@@ -173,7 +173,7 @@ class ProperNouns(
             if ('.' in word) return null
             val rest = word.drop(1)
             val plain = word.firstOrNull()?.isLowerCase() == true || rest.isNotEmpty()
-            if (!plain || rest != casing.lower(rest) || word == entry.form) return null
+            if (!plain || rest != casing.small(rest) || word == entry.form) return null
             return entry.form
         }
 

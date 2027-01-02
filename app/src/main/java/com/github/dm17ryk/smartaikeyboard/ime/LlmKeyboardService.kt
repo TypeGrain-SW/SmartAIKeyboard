@@ -22,6 +22,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.about.ChangeLog
+import com.github.dm17ryk.smartaikeyboard.engine.ArabicLetters
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import com.github.dm17ryk.smartaikeyboard.engine.Casing
@@ -115,6 +116,7 @@ import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
+import com.github.dm17ryk.smartaikeyboard.layout.ScriptMarks
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 
@@ -1496,7 +1498,7 @@ class LlmKeyboardService : InputMethodService() {
         if (readLimit.refusing) return
         // Two quick spaces ended the sentence by the user's own gesture, after a short form too ("5 тыс. ", #801).
         val ended = doubleSpaceEnded && modes and InputType.TYPE_TEXT_FLAG_CAP_SENTENCES != 0 &&
-            ic.getTextBeforeCursor(2, 0)?.toString() == ". "
+            ic.getTextBeforeCursor(2, 0)?.toString() == periodAndSpace()
         dyn.setAutoShift(caps != 0 || ended)
     }
 
@@ -1518,6 +1520,9 @@ class LlmKeyboardService : InputMethodService() {
     /** When the last plain space was typed, for the double-space period. */
     private var lastSpaceAt = 0L
 
+    /** What two quick spaces become: the full stop of the language ("۔" in Urdu, #1291) and a space. */
+    private fun periodAndSpace(): String = (ScriptMarks.of(currentLangCode())?.period?.label ?: ".") + " "
+
     /** Two quick spaces after a word or number: replace the first with a period. */
     private fun doubleSpacePeriod(ic: InputConnection): Boolean {
         val now = android.os.SystemClock.uptimeMillis()
@@ -1526,12 +1531,12 @@ class LlmKeyboardService : InputMethodService() {
         // Passwords, e-mail addresses and URLs keep exactly what was typed (see allowsCorrection).
         if (!quick || !dyn.style.doubleSpacePeriod || !session.correctionEnabled) return false
         val before = ic.getTextBeforeCursor(2, 0)?.toString() ?: return false
-        if (before.length < 2 || before[1] != ' ' || !before[0].isLetterOrDigit()) return false
+        if (before.length < 2 || before[1] != ' ' || !(before[0].isLetterOrDigit() || ArabicLetters.isVowelMark(before[0]))) return false
         lastSpaceAt = 0L
         session.reset()
         ic.beginBatchEdit()
         ic.deleteSurroundingText(1, 0)
-        ic.commitText(". ", 1)
+        ic.commitText(periodAndSpace(), 1)
         ic.endBatchEdit()
         doubleSpaceEnded = true
         return true
@@ -2951,6 +2956,8 @@ class LlmKeyboardService : InputMethodService() {
         dyn.casing = Casing.of(currentLangCode())
         // The space bar names the language on every page: a swipe on it switches on 123 and the signs too (#1111).
         languages.getOrNull(currentLangIndex)?.let { dyn.langCode = it.label; dyn.langLabel = it.name.ifBlank { it.label.ifBlank { ".." } } }
+        // The marks and digits of Arabic script, on every page of its languages (#1291).
+        dyn.scriptMarks = languages.getOrNull(currentLangIndex)?.let { ScriptMarks.of(it.id) }
         when (mode) {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return
@@ -2976,7 +2983,8 @@ class LlmKeyboardService : InputMethodService() {
                 // the one kept, or the one the current language picks.
                 val sign = currencySign()
                 builtCurrencySign = sign
-                val spec = CurrencyKey.applyTo(KeyboardLoader.load(this, R.xml.digits), sign)
+                val latin = CurrencyKey.applyTo(KeyboardLoader.load(this, R.xml.digits), sign)
+                val spec = languages.getOrNull(currentLangIndex)?.let { ScriptMarks.applyTo(latin, it.spec) } ?: latin
 
                 // В NUM: нижний левый — "ABC", слева в последней строке — "{&=" (включить SYM)
                 dyn.bottomModeLabel = "ABC"
@@ -3214,6 +3222,7 @@ class LlmKeyboardService : InputMethodService() {
                 if (ended != null) offerLettersAfterSpace(ended)
                 stepEnds() // a word ends: its undo step closes here (#367)
             }
+            SpecialKey.HALF_SPACE -> Unit // its tap comes as text, like a letter's (#1291)
             SpecialKey.CURSOR_LEFT -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_LEFT)
             SpecialKey.CURSOR_RIGHT -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_RIGHT)
             SpecialKey.CURSOR_UP -> moveCursor(ic, KeyEvent.KEYCODE_DPAD_UP)
@@ -5978,7 +5987,7 @@ class LlmKeyboardService : InputMethodService() {
         private const val TO_EMOJI = "to_emoji"
         private const val TO_TEXT = "to_text"
         /** A key that types one of these ends a sentence: the text check runs soon after it (#126). */
-        private const val SENTENCE_ENDS = ".!?…"
+        private const val SENTENCE_ENDS = ".!?…؟۔"
         /** Special keys that neither type, delete nor move the cursor: the token at the cursor stays as sure as it was (#742). */
         private val TOKEN_NEUTRAL_KEYS = setOf(
             SpecialKey.SHIFT, SpecialKey.LANG, SpecialKey.LANG_PREV, SpecialKey.LANG_NEXT,

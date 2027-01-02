@@ -87,7 +87,7 @@ object DictatedText {
         val next = after.substringBefore('\n').firstOrNull { !it.isWhitespace() } ?: return text
         // "5 p.m." and the like keep the period of the short form.
         if (text.dropLast(1).substringAfterLast(' ').contains('.')) return text
-        return if (next.isLowerCase() || next in ".,;:!?…") text.dropLast(1) else text
+        return if (next.isLowerCase() || next in ".,;:!?…،؛؟۔") text.dropLast(1) else text
     }
 
     private fun withNames(text: String, wordBefore: String?, field: Field, words: Words): String {
@@ -115,7 +115,7 @@ object DictatedText {
         val written = when {
             starts -> word.replaceFirstChar(field.casing::title)
             // Every utterance starts with a capital, also one that goes on in the middle of a sentence.
-            lowers(word, lastWord(before + lead), field, words) -> word.replaceFirstChar(field.casing::lower)
+            lowers(word, lastWord(before + lead), field, words) -> word.replaceFirstChar { field.casing.small(it) }
             else -> return text
         }
         return text.replaceRange(first.range, written)
@@ -127,7 +127,7 @@ object DictatedText {
         if (word.length == 1 || word.startsWith("I'") || word.startsWith("I’")) return word.lowercase() in SMALL_ONE_LETTER
         val rest = word.drop(1)
         val small = field.casing.lower(word)
-        return rest == field.casing.lower(rest) && words.name(small, previous) == null && words.ordinary(small)
+        return rest == field.casing.small(rest) && words.name(small, previous) == null && words.ordinary(small)
     }
 
     private fun lastWord(before: String): String? {
@@ -139,7 +139,7 @@ object DictatedText {
     private const val LAST_WORD = 60
     private val SPACES = Regex("\\s+")
     private val WORD = Regex("\\p{L}[\\p{L}\\p{M}]*(?:['’\\-]\\p{L}[\\p{L}\\p{M}]*)*")
-    private const val NO_SPACE_BEFORE = ".,;:!?…)]}»”’%"
+    private const val NO_SPACE_BEFORE = ".,;:!?…،؛؟۔)]}»”’%"
     private const val NO_SPACE_AFTER = "([{«„“‘¿¡/@#-"
 
     /** Words of one letter that are written small inside a sentence: "A" in English, and the Russian ones; never "I". */

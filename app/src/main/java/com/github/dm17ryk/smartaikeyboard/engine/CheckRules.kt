@@ -67,7 +67,7 @@ object CheckRules {
             if (left < MIN_SIDE || right < MIN_SIDE) continue
             if (capital && !(s[i - 1].isLowerCase() && s[i + 1].isUpperCase() && s[i + 2].isLowerCase())) continue
             // "yes,no,maybe" is a run of words; "www.Site.com" is an address.
-            if (!plainRun(s, i, inside = if (capital) "" else ",;")) continue
+            if (!plainRun(s, i, inside = if (capital) "" else ",;،؛")) continue
             add(Hit(i, i + 1, "${s[i]} ", s[i].toString()))
         }
     }
@@ -94,7 +94,7 @@ object CheckRules {
         var b = at + 1
         while (b < s.length && !s[b].isWhitespace()) b++
         // Punctuation may end the run ("yes,no." and "yes,no," are runs of words).
-        while (b > at + 1 && (s[b - 1] in END_PUNCTUATION || s[b - 1] in ",;:" || s[b - 1] in CLOSING)) b--
+        while (b > at + 1 && (s[b - 1] in END_PUNCTUATION || s[b - 1] in ",;:،؛" || s[b - 1] in CLOSING)) b--
         for (k in a until b) {
             if (k == at) continue
             val c = s[k]
@@ -170,7 +170,7 @@ object CheckRules {
                 val before = s.getOrNull(t.start - 1)
                 val after = s.getOrNull(t.end)
                 if (before != null && !before.isWhitespace() && before !in QUOTES_OPEN) continue
-                if (after != null && !after.isWhitespace() && after !in ",.!?;:" && after !in QUOTES_CLOSE) continue
+                if (after != null && !after.isWhitespace() && after !in ",.!?;:،؛؟۔" && after !in QUOTES_CLOSE) continue
                 // "i.e.": a period with a letter right after it.
                 if (after == '.' && s.getOrNull(t.end + 1)?.isLetter() == true) continue
                 val written = if ('’' in t.text) to.replace('\'', '’') else to
@@ -300,13 +300,13 @@ object CheckRules {
     const val FINAL_AT_END = "end"
     private const val MIN_SIDE = 2
     /** Marks that go back after the word when typed after the space ("word ,next"); not "." (".com", ".5"). */
-    private const val MOVED_MARKS = ",;"
+    private const val MOVED_MARKS = ",;،؛"
     const val EM_DASH = "—"
     private const val GERESH = '׳'
     private const val GERSHAYIM = '״'
     /** Between two word characters, a word goes on over these: the geresh too, "צ׳יפס" is one word as "צ'יפס" is (#761). */
     private const val WORD_JOINERS = "'’-$GERESH"
-    const val END_PUNCTUATION = ".!?…"
+    const val END_PUNCTUATION = ".!?…؟۔"
     /** Quotes and brackets that may open a sentence. */
     const val OPENING = "\"'«„“‘([¿¡—-"
     const val CLOSING = "\"'»”’)]"
