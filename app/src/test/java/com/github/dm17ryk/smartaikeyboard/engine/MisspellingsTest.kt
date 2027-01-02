@@ -319,6 +319,7 @@ class MisspellingsTest {
             Triple("conquerer", "is", "conquered"), Triple("succeded", "he", "succeeded"), Triple("succeded", "to", "succeed"),
             Triple("sinse", BigramModel.START, "since"), Triple("sinse", "ever", "since"), Triple("sinse", "make", "sense"), Triple("sinse", "no", "sense"),
             Triple("sinse", "common", "sense"), Triple("delivey", "the", "delivery"), Triple("delivey", "to", "deliver"),
+            Triple("whitch", BigramModel.START, "which"), Triple("whitch", "in", "which"), Triple("whitch", "wicked", "witch"),
         )) assertEquals("$previous $typed", right, en.correct(typed, previous).autoCorrection)
         for ((typed, previous, right) in listOf(
             Triple("колеги", "мои", "коллеги"), Triple("колеги", "на", "колени"), Triple("заниматся", "буду", "заниматься"), Triple("заниматся", "он", "занимается"),
@@ -327,10 +328,12 @@ class MisspellingsTest {
             Triple("балон", "газовый", "баллон"), Triple("балон", "на", "балкон"), Triple("компромиса", "без", "компромисса"), Triple("вернутс", "они", "вернутся"),
             Triple("страно", BigramModel.START, "странно"), Triple("страно", "это", "странно"), Triple("страно", "мне", "страшно"), Triple("страно", "не", "страшно"),
             Triple("видить", "хочу", "видеть"), Triple("видить", "тебя", "видеть"), Triple("видить", "он", "видит"),
+            Triple("котороя", "женщина", "которая"), Triple("котороя", "письмо", "которое"),
         )) assertEquals("$previous $typed", right, ru.correct(typed, previous).autoCorrection)
+        assertEquals("the witch is offered first", "witch", en.correct("whitch", "the").suggestions.first().text)
         for (previous in listOf(BigramModel.START, "и")) assertNull("the name after $previous", ru.correct("Балон", previous, ownCapital = true).autoCorrection)
         for (w in listOf("choise", "conquerer", "succeded", "delivey")) assertFalse(w, en.isKnown(w))
-        for (w in listOf("скорбить", "ненавидить", "борятся", "балон", "вернутс", "страно", "видить")) assertFalse(w, ru.isKnown(w))
+        for (w in listOf("скорбить", "ненавидить", "борятся", "балон", "вернутс", "страно", "видить", "котороя")) assertFalse(w, ru.isKnown(w))
     }
 
     /** A misspelling typed with a neighbouring key on top reaches the table's right form (#404). */

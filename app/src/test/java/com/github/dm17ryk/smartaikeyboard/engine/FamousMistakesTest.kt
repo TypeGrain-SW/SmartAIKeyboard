@@ -21,7 +21,7 @@ class FamousMistakesTest {
     /** At least [right] cases are put right, and at most [other] are changed into something else. */
     private class Floor(val right: Int, val other: Int)
 
-    private val floors = mapOf("ru" to Floor(right = 866, other = 12), "en" to Floor(right = 435, other = 6), "he" to Floor(right = 163, other = 10))
+    private val floors = mapOf("ru" to Floor(right = 866, other = 12), "en" to Floor(right = 434, other = 6), "he" to Floor(right = 163, other = 10))
 
     private fun cases(lang: String): List<Pair<String, String>> =
         File(TestData.resourceDir, "famous/$lang.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map {

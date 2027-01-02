@@ -557,7 +557,6 @@
 возмем	возьмем
 серьзно	серьезно
 работет	работает
-котороя	которая
 енерал	генерал
 мучжин	мужчин
 поговрим	поговорим
@@ -2071,14 +2070,15 @@
 хочетс
 вернутс
 
-# Other words with more than one right form (#1236): "его скорбить" is "его оскорбить". The others have a line with the
-# words that ask for one form above; "Балон" is a name too.
+# Other words with more than one right form (#1236): "его скорбить" is "его оскорбить", "письмо котороя" is "письмо которое". The others
+# have a line with the words that ask for one form above; "Балон" is a name too.
 скорбить
 ненавидить
 борятся
 балон
 страно
 видить
+котороя
 
 # Typed misspellings the dictionary never had (#1236)
 втечении	в течение

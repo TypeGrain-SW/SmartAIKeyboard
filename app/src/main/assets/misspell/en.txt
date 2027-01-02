@@ -489,7 +489,6 @@ tyrany	tyranny
 vaccum	vacuum
 vehical	vehicle
 visable	visible
-whitch	which
 becouse	because
 becauce	because
 thankfull	thankful
@@ -507,6 +506,8 @@ vacume	vacuum
 togather	together
 sandwitch	sandwich
 shouldof	should have
+# "the whitch" and "wicked whitch" are "witch", so only after words that ask for "which" ("in whitch")
+whitch	which	<s> in of on with from at by for to and that but into upon during through after about over under against among without know knows tell say see decide choose determine remember wonder wondered guess me you him them us it is sure matter idea ideas question questions one something nothing everything anything those things thing word words book books language sentence way time times place world house home room city country river car day year work problem problems reason system program picture movie company business government states people children animals money food water life land mind out there here
 # "make sinse" and "no sinse" are "sense", so only after words that ask for "since" ("ever sinse")
 sinse	since	<s> ever long years months weeks days ages year month week day time while been has that him me you it us them but and here there same passed changed happened friends busy home together now seen
 underware	underwear
