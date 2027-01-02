@@ -4937,7 +4937,7 @@ class Corrector(
     }
 
     private fun spaceSubCost(ch: Char): Double {
-        val d = geometry.spaceDistance(ch) ?: return MAX_SUB_COST
+        val d = geometry.neighbourSpaceDistance(ch) ?: return MAX_SUB_COST
         return minOf(0.5 + 0.5 * d * d, MAX_SUB_COST)
     }
 
