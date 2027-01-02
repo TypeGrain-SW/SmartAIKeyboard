@@ -33,6 +33,8 @@ enum class SettingsPage(
     LANGUAGES("🌐", R.string.page_languages, R.string.page_languages_desc, false),
     TYPING("✍️", R.string.page_typing, R.string.page_typing_desc, true),
     AUTOCORRECT("✅", R.string.page_autocorrect, R.string.page_autocorrect_desc, false),
+    /** Voice typing (#53): the engine, the microphone, going online, and what this phone has for each language. */
+    VOICE("🎤", R.string.page_voice, R.string.page_voice_desc, false),
     DICTIONARY("📖", R.string.page_dictionary, R.string.page_dictionary_desc, false),
     /** Settings and words to a file the user keeps, and back (#58). */
     BACKUP("💾", R.string.backup_title, R.string.backup_desc, false),
@@ -50,6 +52,8 @@ enum class SettingsPage(
     TOOLBAR_BUTTONS("🧰", R.string.toolbar_buttons_title, R.string.toolbar_buttons_desc, false, parent = TYPING),
     /** One language (#476), [LanguagesUi.open]: its switch and its layout; opened from Languages. */
     LANGUAGE("🌐", R.string.page_language, R.string.page_language_desc, false, parent = LANGUAGES),
+    /** What voice typing does with the microphone (#948), before Android's own question; from Voice typing or the keyboard. */
+    VOICE_CONSENT("🎤", R.string.voice_consent_title, R.string.voice_consent_desc, false, parent = VOICE),
     LEARNED_WORDS("📝", R.string.page_learned_words, R.string.page_learned_words_desc, false, parent = DICTIONARY),
     /** The words the keyboard never offers, puts in or learns, in any language (#45); opened from Dictionary & learning. */
     NEVER_SUGGEST("🚫", R.string.never_suggest_title, R.string.never_suggest_desc, false, parent = DICTIONARY),
@@ -216,6 +220,8 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.LANGUAGE -> languagePage(host)
     SettingsPage.TYPING -> typingPage(host)
     SettingsPage.AUTOCORRECT -> autocorrectPage(host)
+    SettingsPage.VOICE -> voicePage(host)
+    SettingsPage.VOICE_CONSENT -> voiceConsentPage(host)
     SettingsPage.DICTIONARY -> dictionaryPage(host)
     SettingsPage.BACKUP -> backupPage(host)
     SettingsPage.AI -> aiPage(host)

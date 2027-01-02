@@ -248,6 +248,7 @@ jobs:
             -PcrashRelayUrl="$(< tools/crash-relay-url.txt)"
           python3 tools/check_play_build.py app/build/outputs/apk/play/app-play.apk
           python3 tools/check_play_build.py app/build/outputs/bundle/play/app-play.aab
+          python3 tools/check_play_build.py --published app/build/outputs/apk/release/app-release.apk
           python3 tools/check_play_build.py --relay app/build/outputs/apk/release/app-release.apk \
             app/build/outputs/apk/play/app-play.apk app/build/outputs/bundle/play/app-play.aab
 

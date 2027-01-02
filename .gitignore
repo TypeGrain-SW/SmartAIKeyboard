@@ -25,3 +25,7 @@ __pycache__/
 
 # On-device model native build output (native/llm/build.sh)
 /native/llm/out
+
+# The speech library for light models, build output (native/tinyasr/build.py)
+/native/tinyasr/out
+/native/tinyasr/target

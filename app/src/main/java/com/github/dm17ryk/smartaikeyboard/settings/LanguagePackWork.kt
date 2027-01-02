@@ -58,6 +58,9 @@ internal class LanguagePackWork(
 
     private val running = LinkedHashMap<String, Job>()
     private val failed = HashMap<String, Int>()
+
+    /** The room that lacked for a download that [failed], in bytes. */
+    private val lacking = HashMap<String, Long>()
     private val going = HashSet<String>()
 
     /** Told when there is something else to show, or with a job that only went on. */
@@ -71,6 +74,9 @@ internal class LanguagePackWork(
     /** Why the last download or removal of the language [id] did not work. */
     @StringRes
     fun problem(id: String): Int? = failed[id]
+
+    /** How many bytes of room lacked for the last download of the language [id]; 0 when that is not why it failed, or not known. */
+    fun missing(id: String): Long = if (id in failed) lacking[id] ?: 0 else 0
 
     /** The version of the installed pack of the language [id] and the bytes it takes, its compiled words included; null without one. */
     fun installed(id: String): Pair<Int, Long>? = store.installed().firstOrNull { it.id == id }
@@ -86,7 +92,8 @@ internal class LanguagePackWork(
             checking = false
             when (answer) {
                 is CatalogAnswer.Ok -> catalog = answer.catalog.languages
-                is CatalogAnswer.Failed -> catalogProblem = text(answer.failure)
+                is CatalogAnswer.Failed -> catalogProblem =
+                    if (answer.failure == PackFailure.SERVER) R.string.language_packs_unavailable else text(answer.failure)
                 is CatalogAnswer.Refused ->
                     catalogProblem = if (answer.why is CatalogResult.TooNew) R.string.language_packs_new_app else R.string.language_packs_list_refused
                 CatalogAnswer.Off -> Unit
@@ -100,6 +107,7 @@ internal class LanguagePackWork(
         val job = Job(entry, update = languages().available().any { it.id == entry.id })
         running[entry.id] = job
         failed -= entry.id
+        lacking -= entry.id
         tell()
         startNext()
     }
@@ -133,7 +141,10 @@ internal class LanguagePackWork(
                 InstallAnswer.TooNew -> failed[entry.id] = R.string.language_packs_new_app
                 is InstallAnswer.Waiting -> failed[entry.id] =
                     if (answer.decision == NetworkRule.Decision.WAIT_FOR_WIFI) R.string.language_packs_wifi else R.string.language_packs_offline
-                is InstallAnswer.Failed -> if (answer.failure != PackFailure.CANCELLED) failed[entry.id] = text(answer.failure)
+                is InstallAnswer.Failed -> if (answer.failure != PackFailure.CANCELLED) {
+                    failed[entry.id] = text(answer.failure)
+                    lacking[entry.id] = answer.missing
+                }
                 InstallAnswer.Off -> Unit
             }
         }

@@ -8,6 +8,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.ime.heapHeadroom
 import com.github.dm17ryk.smartaikeyboard.ime.installStamp
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpClient
+import com.github.dm17ryk.smartaikeyboard.llm.catalog.Https
 import com.github.dm17ryk.smartaikeyboard.llm.catalog.HttpsClient
 import com.github.dm17ryk.smartaikeyboard.llm.download.DownloadPrefs
 import java.io.File
@@ -17,33 +19,48 @@ object LanguagePacks {
     /**
      * Where the signed catalogue is: an https address of catalog.json, with catalog.json.sig beside it.
      *
-     * EMPTY ON PURPOSE: the packs are not hosted yet. While it is empty no catalogue and no pack is ever
-     * requested ([CatalogAnswer.Off], [InstallAnswer.Off]). Setting it also needs row N17 of
-     * docs/legal/data-inventory.md and the privacy policy brought up to date.
+     * The owner's Cloudflare R2 bucket (#1040); tools/packs/README.md says how packs get there. Were it empty, no
+     * catalogue and no pack would ever be requested ([CatalogAnswer.Off], [InstallAnswer.Off]). Another
+     * address also needs row N17 of docs/legal/data-inventory.md and the privacy policy brought up to date.
      */
-    const val CATALOG_ADDRESS = ""
+    const val CATALOG_ADDRESS = "https://packs.typegrain-sw.com/catalog.json"
+
+    /** The files of the GitHub Release that holds the same catalogue and packs, for when the main address does not answer. */
+    private const val SPARE_FOLDER = "https://github.com/TypeGrain-SW/SmartAIKeyboard/releases/download/language-packs/"
+    const val SPARE_CATALOG_ADDRESS = SPARE_FOLDER + "catalog.json"
+
+    /** GitHub sends every download of a release on to its storage: the one redirect to another host that is followed. */
+    internal val SPARE_REDIRECT = Https.Redirect(SPARE_FOLDER, "release-assets.githubusercontent.com")
 
     /** The packs' folder in no_backup: never in a backup or on another phone, which downloads its own. */
     private const val DIR = "langpacks"
 
     @Volatile private var store: PackStore? = null
 
-    @SuppressLint("UsableSpace") // what this app can really write now, without asking the system to clear caches
     fun store(context: Context): PackStore = store ?: synchronized(this) {
-        store ?: context.applicationContext.let { app ->
-            PackStore(
-                dir = File(app.noBackupFilesDir, DIR),
-                client = HttpsClient(sameHostOnly = true),
-                catalogAddress = CATALOG_ADDRESS,
-                network = { DownloadPrefs.decide(app) },
-                freeBytes = { app.noBackupFilesDir.usableSpace },
-                // Not a field LogMask leaves whole: the text may quote what a broken pack says.
-                report = ::report,
-                changed = { packs -> WordMarks.use(packs.map { it.rules }) },
-                canType = { KeyboardLanguages(app).canType(it) },
-                prepare = { pack, cancelled -> lexicons(app).prepare(pack, cancelled) },
-            )
-        }.also { store = it }
+        store ?: newStore(context).also { store = it }
+    }
+
+    /** The app's store over [client]; tests give one that reaches no network. */
+    @VisibleForTesting
+    @SuppressLint("UsableSpace") // what this app can really write now, without asking the system to clear caches
+    internal fun newStore(
+        context: Context,
+        client: HttpClient = HttpsClient(sameHostOnly = true, exception = SPARE_REDIRECT),
+    ): PackStore = context.applicationContext.let { app ->
+        PackStore(
+            dir = File(app.noBackupFilesDir, DIR),
+            client = client,
+            catalogAddress = CATALOG_ADDRESS,
+            spareAddress = SPARE_CATALOG_ADDRESS,
+            network = { DownloadPrefs.decide(app) },
+            freeBytes = { app.noBackupFilesDir.usableSpace },
+            // Not a field LogMask leaves whole: the text may quote what a broken pack says.
+            report = ::report,
+            changed = { packs -> WordMarks.use(packs.map { it.rules }) },
+            canType = { KeyboardLanguages(app).canType(it) },
+            prepare = { pack, cancelled -> lexicons(app).prepare(pack, cancelled) },
+        )
     }
 
     /** The compiled words of the packs (#993); [freeHeap]: how many bytes the heap can still grow by. */

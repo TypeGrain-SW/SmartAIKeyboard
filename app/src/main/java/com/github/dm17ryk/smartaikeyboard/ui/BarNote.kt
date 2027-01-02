@@ -12,16 +12,16 @@ import android.view.Gravity
 /**
  * The short note in a panel's bottom bar, next to ABC (the clipboard, tools and editing panels).
  *
- * It shows up to [MOST_LINES] lines, but only as many whole lines as the bar's height holds: at a
+ * It shows up to [mostLines] lines, but only as many whole lines as the bar's height holds: at a
  * large font a second line that would be cut through its letters is left out, and the line before
  * it ends in an ellipsis instead (#462).
  */
 @SuppressLint("AppCompatCustomView")
-internal class BarNote(context: Context) : PanelText(context) {
+internal class BarNote(context: Context, private val mostLines: Int = MOST_LINES) : PanelText(context) {
 
     init {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SP)
-        maxLines = MOST_LINES
+        maxLines = mostLines
         ellipsize = TextUtils.TruncateAt.END
         val side = (resources.displayMetrics.density * SIDE_DP).toInt()
         setPadding(side, 0, side, 0)
@@ -40,10 +40,10 @@ internal class BarNote(context: Context) : PanelText(context) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    /** The most lines, up to [MOST_LINES], that [room] px holds whole when the text is [width] px wide. */
+    /** The most lines, up to [mostLines], that [room] px holds whole when the text is [width] px wide. */
     private fun linesThatFit(width: Int, room: Int): Int {
-        if (width <= 0 || text.isNullOrEmpty()) return MOST_LINES
-        return (MOST_LINES downTo 2).firstOrNull { layoutOf(width, it).height <= room } ?: 1
+        if (width <= 0 || text.isNullOrEmpty()) return mostLines
+        return (mostLines downTo 2).firstOrNull { layoutOf(width, it).height <= room } ?: 1
     }
 
     /**

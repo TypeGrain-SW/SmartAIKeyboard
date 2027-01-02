@@ -2,7 +2,7 @@
 
 > Copy each block into Play Console > Grow users > Store presence > Main store listing. Limits: name 30, short description 80, full description 4000 characters.
 
-Every claim is backed by the app as it is on `master` (checked 2026-12-22, `e9bf2238`): the README, `changes/`, the Settings pages and the [data inventory](../legal/data-inventory.md). Two lines depend on the Play build. See [Lines that depend on the build](#lines-that-depend-on-the-build).
+Every claim is backed by the app as it is on `master` (checked 2026-12-22, `e9bf2238`; languages and voice typing 2027-01-02): the README, `changes/`, the Settings pages and the [data inventory](../legal/data-inventory.md). Two lines depend on the Play build. See [Lines that depend on the build](#lines-that-depend-on-the-build).
 
 ## App name (18 / 30)
 
@@ -16,51 +16,54 @@ Typegrain Keyboard
 A keyboard that corrects and learns on your phone. No account, no ads.
 ```
 
-## Full description (3,917 / 4,000)
+## Full description (3,990 / 4,000)
 
 ```text
-Typegrain is a keyboard for Android that corrects your typing and learns how you type, right on your phone. It is built for typing in any language. English, Russian and Hebrew are the first to have their own keys, dictionaries and autocorrect, and more languages are planned.
+Typegrain is a keyboard for Android that corrects your typing and learns how you type, right on your phone. It types in 40 languages, each with its own dictionary and autocorrect: English, Russian and Hebrew are built in, the others download from Settings. Languages that share letters, like English and Spanish, mix without switching.
 
 Typing
-• Autocorrect with four levels: Off, Gentle, Normal and Strong. It looks at the words around a typo, puts back missing hyphens and gives names their capital letter.
+• Autocorrect with four levels, from Off to Strong. It looks at the words around a typo, splits words that ran together, puts back hyphens and capitalizes names.
 • Press Delete right after a correction to get your word back. The keyboard then leaves it alone.
-• Suggestions above the keys, including whole phrases and an emoji for the word you type.
+• Suggestions above the keys: words, whole phrases and a matching emoji.
 • A spelling and punctuation check that only suggests: nothing changes until you tap.
-• Swipe the space bar to change the language. Hold it and slide to move the cursor.
-• Slide on Delete to remove whole words or sentences.
-• Number, phone and date fields get a digit pad. Password, e-mail and web address fields are never corrected.
+• Swipe the space bar to change the language, hold and slide it to move the cursor, slide on Delete to erase whole words.
+• Number fields get a digit pad. Passwords, e-mail and web addresses are never corrected.
+
+Voice typing
+• Speak, and the text appears with punctuation. Typegrain's own models for English, Russian, Ukrainian and Hebrew (beta) work on the phone without the internet; download them in Settings.
+• Other languages use your phone's own speech recognition.
 
 Learning on your phone
-• Typegrain learns your words, your usual typos and where your finger lands on each key.
-• The Learned words page shows every learned word and where it came from. Edit, keep or delete a word, or add your own.
+• Typegrain learns your words, your usual typos and where your finger lands on each key. My typing shows which keys you miss.
+• The Learned words page shows every learned word and where it came from. Edit, delete or add any.
 • Nothing is learned in password or private fields, or while Incognito is on.
-• Backup and restore saves your words and settings to a file you keep.
+• Back up your words and settings to a file you keep.
 
 Tools above the keys
-• Clipboard history for texts and pictures: tap to paste, pin what you want to keep. Unpinned copies go after an hour unless you choose otherwise. Copies marked as sensitive are never kept.
-• Translate runs on the phone with Google ML Kit language packs for dozens of languages; translations are powered by Google Translate (https://cloud.google.com/translate). For fun, it also writes Morse code, Braille, runes and ASCII-art banners.
-• Fix & style, Fix errors and Punctuation correct a text or rewrite it in another tone. They run on an optional AI model that works on the phone. You download it once in Settings; the default model is about 5 GB.
-• Draw me turns a word into a picture made of characters. Picture to art turns a photo into text art.
+• Clipboard history for texts and pictures: tap to paste, pin what you want to keep. Unpinned copies go after an hour by default. Copies marked as sensitive are never kept.
+• Translate runs on the phone with Google ML Kit language packs for dozens of languages; translations are powered by Google Translate (https://cloud.google.com/translate).
+• Fix & style, Fix errors and Punctuation correct a text or rewrite it in another tone. They run on an optional AI model on the phone, downloaded once in Settings; the default one is about 5 GB.
+• For fun: Morse code, Braille, runes, and text pictures from a word or a photo.
 • Emoji, an Edit text panel and a one-handed mode.
 
 Your look and sound
-• More than 50 skins that change the whole keyboard at once: stone, metal, glass, neon, typewriters and more.
-• More than 80 themes, plus Material You colors from your wallpaper, in light, dark and AMOLED modes.
+• More than 50 skins for the whole keyboard: stone, metal, glass, neon, typewriters and more.
+• More than 80 themes and Material You colors, in light, dark and AMOLED modes.
 • Mechanical keycaps in 17 shapes, keyboard cases, 27 fonts, lighting effects, and wood, metal or your own photo behind the keys.
-• Key sounds that follow the skin, or your own: My sounds cuts them from a recording you make. Vibration you can tune.
+• Key sounds that follow the skin, or your own, cut from a recording in My sounds. Vibration can be tuned.
 • Large keys and a magnifying lens for low vision.
 
 Privacy, in plain words
-• Typing, autocorrect and learning work without the internet. What you type is not sent to us or to anyone else. The one exception is the corrected-words option below, which you turn on yourself.
+• Typing, autocorrect and learning work without the internet. What you type is not sent to us or to anyone else. The one exception is the corrected-words option below, if you turn it on.
 • No account, no ads and no analytics of our own.
-• What the keyboard learns stays in the app's private storage, is left out of Android's backups, and can be erased with one button.
-• The microphone is used only while you record in My sounds, never by the keyboard. The recording is not saved or sent.
-• The app goes online only for what you start or turn on: downloading an AI model, a translation pack or a font, or sending a crash report or a message to the developer. Once you open Translate, Google ML Kit sends Google technical usage data, never your text.
+• What it learns stays in the app's private storage, is left out of Android's backups, and can be erased with one button.
+• The microphone is used only for voice typing, while its panel is listening, and while you record in My sounds. Your voice stays on the phone unless you allow online recognition.
+• The app goes online only for what you start or turn on: listing and downloading AI and speech models, keyboard languages, translation packs and fonts, or sending a crash report or a message to the developer. Once you open Translate, Google ML Kit sends Google technical usage data, never your text.
 • Anonymous typing statistics are off until you turn them on. They hold no words unless you also choose to send corrected common words.
-• When you turn on any keyboard, Android warns that it can collect what you type. Our privacy policy lists everything the app keeps and sends.
+• Our privacy policy lists all that the app keeps and sends.
 
 Source code
-The app is free. Its source code is published on GitHub under the PolyForm Noncommercial License, so anyone can check what it does.
+The app is free. Its source code is on GitHub under the PolyForm Noncommercial License, so anyone can check what it does.
 ```
 
 ## Lines that depend on the build
@@ -69,6 +72,7 @@ The app is free. Its source code is published on GitHub under the PolyForm Nonco
 - **"sending a crash report or a message to the developer"** is true in both kinds of build. With the relay, the message goes to the developer privately; without it, the app opens GitHub in the browser.
 - **Nothing here mentions Debug mode, test builds or updates from GitHub.** The text assumes the Play build of #180, without them. If Debug mode stays, the privacy bullets must say what it records and sends, and the listing must match the rewritten privacy policy.
 
+- **"40 languages" and "speech models"** are true once the catalogue of packs is published ([`tools/packs/README.md`](../../tools/packs/README.md)): 3 languages are in the app, 37 more are in 38 packs (Portuguese has two), and the speech models come from the same catalogue. Do not put this text into the store before that. Count again when packs are added.
 - **"More than 50 skins" and "more than 80 themes"**: 54 skins and 81 themes on 2026-12-22. Written as "more than" so that they stay true.
 - **My sounds and the microphone** (#577) are in the Play build; its permission list has `RECORD_AUDIO`.
 

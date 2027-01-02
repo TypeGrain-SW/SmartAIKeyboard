@@ -22,6 +22,9 @@
     <string name="language_packs_server">השרת לא מסר את הקובץ. נסו שוב מאוחר יותר.</string>
     <string name="language_packs_broken">הקובץ הגיע פגום ולכן לא נעשה בו שימוש. נסו שוב.</string>
     <string name="language_packs_space">אין מספיק מקום בטלפון, או שלא ניתן היה לשמור את הקובץ.</string>
+    <!-- %1$s is a size, like "120 MB" -->
+    <string name="language_packs_missing">אין מספיק מקום בטלפון: חסרים %1$s. פנו מקום ונסו שוב.</string>
+    <string name="language_packs_unavailable">השפות אינן זמינות כרגע. נסו שוב מאוחר יותר.</string>
     <string name="language_packs_cancelled">בוטל</string>
     <string name="language_packs_new_app">נדרשת גרסה חדשה יותר של Typegrain. עדכנו קודם את האפליקציה.</string>
     <string name="language_packs_list_refused">לא ניתן היה לאמת את הרשימה ולכן לא נעשה בה שימוש. נסו שוב מאוחר יותר.</string>

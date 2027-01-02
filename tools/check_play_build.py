@@ -8,6 +8,11 @@ anything of it reached the APK:
   REQUEST_DELETE_PACKAGES of the move to the new application id, #456) in the APK's manifest;
 - a class of app/src/full in the manifest (the install result receiver) or in the dex files.
 
+It fails, too, when the Play APK asks for any permission that is not in PLAY_PERMISSIONS below (#949), whoever
+added it: our manifest, or a library through manifest merging. Each of them is explained in the privacy policy and in
+docs/legal/data-inventory.md. A new one has to be explained there first, then added here. One that is gone
+fails as well, so that the list and the documents stay true.
+
 It also fails (#695) when the APK or the bundle (.aab) holds a file of an 18+ sound pack: one marked `adult = true`
 in app/src/main/java/.../sound/SoundProfile.kt ("Rude jokes", sound_packs/humor), or any folder of
 app/src/full/assets/sound_packs, which the Play build does not compile in. The packs are read from the
@@ -59,6 +64,20 @@ PACKAGE_PERMISSIONS = [
     # The new app asks to remove the old one after the move (#456): full builds only.
     'android.permission.REQUEST_DELETE_PACKAGES',
 ]
+# Everything the Play build may ask for (#949), as docs/legal/privacy-policy.md tells its users.
+PLAY_PERMISSIONS = {
+    'android.permission.VIBRATE',
+    'android.permission.INTERNET',
+    'android.permission.ACCESS_NETWORK_STATE',
+    'android.permission.FOREGROUND_SERVICE',
+    'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+    'android.permission.POST_NOTIFICATIONS',
+    'android.permission.WAKE_LOCK',
+    # My sounds (#542) and voice typing (#53), each after a page of its own that says what for.
+    'android.permission.RECORD_AUDIO',
+}
+# AndroidX's own permission, named after the app: only apps signed with the app's key can hold it.
+OWN_PERMISSION = 'com.typegrain.keyboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 # Play Console's "Advertising ID" answer is No: the Play build must not request it.
 AD_ID_PERMISSION = 'com.google.android.gms.permission.AD_ID'
 # BundleConfig.pb in a bundle (bundletool's config.proto): optimizations > splits_config > split_dimension (one for
@@ -68,26 +87,43 @@ SPLIT_KIND, SPLIT_NEGATE = 1, 2
 SPLIT_BY_LANGUAGE = 3
 # The facade both builds have, each its own (src/full and src/play).
 SHARED = {'Distribution.kt'}
+# What only the debug build has (#998): the choice of own speech recognition. src/notDebug has the empty stand-in.
+DEBUG_SOURCES = os.path.join(ROOT, 'app', 'src', 'debug', 'java')
+DEBUG_SHARED = {'OwnSpeechTry.kt'}
 DECLARATION = re.compile(
     r'^(?:(?:internal|private|data|enum|sealed|abstract|open|fun)\s+)*(?:class|object|interface)\s+(\w+)',
     re.MULTILINE,
 )
 
 
-def full_classes():
+def full_classes(sources=FULL_SOURCES, shared=frozenset(SHARED)):
     """The JVM names (com/x/Y) of the top-level classes of app/src/full, and of each file's FileKt."""
     names = set()
-    for path in glob.glob(os.path.join(FULL_SOURCES, '**', '*.kt'), recursive=True):
-        if os.path.basename(path) in SHARED:
+    for path in glob.glob(os.path.join(sources, '**', '*.kt'), recursive=True):
+        if os.path.basename(path) in shared:
             continue
-        package = os.path.relpath(os.path.dirname(path), FULL_SOURCES).replace(os.sep, '/')
+        package = os.path.relpath(os.path.dirname(path), sources).replace(os.sep, '/')
         with open(path, encoding='utf-8') as f:
             text = f.read()
         names.update(f'{package}/{name}' for name in DECLARATION.findall(text))
         names.add(f'{package}/{os.path.splitext(os.path.basename(path))[0]}Kt')
     if not names:
-        sys.exit(f'no source found in {FULL_SOURCES}')
+        sys.exit(f'no source found in {sources}')
     return names
+
+
+def debug_only(apk):
+    """The classes of app/src/debug that are in the APK: a build that is published has none."""
+    classes = full_classes(DEBUG_SOURCES, DEBUG_SHARED)
+    return sorted({c.split('$')[0] for c in dex_names(apk)} & classes)
+
+
+def check_published(apks):
+    found = {apk: debug_only(apk) for apk in apks}
+    for apk, classes in found.items():
+        print(f'{apk}: {"debug classes: " + ", ".join(classes) if classes else "no debug class"}')
+    if any(found.values()):
+        sys.exit('a published build must not have the classes of app/src/debug (#998)')
 
 
 def adult_packs():
@@ -99,6 +135,15 @@ def adult_packs():
     if os.path.isdir(FULL_PACKS):
         ids.update(d for d in os.listdir(FULL_PACKS) if os.path.isdir(os.path.join(FULL_PACKS, d)))
     return ids
+
+
+def permission_problems(permissions):
+    """What is wrong with the Play build's [permissions]: one too many, or one the list has and the build has not."""
+    known = {p for p in permissions if p in PLAY_PERMISSIONS or p == OWN_PERMISSION}
+    # These two have a message of their own.
+    named = set(PACKAGE_PERMISSIONS) | {AD_ID_PERMISSION}
+    return ([f'permission not in PLAY_PERMISSIONS: {p}' for p in sorted(permissions - known - named)]
+            + [f'permission of PLAY_PERMISSIONS not in the build: {p}' for p in sorted(PLAY_PERMISSIONS - permissions)])
 
 
 def packs_in(archive):
@@ -228,7 +273,13 @@ def main():
     parser.add_argument('--expect-full', action='store_true',
                         help='check a debug or release APK: everything the Play build leaves out is there')
     parser.add_argument('--relay', action='store_true', help="check only that the relay's address is in each file")
+    parser.add_argument('--published', action='store_true',
+                        help='check only that no class of app/src/debug is in each APK (release or Play)')
     args = parser.parse_args()
+    if args.published:
+        if args.expect_full or args.relay:
+            parser.error('run --published on its own')
+        return check_published(args.apk)
     if args.relay:
         if args.expect_full:
             parser.error('--relay checks only the address: run --expect-full on its own')
@@ -278,9 +329,11 @@ def main():
         problems += [f'18+ sound pack in the Play build: sound_packs/{p}' for p in sorted(present)]
         if AD_ID_PERMISSION in permissions:
             problems.append(f'advertising ID permission in the Play build: {AD_ID_PERMISSION}')
+        problems += permission_problems(permissions)
         problems += [f'src/full class in the manifest: {c[len(base):]}' for c in sorted(in_manifest)]
         # One line per source class: its nested and synthetic classes ($...) say nothing more.
         problems += [f'src/full class in the dex: {c[len(base):]}' for c in sorted({d.split('$')[0] for d in in_dex})]
+        problems += [f'src/debug class in the dex: {c[len(base):]}' for c in debug_only(args.apk)]
 
     kind = 'full (debug/release)' if args.expect_full else 'Play'
     print(f'{args.apk}: {len(permissions)} permissions, {len(classes)} src/full classes checked')

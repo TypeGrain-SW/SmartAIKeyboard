@@ -22,6 +22,7 @@
     <string name="search_words_font">גופן, פונט, מודגש, טקסט, אותיות, כתב יד</string>
     <string name="search_words_capitals">אותיות גדולות, רישיות, Shift</string>
     <string name="search_words_blank">ריקים, בלי אותיות, הסתרת אותיות, חלקים, הקלדה עיוורת</string>
+    <string name="search_words_voice">הכתבה, להכתיב, דיבור, לדבר, קול, מיקרופון, זיהוי</string>
     <string name="search_words_lights">אור, ניאון, זוהר, קשת, צבע, RGB</string>
     <string name="search_words_sound">קליק, עוצמה, רעש, שמע, השתקה, שקט</string>
     <string name="search_words_own_sounds">הקלטה, מיקרופון, אישי, קול</string>

@@ -33,7 +33,7 @@ enum class FieldPrivacy {
     val voice: Boolean get() = this != PASSWORD
 
     /** [tool] is offered in this field: on the bar and in the tools panel. */
-    fun offers(tool: Tool): Boolean = !tool.ai || aiTools
+    fun offers(tool: Tool): Boolean = !tool.notForPasswords || this != PASSWORD
 
     companion object {
         /** The privacy of a field with [inputType] and [imeOptions]; a password variation wins over the flag. */

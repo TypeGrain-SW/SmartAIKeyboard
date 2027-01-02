@@ -21,9 +21,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- My sounds (#542): the user records their own key sounds in Settings, asked for when they tap
-         Record there. The keyboard itself never records. A phone without a microphone can still pick a
-         sound file instead. -->
+    <!-- Voice typing (#53): only while its panel listens, asked for after a page that says what for. The
+         phone's speech recognition listens, or the app itself with its own recognition (#998), which keeps
+         the sound in memory only. My sounds (#542): the user records their own key sounds in Settings,
+         asked for when they tap Record there; without a microphone they can still pick a sound file. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 

@@ -322,12 +322,12 @@ class FinalEditLearner(private val current: () -> Corrector?) {
 
     /**
      * Gives back, as they were, the words of [takenHere] that [text] has standing alone. Before anything is learned from the
-     * text, so that it is learned as if they had never been away (#1266).
+     * text, so that it is learned as if they had never been away (#1266). A word that was dictated gives nothing back.
      */
     private fun giveBackWords(text: String) {
         for ((key, taken) in takenHere.toList()) {
             val (lang, word) = key
-            if (isPiece(word, text, taken.casing) != false) continue
+            if (dictated.holds(word) || isPiece(word, text, taken.casing) != false) continue
             takenHere.remove(key)
             val c = loaded(lang)
             if (c != null) c.giveBackUserWord(taken) else taken.saved?.let { givenBackElsewhere(lang, it) }

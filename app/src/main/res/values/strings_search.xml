@@ -21,6 +21,7 @@
     <string name="search_words_font">typeface, bold, text, letters, handwriting</string>
     <string name="search_words_capitals">uppercase, caps, Shift, capital letters</string>
     <string name="search_words_blank">empty, no letters, hide letters, unlabeled, touch typing</string>
+    <string name="search_words_voice">dictation, dictate, speech, speak, talk, microphone, mic, recognition</string>
     <string name="search_words_lights">backlight, RGB, glow, neon, LED, rainbow, color</string>
     <string name="search_words_sound">click, audio, volume, noise, mute, silent, loud</string>
     <string name="search_words_own_sounds">record, recording, microphone, custom, voice</string>

@@ -8,6 +8,9 @@ import unittest
 import zipfile
 
 SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'check_speech_library.py')
+TINY = 'lib/arm64-v8a/libtypegrain_tinyasr.so'
+# Once it is there, TinyASR's library must be in every APK: then the made-up ones have it too.
+RELEASE = os.path.join(os.path.dirname(SCRIPT), '..', 'native', 'tinyasr', 'release.sha256')
 ALL = ('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64')
 
 
@@ -27,6 +30,8 @@ class CheckSpeechLibraryTest(unittest.TestCase):
         with zipfile.ZipFile(path, 'w') as z:
             for processor in others:
                 z.writestr(f'{root}lib/{processor}/libtranslate_jni.so', b'x')
+            if os.path.isfile(RELEASE) and TINY not in files:
+                z.writestr(root + TINY, elf())
             for file, content in files.items():
                 z.writestr(root + file, content)
         return subprocess.run([sys.executable, SCRIPT, path], capture_output=True, text=True)
@@ -52,6 +57,15 @@ class CheckSpeechLibraryTest(unittest.TestCase):
 
     def test_a_file_for_another_processor_under_the_right_name_fails(self):
         self.fails(self.check({'lib/arm64-v8a/libsherpa-onnx-jni.so': elf(machine=62)}), 'is not an arm64 library')
+
+    def test_tinyasr_is_checked_like_sherpa_onnx(self):
+        sherpa, tiny = 'lib/arm64-v8a/libsherpa-onnx-jni.so', 'lib/arm64-v8a/libtypegrain_tinyasr.so'
+        result = self.check({sherpa: elf(), tiny: elf()})
+        self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+        self.fails(self.check({sherpa: elf(), tiny: elf(alignment=0x1000)}), 'not to 16 KB')
+        self.fails(self.check({sherpa: elf(), tiny: elf(machine=62)}), 'is not an arm64 library')
+        other = 'lib/x86_64/libtypegrain_tinyasr.so'
+        self.fails(self.check({sherpa: elf(), tiny: elf(), other: elf()}), f'does not belong here: {other}')
 
     def test_a_processor_that_lost_all_its_libraries_fails(self):
         result = self.check({'lib/arm64-v8a/libsherpa-onnx-jni.so': elf()}, others=('arm64-v8a', 'x86_64'))

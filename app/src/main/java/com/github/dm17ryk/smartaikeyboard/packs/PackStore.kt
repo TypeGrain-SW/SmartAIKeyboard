@@ -50,6 +50,17 @@ sealed interface CatalogAnswer {
     data class Refused(val why: CatalogResult) : CatalogAnswer
 }
 
+/** What [PackStore.fetchFile] and [PackStore.unpackListed] gave. */
+sealed interface FileAnswer {
+    data object Done : FileAnswer
+
+    /** The user's network rule says wait; what came is kept. */
+    data class Waiting(val decision: NetworkRule.Decision) : FileAnswer
+
+    /** [missing]: how many bytes of room the phone lacks, where that is why; 0 when it is not known. */
+    data class Failed(val failure: PackFailure, val missing: Long = 0) : FileAnswer
+}
+
 /** What [PackStore.install] gave. */
 sealed interface InstallAnswer {
     data class Installed(val pack: PackSource) : InstallAnswer
@@ -65,7 +76,9 @@ sealed interface InstallAnswer {
 
     /** The user's network rule says wait (Wi-Fi only), before the download or in it; nothing of it is kept. */
     data class Waiting(val decision: NetworkRule.Decision) : InstallAnswer
-    data class Failed(val failure: PackFailure) : InstallAnswer
+
+    /** [missing]: how many bytes of room the phone lacks, where that is why; 0 when it is not known. */
+    data class Failed(val failure: PackFailure, val missing: Long = 0) : InstallAnswer
 }
 
 /**
@@ -86,7 +99,7 @@ sealed interface InstallAnswer {
  */
 class PackStore(
     private val dir: File,
-    /** Must take https only, and no redirect to another host. */
+    /** Must take https only, and no redirect to another host but that of the spare address. */
     private val client: HttpClient,
     /** The catalogue's address; its signature is at the same one with [SIGNATURE_SUFFIX]. Empty: off. */
     private val catalogAddress: String,
@@ -104,9 +117,16 @@ class PackStore(
      * that the install is cancelled. The pack is installed whether the words could be compiled or not.
      */
     private val prepare: (PackSource, cancelled: () -> Boolean) -> Unit = { _, _ -> },
+    /** Another address of the catalogue, asked only when [catalogAddress] does not answer (#1040). Empty: none. */
+    private val spareAddress: String = "",
 ) {
-    /** Ends the work in progress with [failure]. */
-    private class Stop(val failure: PackFailure) : Exception()
+    /**
+     * Ends the work in progress with [failure]; [noAnswer]: the server could not be reached, or said that it cannot answer now;
+     * [missing]: the bytes of room that lack.
+     */
+    private class Stop(
+        val failure: PackFailure, val noAnswer: Boolean = failure == PackFailure.NETWORK, val missing: Long = 0,
+    ) : Exception()
 
     /** Ends a download because the network rule now says wait. */
     private class Wait(val decision: NetworkRule.Decision) : Exception()
@@ -132,22 +152,174 @@ class PackStore(
         }
     }
 
-    /** Fetches the catalogue, checks its signature and serial, and keeps the serial. */
+    /**
+     * Fetches the catalogue, checks its signature and serial, and keeps the serial. The spare address is asked for both
+     * files when the main one does not answer for one of them; what is refused from the main one is not asked for again.
+     */
     fun fetchCatalog(): CatalogAnswer {
         if (catalogAddress.isEmpty()) return CatalogAnswer.Off
         return try {
-            val signature = fetch(catalogAddress + SIGNATURE_SUFFIX, MAX_SIGNATURE_BYTES)
-            val catalog = fetch(catalogAddress, PackCatalog.MAX_BYTES)
+            val (signature, catalog) = try {
+                fetchPair(catalogAddress)
+            } catch (e: Stop) {
+                if (!e.noAnswer || spareAddress.isEmpty()) throw e
+                fetchPair(spareAddress)
+            }
             work.withLock {
                 val last = lastSerial()
                 val result = readCatalog(catalog.inputStream(), signature.inputStream(), last)
                 if (result !is CatalogResult.Ok) return CatalogAnswer.Refused(result)
+                keepCatalog(catalog, signature)
                 if (result.catalog.serial != last) saveSerial(result.catalog.serial)
                 CatalogAnswer.Ok(result.catalog)
             }
         } catch (e: Stop) {
             CatalogAnswer.Failed(e.failure)
         }
+    }
+
+    /**
+     * The catalogue of the last good [fetchCatalog], its signature checked again; null when there is none. The speech
+     * models (#997) are offered from it after a restart, without a request.
+     */
+    fun keptCatalog(): PackCatalog? = try {
+        val catalog = File(dir, KEPT)
+        val signature = File(dir, KEPT + SIGNATURE_SUFFIX)
+        if (!catalog.isFile || !signature.isFile) null
+        else catalog.inputStream().use { c -> signature.inputStream().use { s -> readCatalog(c, s, 0) } }
+            .let { (it as? CatalogResult.Ok)?.catalog }
+    } catch (e: IOException) {
+        null
+    }
+
+    /** Only for offers after a restart, so a phone that cannot keep it is none the worse now. */
+    private fun keepCatalog(catalog: ByteArray, signature: ByteArray) {
+        try {
+            dir.mkdirs()
+            File(dir, KEPT).writeBytes(catalog)
+            File(dir, KEPT + SIGNATURE_SUFFIX).writeBytes(signature)
+        } catch (e: IOException) {
+            report("the catalogue was not kept: ${e.message}")
+        }
+    }
+
+    /**
+     * Downloads a big file (#997) to [part], going on from what is there, from the first of [urls] that gives the
+     * file of [size] bytes and [sha256]. [part] stays after a lost connection, a wait or a cancel; a wrong file is
+     * deleted. [after]: the room needed once it is here. Not under the packs' lock: it takes minutes.
+     */
+    fun fetchFile(
+        what: String,
+        urls: List<String>,
+        size: Long,
+        sha256: String,
+        part: File,
+        after: Long,
+        progress: (Long) -> Unit,
+        cancelled: () -> Boolean,
+    ): FileAnswer = answering {
+        storing { if (!part.parentFile!!.isDirectory && !part.parentFile!!.mkdirs()) throw IOException("no folder") }
+        if (part.length() > size) part.delete()
+        room(size - part.length() + after)
+        var failure = PackFailure.NETWORK
+        for (address in urls) {
+            try {
+                if (part.length() < size) resume(address, part, size, progress, cancelled)
+                if (storing { sha256Of(part) } == sha256) return@answering
+                part.delete()
+                report("$what: wrong file")
+                failure = PackFailure.WRONG_FILE
+            } catch (e: IOException) {
+                failure = PackFailure.NETWORK // closing the connection failed
+            } catch (e: Stop) {
+                if (e.failure == PackFailure.STORAGE || e.failure == PackFailure.CANCELLED) throw e
+                failure = e.failure
+            }
+        }
+        throw Stop(failure)
+    }
+
+    /** Unpacks exactly [files] of [zip] into [folder], each checked; other entries of the zip are left where they are. */
+    fun unpackListed(what: String, zip: File, files: Map<String, PackFile>, folder: File, cancelled: () -> Boolean): FileAnswer = answering {
+        val pack = try {
+            ZipFile(zip)
+        } catch (e: IOException) {
+            throw broken(what, "not a zip: ${e.message}")
+        }
+        pack.use {
+            storing { if (!folder.isDirectory && !folder.mkdirs()) throw IOException("no folder") }
+            for ((name, file) in files) {
+                if (cancelled()) throw Stop(PackFailure.CANCELLED)
+                val zipped = pack.getEntry(name) ?: throw broken(what, "$name is missing")
+                reading(what) { pack.getInputStream(zipped) }.use { copy(it, File(folder, name), file, what) }
+            }
+        }
+    }
+
+    private inline fun answering(work: () -> Unit): FileAnswer = try {
+        work()
+        FileAnswer.Done
+    } catch (e: Stop) {
+        FileAnswer.Failed(e.failure, e.missing)
+    } catch (e: Wait) {
+        FileAnswer.Waiting(e.decision)
+    }
+
+    /** One request for the rest of [part]: a server that takes no range sends the whole file, which then starts again. */
+    private fun resume(address: String, part: File, size: Long, progress: (Long) -> Unit, cancelled: () -> Boolean) {
+        askNetwork()
+        val have = part.length()
+        // No gzip: the ranges and the sizes are the file's own.
+        val headers = buildMap {
+            put("Accept-Encoding", "identity")
+            if (have > 0) put("Range", "bytes=$have-")
+        }
+        val response = online { client.open(HttpRequest(address, headers)) }
+        response.use {
+            val goesOn = have > 0 && it.code == HTTP_PARTIAL && it.header("content-range")?.startsWith("bytes $have-") == true
+            if (!goesOn && it.code != HTTP_OK) {
+                // Only a range the file does not have says that what is here is wrong: a busy server keeps it.
+                if (have > 0 && (it.code == HTTP_PARTIAL || it.code == HTTP_NO_RANGE)) part.delete()
+                throw Stop(PackFailure.SERVER)
+            }
+            write(part, append = goesOn) { out ->
+                val buffer = ByteArray(BLOCK)
+                var done = if (goesOn) have else 0L
+                var ask = done + ASK_EACH
+                progress(done)
+                while (done <= size) {
+                    if (cancelled()) throw Stop(PackFailure.CANCELLED)
+                    // A connection gives some KB at a time, and asking Android takes longer than reading them.
+                    if (done >= ask) {
+                        askNetwork()
+                        ask = done + ASK_EACH
+                    }
+                    val n = online { it.body.read(buffer, 0, minOf(buffer.size.toLong(), size + 1 - done).toInt()) }
+                    if (n < 0) break
+                    out.write(buffer, 0, n)
+                    done += n
+                    progress(minOf(done, size))
+                }
+                if (done < size) throw Stop(PackFailure.NETWORK)
+            }
+        }
+        if (part.length() > size) {
+            part.delete()
+            throw Stop(PackFailure.WRONG_FILE)
+        }
+    }
+
+    private fun sha256Of(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { from ->
+            val buffer = ByteArray(BLOCK)
+            while (true) {
+                val n = from.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     /**
@@ -186,7 +358,7 @@ class PackStore(
                 rescan()
                 InstallAnswer.Installed(pack)
             } catch (e: Stop) {
-                InstallAnswer.Failed(e.failure)
+                InstallAnswer.Failed(e.failure, e.missing)
             } catch (e: Wait) {
                 InstallAnswer.Waiting(e.decision)
             } finally {
@@ -292,6 +464,10 @@ class PackStore(
         network().takeIf { it != NetworkRule.Decision.GO }?.let { throw Wait(it) }
     }
 
+    /** The signature and the catalogue at [address], always both from one place. */
+    private fun fetchPair(address: String): Pair<ByteArray, ByteArray> =
+        fetch(address + SIGNATURE_SUFFIX, MAX_SIGNATURE_BYTES) to fetch(address, PackCatalog.MAX_BYTES)
+
     private fun fetch(address: String, limit: Int): ByteArray = online {
         open(address).use { LanguageManifest.readAtMost(it.body, limit) }
     } ?: throw Stop(PackFailure.SERVER)
@@ -300,7 +476,7 @@ class PackStore(
         val response = online { client.open(HttpRequest(address)) }
         if (response.code == HTTP_OK) return response
         response.close()
-        throw Stop(PackFailure.SERVER)
+        throw Stop(PackFailure.SERVER, noAnswer = response.code >= HTTP_SERVER_ERROR)
     }
 
     /** Downloads [entry]'s zip to [zip] from the first of its addresses that gives the right file. */
@@ -372,29 +548,29 @@ class PackStore(
                 val zipped = pack.getEntry(name) ?: throw broken(entry, "$name is missing")
                 val target = File(folder, name)
                 storing { if (!target.parentFile!!.isDirectory && !target.parentFile!!.mkdirs()) throw IOException("no folder") }
-                reading(entry) { pack.getInputStream(zipped) }.use { copy(it, target, file, entry) }
+                reading(entry) { pack.getInputStream(zipped) }.use { copy(it, target, file, "${entry.id} ${entry.version}") }
             }
             storing { folder.mkdirs() }
             write(File(folder, PackSource.MANIFEST)) { it.write(bytes) }
         }
     }
 
-    private fun copy(from: InputStream, target: File, file: PackFile, entry: CatalogEntry) {
+    private fun copy(from: InputStream, target: File, file: PackFile, what: String) {
         val digest = MessageDigest.getInstance("SHA-256")
         var left = file.bytes
         write(target) { out ->
             val buffer = ByteArray(BLOCK)
             while (true) {
-                val n = reading(entry) { from.read(buffer) }
+                val n = reading(what) { from.read(buffer) }
                 if (n < 0) break
                 left -= n
-                if (left < 0) throw broken(entry, "${target.name} is longer than listed")
+                if (left < 0) throw broken(what, "${target.name} is longer than listed")
                 digest.update(buffer, 0, n)
                 out.write(buffer, 0, n)
             }
         }
         if (left != 0L || digest.digest().joinToString("") { "%02x".format(it) } != file.sha256) {
-            throw broken(entry, "${target.name} is not the file listed")
+            throw broken(what, "${target.name} is not the file listed")
         }
     }
 
@@ -408,13 +584,16 @@ class PackStore(
 
     // --- failures ---
 
-    private fun broken(entry: CatalogEntry, problem: String): Stop {
-        report("${entry.id} ${entry.version}: $problem")
+    private fun broken(entry: CatalogEntry, problem: String): Stop = broken("${entry.id} ${entry.version}", problem)
+
+    private fun broken(what: String, problem: String): Stop {
+        report("$what: $problem")
         return Stop(PackFailure.BROKEN)
     }
 
     private fun room(bytes: Long) {
-        if (freeBytes() < bytes + SPARE_BYTES) throw Stop(PackFailure.STORAGE)
+        val missing = bytes + SPARE_BYTES - freeBytes()
+        if (missing > 0) throw Stop(PackFailure.STORAGE, missing = missing)
     }
 
     private fun emptyTmp() = storing {
@@ -423,8 +602,8 @@ class PackStore(
     }
 
     /** Writes [file] whole, onto the disk itself: a rename that follows never names a file still on its way. */
-    private fun write(file: File, content: (OutputStream) -> Unit) = storing {
-        FileOutputStream(file).use {
+    private fun write(file: File, append: Boolean = false, content: (OutputStream) -> Unit) = storing {
+        FileOutputStream(file, append).use {
             content(it)
             it.fd.sync()
         }
@@ -434,10 +613,12 @@ class PackStore(
 
     private inline fun <T> online(block: () -> T): T = failing(PackFailure.NETWORK, block)
 
-    private inline fun <T> reading(entry: CatalogEntry, block: () -> T): T = try {
+    private inline fun <T> reading(entry: CatalogEntry, block: () -> T): T = reading("${entry.id} ${entry.version}", block)
+
+    private inline fun <T> reading(what: String, block: () -> T): T = try {
         block()
     } catch (e: IOException) {
-        throw broken(entry, "unreadable: ${e.message}")
+        throw broken(what, "unreadable: ${e.message}")
     }
 
     private inline fun <T> failing(failure: PackFailure, block: () -> T): T = try {
@@ -460,7 +641,14 @@ class PackStore(
         private const val UNFINISHED = "unfinished"
         private const val NO_KEYS = "no layout that can be read"
         private const val BLOCK = 64 * 1024
+
+        /** So many bytes of a big file come between two looks at the network rule. */
+        private const val ASK_EACH = 256 * 1024
         private const val HTTP_OK = 200
+        private const val HTTP_PARTIAL = 206
+        private const val HTTP_NO_RANGE = 416
+        private const val KEPT = "catalog.json"
+        private const val HTTP_SERVER_ERROR = 500
         private val VERSION = Regex("[1-9][0-9]{0,9}")
     }
 }
