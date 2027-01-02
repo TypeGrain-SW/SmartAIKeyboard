@@ -1,6 +1,6 @@
 # Google Play listing (#63)
 
-> On 2027-01-02 version 0.2.5 (build 205) was in Google's review for the closed test and live in the internal test. These pages were brought up to date on 2026-12-26 for the first tests (#675), and the contact addresses and test pages on 2027-01-02. Every file is a proposal for the maintainer.
+> Version 0.2.5 (build 205) is live in the closed test and in the internal test since 2 January 2027. These pages were brought up to date on 2026-12-26 for the first tests (#675), and the contact addresses and test pages on 2027-01-02. Every file is a proposal for the maintainer.
 
 ## Files
 
