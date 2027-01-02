@@ -5,6 +5,8 @@ import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
 /**
  * The one rule for letters that are no word of their own but a piece of a user name, an address, a site or a
  * model number (#1229): nothing is learned from them, neither a word, a pair, a phrase, a fix, a name's capital nor a count.
+ * That holds for what is judged by the finished text. An undo and a pick learn at once and see only what stands there
+ * then: when the rest of the name is typed later, only the word they added is taken back ([FinalEditLearner]).
  *
  * A token is a run of text up to white space or a mark that ends a word or wraps it ([BREAKS]). It is such a name when it
  * holds a digit ("ab12cde", "7shop"), an at sign ("anna@zorbex"), an underscore ("zor_bex") or a dot between two

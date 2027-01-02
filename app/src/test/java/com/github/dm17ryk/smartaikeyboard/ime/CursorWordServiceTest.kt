@@ -118,6 +118,15 @@ class CursorWordServiceTest {
     }
 
     @Test
+    fun `a pick at the cursor with the rest of a name standing behind the word teaches no fix (#1229)`() {
+        start()
+        appSets("the quick bronw-7 fox")
+        tapAt(12)
+        pick("brown")
+        assertEquals("the quick brown-7 fox", text())
+        assertTrue(personal().fixesOf("bronw").isEmpty())
+    }
+    @Test
     fun `cursor picks in two pasted messages confirm the same fix twice without a journal (#501)`() {
         start()
         val learner = field("learner") as FinalEditLearner

@@ -395,4 +395,34 @@ class CodeTokenLearningTest {
         assertTrue(k.session.learnTypedPick())
         assertEquals(emptyList<String>(), added)
     }
+
+    @Test
+    fun `a word added is taken back from the corrector built again for its language`() {
+        val first = TestData.corrector("en").also { it.personal = PersonalModel("en") }
+        var current = first
+        val learner = FinalEditLearner { current }
+        assertTrue(first.addUserWord("zorbex", WordSource.PICKED))
+        learner.wordAdded(first, "zorbex")
+        // Memory ran low: the language was dropped and built again, its words read from the saved list.
+        current = TestData.corrector("en").also { it.personal = PersonalModel("en") }
+        current.addUserWord("zorbex", WordSource.PICKED)
+        learner.finish("hello zorbex.com")
+        assertFalse("zorbex" in current.learnedWords())
+    }
+
+    /** #740: no part of an e-mail address is a word of the user's, however often the address is sent. */
+    @Test
+    fun `an e-mail address sent in three messages teaches none of its parts`() {
+        val l = Lang("en", "zorbex", "hello")
+        val k = Keys(l)
+        repeat(3) {
+            k.type("hello zorbex.qrnt+vim@blorp-wex.qunz ")
+            k.send(readable = true)
+        }
+        for (part in listOf("zorbex", "qrnt", "vim", "blorp", "wex", "qunz")) {
+            assertFalse(part, part in l.corrector.learnedWords())
+            assertEquals(part, 0.0, l.model.wordCount(part), 0.0)
+        }
+        assertTrue("the word before it is learned as ever", l.model.wordCount("hello") > 0)
+    }
 }

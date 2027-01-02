@@ -275,20 +275,25 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private val journal = ArrayList<Entry>()
 
     /** The words an undo or a pick of this message added to the user's words, which had them not (#1229). */
-    private val addedHere = ArrayList<Pair<Corrector, String>>()
+    private val addedHere = ArrayList<Pair<String, String>>()
 
     /** [word] was just added to [c]'s words; it was none of them before. */
     fun wordAdded(c: Corrector, word: String) {
-        addedHere += c to c.casing.lower(word)
+        // By its language, not the corrector: that one may be dropped and built again before the text ends.
+        addedHere += (c.personal?.lang ?: return) to c.casing.lower(word)
     }
 
     /**
      * An undo or a pick learns at once, before what follows the word is typed. A word of [addedHere] that the finished
      * [text] holds only inside user names, addresses and the like ([CodeToken]) is taken back; not found, it stays.
+     * Only the added word is: a fix, a rejected correction and a count of the word kept over its correction, saved
+     * before the rest of the name was typed, stay.
      */
     private fun takeBackPieces(text: String) {
         if (addedHere.isEmpty()) return
-        for ((c, word) in addedHere) {
+        for ((lang, word) in addedHere) {
+            // Not loaded now: the word stays.
+            val c = corrector()?.takeIf { it.personal?.lang == lang } ?: correctorOf(lang) ?: continue
             // The whole word wherever it stands, also a hyphenated one, whose parts are words of their own.
             val lower = c.casing.lower(text)
             val found = generateSequence(lower.indexOf(word)) { lower.indexOf(word, it + 1) }.takeWhile { it >= 0 }
