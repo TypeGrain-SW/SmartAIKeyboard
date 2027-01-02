@@ -43,7 +43,11 @@ import com.github.dm17ryk.smartaikeyboard.voice.SupportAnswer
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceRoute
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping
+import com.github.dm17ryk.smartaikeyboard.voice.own.FakeSpeechModels
 import com.github.dm17ryk.smartaikeyboard.voice.own.Hints
+import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModel
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -449,29 +453,57 @@ class DictationServiceTest {
         assertFalse(phone.calls.toString(), "cancel" in phone.calls || "close" in phone.calls)
     }
 
+    /** As the Next and the Done field of a form, both empty, in an app that draws all its fields in one view (the review of #1242). */
     @Test
-    fun `the same field restarted with another action does not end the dictation, and the keys show it afterwards`() {
-        dictate()
-        words("One.")
-        phone.listener.onReady()
-        phone.listener.onPartial("two")
-        open(TEXT, restarting = true, imeOptions = EditorInfo.IME_ACTION_SEND)
-        assertGoesOn()
-        words("two.")
-        assertEquals("One. Two.", text())
-        closePanel()
-        assertEquals(EditorInfo.IME_ACTION_SEND, keyboard.keyboardView.enterAction)
+    fun `a restart with another action is another field to voice typing, and the keys show the action afterwards`() {
+        for (isStopped in listOf(false, true)) {
+            val id = if (isStopped) 8 else 9
+            open(TEXT, id, imeOptions = EditorInfo.IME_ACTION_NEXT)
+            dictate()
+            phone.listener.onPartial("two")
+            open(TEXT, id, restarting = true, imeOptions = EditorInfo.IME_ACTION_NEXT)
+            assertGoesOn()
+            if (isStopped) voice().stop()
+            val listener = phone.listener
+            open(TEXT, id, restarting = true, imeOptions = EditorInfo.IME_ACTION_DONE)
+            assertEquals("stopped: $isStopped", VoiceTyping.State.Off, voice().state)
+            assertEquals("the last words were to come: $isStopped", isStopped, saysMissing())
+            listener.onFinal("Two.")
+            pause(5000)
+            assertEquals("", text())
+            closePanelIfOpen()
+            assertEquals(EditorInfo.IME_ACTION_DONE, keyboard.keyboardView.enterAction)
+        }
     }
 
     @Test
-    fun `the same field restarted with another action while the last words are written drops nothing`() {
+    fun `a model that arrives while the phone's recognizer listens does not end it`() {
+        val models = FakeSpeechModels()
+        OwnVoice.use(models)
+        try {
+            dictate()
+            models.states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Installed()
+            VoicePrefs(app).ownEngine = true // as the end of the download sets it
+            words("One.")
+            phone.listener.onReady()
+            assertGoesOn()
+            open(TEXT, restarting = true)
+            assertGoesOn()
+            voice().start()
+            assertEquals("its own yes is asked for at the next tap", VoiceTyping.State.NeedsPermission, voice().state)
+        } finally {
+            OwnVoice.use(null)
+        }
+    }
+
+    @Test
+    fun `a field whose text was not read in time is not another one`() {
+        prefill("Well.", 5)
         dictate()
-        voice().stop()
-        open(TEXT, restarting = true, imeOptions = EditorInfo.IME_ACTION_SEND)
-        assertTrue("${voice().state}", voice().state is VoiceTyping.State.Finishing)
-        assertTrue("the panel", panel() != null)
-        words("Last words.")
-        assertEquals("Last words.", text())
+        isSilent = true
+        open(TEXT, restarting = true)
+        assertGoesOn()
+        isSilent = false
     }
 
     @Test
@@ -725,6 +757,36 @@ class DictationServiceTest {
         }
     }
 
+    /** The app's own Paste menu, which the keyboard does not see. */
+    @Test
+    fun `dictated words pasted into an empty field by the app are not in the log, what is typed around them is`() {
+        if (!Distribution.DEBUG_MODE) return // no log in the Play build
+        DebugLog.setEnabled(service, true)
+        try {
+            listen()
+            say("quite private zebra")
+            voice().cancel()
+            val said = text()
+            open(TEXT, id = 2)
+            val log = logOf {
+                type("look ")
+                field.text.insert(5, "$said ")
+                select(field.text.length, field.text.length)
+                type("there ")
+                select(8, 8)
+                service.onWindowHidden()
+                service.onFinishInputView(true)
+                service.onFinishInput()
+                idle()
+                open(TEXT)
+            }
+            for (word in listOf("quite", "private", "zebra")) assertFalse("$word in $log", word in log)
+            assertTrue(log, Regex("\"text\":\"look \\*{5} \\*{7} \\*{5} there").containsMatchIn(log))
+        } finally {
+            DebugLog.setEnabled(service, false)
+        }
+    }
+
     // ------------------------------------------------------------------ the fourth review of #1222
 
     /** The one-tap tools with a model that answers [answer] at once. */
@@ -906,6 +968,9 @@ class DictationServiceTest {
         last = now
     }
 
+    /** The editor does not tell its text. */
+    private var isSilent = false
+
     /** Reports an edit outside a batch, and the end of the outermost batch, as TextView does. */
     private inner class Editor(target: InputConnection) : InputConnectionWrapper(target, true) {
         private var depth = 0
@@ -914,6 +979,7 @@ class DictationServiceTest {
 
         override fun beginBatchEdit(): Boolean { depth++; return super.beginBatchEdit() }
         override fun endBatchEdit(): Boolean = super.endBatchEdit().also { if (--depth == 0) note() }
+        override fun getTextBeforeCursor(n: Int, flags: Int) = if (isSilent) null else super.getTextBeforeCursor(n, flags)
         override fun commitText(text: CharSequence?, newCursorPosition: Int) = edit { super.commitText(text, newCursorPosition) }
         override fun setComposingText(text: CharSequence?, newCursorPosition: Int) = edit { super.setComposingText(text, newCursorPosition) }
         override fun setComposingRegion(start: Int, end: Int) = edit { super.setComposingRegion(start, end) }

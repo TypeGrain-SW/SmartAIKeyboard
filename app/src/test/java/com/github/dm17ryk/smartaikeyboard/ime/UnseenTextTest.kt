@@ -26,6 +26,7 @@ class UnseenTextTest {
     @Test
     fun `a field opened empty is logged as ever`() {
         unseen.fieldStarted(watches = true) { false }
+        shown("word", word("the", null))
         val fields = word("cat", "the")
         assertEquals(fields, unseen.shown("word", fields, null))
         assertFalse(unseen.holds)
@@ -98,5 +99,54 @@ class UnseenTextTest {
         assertFalse(unseen.holds)
         unseen.goesOn { null }
         assertTrue("not known", unseen.holds)
+    }
+
+    @Test
+    fun `text pasted into a field opened empty is stars, also where the field is logged`() {
+        unseen.fieldStarted(watches = true) { false }
+        unseen.finished("My", "My", began = null)
+        assertEquals("My ******, My do", unseen.text("My secret, My do", "do", null))
+        assertEquals("nor one joined with it", "My *********", unseen.text("My secretdog", "secretdog", "secret"))
+        assertEquals("******", shown("cursor_word", listOf("word" to "secret", "context" to "My"))["word"])
+        assertEquals("******", shown("word", word("dog", "secret"))["context"])
+        assertEquals("******", shown("learn_fix", listOf("typed" to "My", "committed" to "My", "final" to "secret"))["final"])
+        assertEquals("an address is hidden whole", "****************", unseen.text("My@secret.exampl", "", null))
+        unseen.fieldStarted(watches = false) { error("not asked") }
+        assertEquals("as ever without voice typing", "My secret", unseen.text("My secret", "", null))
+    }
+
+    @Test
+    fun `two words typed here and joined are typed`() {
+        unseen.fieldStarted(watches = true) { false }
+        unseen.finished("foot", "foot", began = null)
+        unseen.finished("foot ball", "football", began = null)
+        assertEquals("football", unseen.text("football", "", null))
+    }
+
+    /** They go by another way than letters, and the log has stars for every digit anyway. */
+    @Test
+    fun `numbers do not stop the log of a field`() {
+        unseen.fieldStarted(watches = true) { false }
+        unseen.finished("room", "room", began = null)
+        unseen.goesOn { "room 12 " }
+        assertFalse(unseen.holds)
+        unseen.goesOn { "room 12b" }
+        assertTrue(unseen.holds)
+    }
+
+    @Test
+    fun `a long text without a space is not an empty field`() {
+        val long = "a".repeat(300)
+        assertEquals(null, VoiceSpot("", "", long.take(CursorText.AFTER_WINDOW)).words)
+        assertEquals(null, VoiceSpot(long.take(CursorText.BEFORE_WINDOW), "", "").words)
+        assertEquals("", VoiceSpot("", "", "").words)
+        assertEquals("one two", VoiceSpot("one ", "", "two").words)
+    }
+
+    @Test
+    fun `only two texts that were read make it another field`() {
+        val one = VoiceSpot("one", "", "")
+        assertFalse(VoiceSpot.differ(null, one) || VoiceSpot.differ(one, null) || VoiceSpot.differ(one, one.copy()))
+        assertTrue(VoiceSpot.differ(one, VoiceSpot("two", "", "")))
     }
 }

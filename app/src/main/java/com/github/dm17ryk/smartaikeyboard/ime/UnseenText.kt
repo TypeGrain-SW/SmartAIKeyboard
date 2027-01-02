@@ -4,10 +4,11 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 
 /**
- * What the debug log may tell of a field that held text when it was opened, on a phone where voice typing was used (#53):
- * nothing of that text, as it may have been dictated, and what was dictated is in no log. The field's text is then not
- * logged at all ([holds]), and an event shows its words only when they were typed here by hand ([shown]); the others are
- * stars. Until voice typing was used nothing is looked at and everything stays as it is.
+ * What the debug log may tell of a field on a phone where voice typing was used (#53): only what was typed there by hand, as
+ * any other text may have been dictated, and what was dictated is in no log. The text of a field that held some when it was
+ * opened is not logged at all ([holds]); elsewhere, and in the events of every field, each word that was not typed in the
+ * field is stars ([text], [shown]): one may be pasted, also by the app's own menu, which the keyboard does not see. Until
+ * voice typing was used nothing is looked at and everything stays as it is.
  */
 internal class UnseenText {
     /** The field holds, or held, text that nobody saw being typed. */
@@ -19,9 +20,6 @@ internal class UnseenText {
     /** The words typed by hand in this field, in small letters, and those of the field before: what is learned of it may come late. */
     private var typed = HashSet<String>()
     private var typedBefore: Set<String> = emptySet()
-
-    /** Some field since the keyboard started held such text. */
-    private var everHeld = false
 
     /** Another field starts; [watches]: voice typing was used on this phone; [holdsText]: whether it is not empty, asked only then. */
     fun fieldStarted(watches: Boolean, holdsText: () -> Boolean) {
@@ -45,7 +43,6 @@ internal class UnseenText {
     fun hold() {
         watches = true
         holds = true
-        everHeld = true
     }
 
     /** The field is empty: what comes now is seen. */
@@ -57,18 +54,18 @@ internal class UnseenText {
     fun finished(typed: String, committed: String, began: String?) {
         if (!watches || !isTyped(began)) return
         // Joined with a word before it, which may be the field's own: that one is known already if it was typed here.
-        if (holds && ' ' in typed) note(listOf(typed.substringAfterLast(' '))) else note(listOf(typed, committed))
+        val isOwn = !all(parts(typed.substringBeforeLast(' ', "")), this.typed)
+        note(if (isOwn) listOf(typed.substringAfterLast(' ')) else listOf(typed, committed))
     }
 
     /** [fields] of [event] as the log may have them. [began]: the word of the field that the word being typed was made from, null for a new one. */
     fun shown(event: String, fields: List<Pair<String, Any?>>, began: String?): List<Pair<String, Any?>> {
+        if (!watches) return fields
         val isLearned = event.startsWith("learn_")
-        if (!watches && !(isLearned && everHeld)) return fields
         val texts = fields.associate { it }
         val source = SOURCES.flatMap { parts(texts[it]) }
         val isShown = when {
-            isLearned -> !everHeld || all(source, typed + typedBefore)
-            !holds -> true
+            isLearned -> all(source, typed + typedBefore)
             // Checked late, long after another word began.
             event in OF_THE_WORD && "late" !in texts -> source.isEmpty() || isTyped(began)
             event in OF_THE_FIELD -> all(source, typed)
@@ -79,7 +76,6 @@ internal class UnseenText {
         if (isShown && !isLearned && event != "suggest") {
             note((if (texts["made"] == false) listOf("typed") else RESULTS).flatMap { parts(texts[it]) })
         }
-        if (isShown && !holds) return fields
         return fields.map { (name, value) ->
             val isHidden = when (name) {
                 in DebugLog.WORD_FIELDS -> !isShown
@@ -91,15 +87,28 @@ internal class UnseenText {
         }
     }
 
-    private fun isTyped(began: String?) = began == null || !holds || all(parts(began), typed)
+    /**
+     * [text] of the field with stars for what was not typed in it by hand; [typing], the word being typed, made from [began],
+     * was. An address with such a part is all stars: what is left of it would not be known for one.
+     */
+    fun text(text: String?, typing: String, began: String?): String? {
+        if (!watches || text == null) return text
+        val known = if (isTyped(began)) typed + parts(typing) else typed
+        return CHUNK.replace(text) { chunk ->
+            if ('@' in chunk.value && !all(parts(chunk.value), known)) stars(chunk.value).toString()
+            else PART.replace(chunk.value) { if (all(parts(it.value), known)) it.value else stars(it.value).toString() }
+        }
+    }
+
+    private fun isTyped(began: String?) = began == null || all(parts(began), typed)
 
     private fun note(words: List<String>) = words.flatMapTo(typed) { parts(it) }
 
     private fun all(parts: List<String>, of: Set<String>) = parts.all { it in of }
 
-    /** The runs of letters and digits in the texts of [value], in small letters. */
+    /** The runs of letters and digits in the texts of [value], in small letters; none of digits alone, which the log never shows ([DebugLog]). */
     private fun parts(value: Any?): List<String> = when (value) {
-        is CharSequence -> PART.findAll(value).map { it.value.lowercase() }.toList()
+        is CharSequence -> PART.findAll(value).map { it.value.lowercase() }.filterNot(DIGITS::matches).toList()
         is Iterable<*> -> value.flatMap(::parts)
         else -> emptyList()
     }
@@ -112,6 +121,8 @@ internal class UnseenText {
 
     private companion object {
         val PART = Regex("[\\p{L}\\p{M}\\p{N}]+")
+        val DIGITS = Regex("\\p{N}+")
+        val CHUNK = Regex("\\S+")
 
         /** The fields that hold what was in the text before, not what the keyboard made of it. */
         val SOURCES = listOf("parts", "typed", "word", "final", "restored")

@@ -28,8 +28,11 @@ class VoiceTyping(
         /** The user agreed that the audio may leave the phone ("Only on this phone" is off). */
         val onlineConsent: Boolean
 
-        /** The user has read what the microphone is for, with the engine that listens to [language], and Android allows it. */
-        fun microphoneAllowed(language: String): Boolean
+        /**
+         * The user has read what the microphone is for, with the engine that [listens], or that would listen to [language] when
+         * nobody does yet, and Android allows it.
+         */
+        fun microphoneAllowed(language: String, listens: Recognizer?): Boolean
 
         /** The screen is on: with it off nobody sees that the microphone is. */
         val screenOn: Boolean get() = true
@@ -72,6 +75,16 @@ class VoiceTyping(
     var recognizer: Recognizer? = null
         private set
 
+    /** Who listened last, also once it ended. */
+    private var heardBy: Recognizer? = null
+
+    /** The phone's recognizer is of no use for the language: Typegrain's own would help, unless it is the one that failed. */
+    val phoneIsStuck: Boolean get() = when (val now = state) {
+        is State.Failed -> now.error in STUCK && heardBy != Recognizer.Own
+        is State.Unavailable -> now.route == VoiceRoute.NoLanguage || now.route == VoiceRoute.NeedsOnline
+        else -> false
+    }
+
     /** How many listenings in a row gave sound to the same recognizer of the phone, in the same language, and got no word back. */
     private var mute = 0
     private var muteOf: Pair<Recognizer, String>? = null
@@ -86,10 +99,10 @@ class VoiceTyping(
 
     /**
      * The languages that the phone's own recognizer turned out not to have, where it does not say what it has (before
-     * Android 13, or no answer): the next tap takes another way at once. Forgotten with the keyboard's process, or when there
-     * is no other way, as the user may have added the language since.
+     * Android 13, or no answer), and when: another way is taken at once. Forgotten after [MISSING_MS], or when there is no
+     * other way, as the user may have added the language since.
      */
-    private val missing = mutableSetOf<String>()
+    private val missing = mutableMapOf<String, Long>()
 
     /** The [SpeechService.setup] that [known] is of. */
     private var knownSetup: Any = service.setup
@@ -104,13 +117,16 @@ class VoiceTyping(
 
     /** Whether [source] may listen as things are now: they may have changed since the mic was tapped. */
     private fun mayListen(source: SpeechSource): Boolean =
-        offered && host.microphoneAllowed(spoken.takeIf { session != null } ?: host.language) && host.screenOn && (source != SpeechSource.DEFAULT || onlineAllowed)
+        offered && host.microphoneAllowed(host.language, recognizer) && host.screenOn && (source != SpeechSource.DEFAULT || onlineAllowed)
 
     /** The mic was tapped: listens in the keyboard's language, or says what is missing. */
-    fun start() {
+    fun start() = start(without = null)
+
+    /** [without]: the language in which the phone's own recognizer just failed at this tap, so it is not taken again. */
+    private fun start(without: String?) {
         drop()
         if (!offered) return tell(State.Off)
-        if (!host.microphoneAllowed(host.language)) return tell(State.NeedsPermission)
+        if (!host.microphoneAllowed(host.language, null)) return tell(State.NeedsPermission)
         val mine = ++run
         val language = host.language
         tell(State.Starting)
@@ -123,7 +139,7 @@ class VoiceTyping(
         knownSetup = setup
         val here = known[SpeechSource.ON_DEVICE]
         if (here != null) {
-            val route = route(language, here, SpeechSupport.None, false)
+            val route = route(language, here, SpeechSupport.None, false, without)
             if (route is VoiceRoute.Listen) return listen(route)
         }
         val answers = mutableMapOf<SpeechSource, SpeechSupport>()
@@ -139,23 +155,27 @@ class VoiceTyping(
                 answers[source] = support
                 if (support is SpeechSupport.Known) known[source] = support
                 // What was allowed at the tap may not be any more (incognito was switched on meanwhile).
-                decide(language, answers, online && onlineAllowed)
+                decide(language, answers, online && onlineAllowed, without)
             }
             if (mine == run && session == null) questions += end else end()
         }
     }
 
-    private fun route(language: String, onDevice: SpeechSupport, default: SpeechSupport, online: Boolean): VoiceRoute {
-        val isMissing = onDevice == SpeechSupport.Unknown && VoiceRoute.wantedTag(language, java.util.Locale.getDefault(), regionOf) in missing
-        return VoiceRoute.choose(language, if (isMissing) SpeechSupport.Known(SpeechLanguages()) else onDevice, default, online, regionOf = regionOf)
+    private fun route(language: String, onDevice: SpeechSupport, default: SpeechSupport, online: Boolean, without: String?): VoiceRoute {
+        val wanted = VoiceRoute.wantedTag(language, java.util.Locale.getDefault(), regionOf)
+        val isMissing = onDevice == SpeechSupport.Unknown && missing[wanted].let { it != null && timer.now() - it < MISSING_MS }
+        fun choose(onDevice: SpeechSupport) = VoiceRoute.choose(language, onDevice, default, online, regionOf = regionOf)
+        val route = choose(onDevice)
+        val isHere = route is VoiceRoute.Listen && route.source == SpeechSource.ON_DEVICE
+        return if (isHere && (isMissing || wanted == without)) choose(SpeechSupport.Known(SpeechLanguages())) else route
     }
 
-    private fun decide(language: String, answers: Map<SpeechSource, SpeechSupport>, online: Boolean) {
+    private fun decide(language: String, answers: Map<SpeechSource, SpeechSupport>, online: Boolean, without: String?) {
         val here = answers[SpeechSource.ON_DEVICE] ?: return
         val default = answers[SpeechSource.DEFAULT]
-        val route = if (default != null) route(language, here, default, online) else {
+        val route = if (default != null) route(language, here, default, online, without) else {
             // The default service has not answered yet; it is not needed when the phone's own will do.
-            route(language, here, SpeechSupport.None, false).takeIf { it is VoiceRoute.Listen } ?: return
+            route(language, here, SpeechSupport.None, false, without).takeIf { it is VoiceRoute.Listen } ?: return
         }
         if (route == VoiceRoute.NoLanguage) missing.clear()
         // Otherwise a second answer may still bring the language.
@@ -164,12 +184,13 @@ class VoiceTyping(
 
     private fun listen(route: VoiceRoute.Listen) {
         endQuestions()
+        val who = service.recognizer(route.source, route.language)
+        recognizer = who
         if (!mayListen(route.source)) return cancel()
         val mine = run
         source = route.source
         spoken = route.language
-        val who = service.recognizer(route.source, route.language)
-        recognizer = who
+        heardBy = who
         var ending: VoiceSession? = null
         val started = VoiceSession(service, timer, route.source, route.language, object : VoiceSession.Listener {
             override fun onListening() {
@@ -204,7 +225,11 @@ class VoiceTyping(
                 // The recognizer's list was wrong, or is out of date: it is asked again next time.
                 if (error == SpeechError.LANGUAGE_NOT_SUPPORTED || error == SpeechError.LANGUAGE_NOT_DOWNLOADED) {
                     known.clear()
-                    if (!route.sure && route.source == SpeechSource.ON_DEVICE) missing += route.language
+                    if (!route.sure && route.source == SpeechSource.ON_DEVICE) {
+                        missing[route.language] = timer.now()
+                        // The same tap goes on another way, if there is one; not when the user is done already.
+                        if (state !is State.Finishing) return start(without = route.language)
+                    }
                 }
                 tell(if (told == null) State.Off else State.Failed(told))
             }
@@ -301,8 +326,13 @@ class VoiceTyping(
         host.changed(next)
     }
 
-    private companion object {
+    internal companion object {
         /** One may be a mumble. */
-        const val MUTE_LISTENINGS = 2
+        private const val MUTE_LISTENINGS = 2
+
+        /** How long a language is taken for missing: the user may be adding it in the phone's settings. */
+        const val MISSING_MS = 5 * 60_000L
+
+        private val STUCK = setOf(SpeechError.NOT_ANSWERING, SpeechError.LANGUAGE_NOT_SUPPORTED, SpeechError.LANGUAGE_NOT_DOWNLOADED)
     }
 }

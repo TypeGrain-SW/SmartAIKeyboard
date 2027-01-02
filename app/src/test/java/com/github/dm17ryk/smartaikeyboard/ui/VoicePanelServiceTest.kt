@@ -295,6 +295,7 @@ class VoicePanelServiceTest {
         idle()
         assertFalse(note in shown())
         speech.recognizer = Recognizer.Own
+        VoicePrefs(app).ownDisclosureAccepted = true // it has a yes of its own
         tap(R.string.voice_start)
         speech.recognition.listener.onReady()
         assertTrue(shown().toString(), app.getString(R.string.voice_on_phone_note, app.getString(R.string.app_name)) in shown())
@@ -320,6 +321,23 @@ class VoicePanelServiceTest {
         tap(R.string.voice_start)
         answer(SpeechLanguages(installed = listOf("en-US")))
         assertEquals("it listens at once", opened + 1, speech.opened.size)
+    }
+
+    @Test
+    fun `when Typegrain's own recognition failed it is not offered again, but the settings are`() {
+        val models = FakeSpeechModels()
+        OwnVoice.use(models)
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Installed()
+        allow()
+        VoicePrefs(app).ownEngine = true
+        VoicePrefs(app).ownDisclosureAccepted = true
+        speech.recognizer = Recognizer.Own
+        keyboard.useTool(Tool.VOICE)
+        answer(SpeechLanguages(installed = listOf("en-US")))
+        speech.recognition.listener.onError(SpeechErrors.LANGUAGE_UNAVAILABLE) // a damaged file
+        idle()
+        assertFalse(shown().toString(), app.getString(R.string.voice_use_own) in shown())
+        assertTrue(shown().toString(), app.getString(R.string.voice_open_settings) in shown())
     }
 
     @Test

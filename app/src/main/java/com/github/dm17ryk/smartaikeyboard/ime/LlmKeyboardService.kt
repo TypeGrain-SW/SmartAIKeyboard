@@ -86,10 +86,9 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
 import com.github.dm17ryk.smartaikeyboard.voice.AndroidSpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.DictatedText
 import com.github.dm17ryk.smartaikeyboard.voice.MainVoiceTimer
-import com.github.dm17ryk.smartaikeyboard.voice.SpeechError
+import com.github.dm17ryk.smartaikeyboard.voice.Recognizer
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
-import com.github.dm17ryk.smartaikeyboard.voice.VoiceRoute
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping
 import com.github.dm17ryk.smartaikeyboard.voice.own.Hints
 import com.github.dm17ryk.smartaikeyboard.voice.own.OwnSpeechTry
@@ -1772,7 +1771,8 @@ class LlmKeyboardService : InputMethodService() {
         // Another field: the microphone goes off (#947). The same one restarted (some apps do that after every text) goes on.
         val sameField = restarting && FieldKey.of(attribute).let { it != null && it == fieldKey }
         cursorText.fieldStarted()
-        if (!sameField || voiceTextChanged()) voiceFieldGone()
+        if (!sameField || attribute?.imeOptions != voiceOptions || voiceTextChanged()) voiceFieldGone()
+        voiceOptions = attribute?.imeOptions
         // Another field: a pause after a slow editor (#782) does not carry over; the same field restarted keeps it.
         if (!restarting) readLimit.fieldStarted()
         emojiJustInserted = false
@@ -1820,7 +1820,7 @@ class LlmKeyboardService : InputMethodService() {
         val sameField = restarting && key != null && key == fieldKey
         fieldKey = key
         session.fieldOf(info?.packageName)
-        if (sameField) return unseen.goesOn(typing, ::wordsAround)
+        if (sameField) return unseen.goesOn(typing) { wordsAround() }
         DebugLog.fieldStarted() // an address half typed in the last field does not go on here; a restart of the same field keeps it (#662)
         learner.finish(fieldText)
         learner.newField()
@@ -1832,12 +1832,7 @@ class LlmKeyboardService : InputMethodService() {
     /** What the debug log may tell of this field's words. */
     private val unseen = UnseenText()
 
-    /** The text around the cursor without a word cut in two; null when the editor does not tell. */
-    private fun wordsAround(): String? = readLimit.duringTap(VOICE_KIND) { voiceSpot() }?.let { (before, selected, after) ->
-        val from = if (before.length < CursorText.BEFORE_WINDOW) before else before.dropWhile { !it.isWhitespace() }
-        val to = if (after.length < CursorText.AFTER_WINDOW) after else after.dropLastWhile { !it.isWhitespace() }
-        from + selected + to
-    }
+    private fun wordsAround(): String? = readLimit.duringTap(VOICE_KIND) { voiceSpot() }?.words
 
     /**
      * What this field may learn and keep: never in password and private fields, nor anywhere while
@@ -1983,7 +1978,7 @@ class LlmKeyboardService : InputMethodService() {
         // is the field's own (a draft, the next message after one with an address), and the log hides any address in it.
         val leftOver = text != null && addressInField && text.isNotBlank() && text.trim().none(AddressToken::isSpace) &&
             !AddressToken.hasAddress(text)
-        val shown = if (leftOver && text != null) "*".repeat(text.length) else text
+        val shown = if (leftOver && text != null) "*".repeat(text.length) else unseen.text(text, session.currentWord, session.began)
         DebugLog.event("text", "why" to why, "app" to currentInputEditorInfo?.packageName, "text" to shown)
     }
 
@@ -5581,22 +5576,12 @@ class LlmKeyboardService : InputMethodService() {
 
     private val voiceGoesOn: Boolean get() = voiceIfUsed.let { it != null && it.state != VoiceTyping.State.Off }
 
-    /** What the field holds around the cursor. */
-    private data class VoiceSpot(val before: String, val selected: String, val after: String)
-
     /** The panel was closed while words were on their way to [spot]: they go nowhere else, also when it is opened again. */
     private class WritesOn(val spot: VoiceSpot?)
 
     private var writesOn: WritesOn? = null
 
-    private fun voiceSpot(): VoiceSpot? {
-        val ic = connection ?: return null
-        return VoiceSpot(
-            ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0)?.toString() ?: return null,
-            ic.getSelectedText(0)?.toString().orEmpty(),
-            ic.getTextAfterCursor(CursorText.AFTER_WINDOW, 0)?.toString().orEmpty(),
-        )
-    }
+    private fun voiceSpot(): VoiceSpot? = connection?.let { VoiceSpot.read(it) { readLimit.refusing } }
 
     /** Voice typing writes, or may soon, into the field it began in; the panel closed after Stop has a look of its own ([WritesOn]). */
     private val voiceWrites: Boolean get() = writesOn == null && voiceIfUsed?.state.let {
@@ -5609,10 +5594,17 @@ class LlmKeyboardService : InputMethodService() {
     /**
      * The field restarted while voice typing goes on holds another text than before: it is another field that looks the
      * same ([FieldKey]), as in an app that draws all its fields in one view. Some apps restart their field after every text
-     * put in; that one holds what was written. Known limit: two empty fields (or an editor that tells no text) cannot be
-     * told apart, and the dictation goes on in the other one.
+     * put in; that one holds what was written. Known limit: two empty fields alike in [voiceOptions] too (or an editor that
+     * tells no text) cannot be told apart, and the dictation goes on in the other one: apps restart a field in which nothing
+     * was typed very often (Telegram many times, seconds after it opened), so ending there would cut the dictation in the same field.
      */
-    private fun voiceTextChanged(): Boolean = voiceWrites && readLimit.duringTap(VOICE_KIND) { voiceSpot() } != voiceAt
+    private fun voiceTextChanged(): Boolean = voiceWrites && VoiceSpot.differ(voiceAt, readLimit.duringTap(VOICE_KIND) { voiceSpot() })
+
+    /**
+     * The field's imeOptions: for voice typing a restart with others is another field, as the Next and the Done field of a form
+     * (#53). Not in [FieldKey], by which the learner goes.
+     */
+    private var voiceOptions: Int? = null
 
     /** With the screen off nobody sees that the microphone is on, and older phones do not hide the keyboard then. Registered only while it is. */
     private val screenOff = object : BroadcastReceiver() {
@@ -5652,9 +5644,7 @@ class LlmKeyboardService : InputMethodService() {
         val language = TranslateLogic.localName(currentLangCode(), resources.configuration.locales[0])
         // Nothing is offered while it listens or writes, and its words may change many times a second.
         val isBusy = state == VoiceTyping.State.Starting || state is VoiceTyping.State.Listening || state is VoiceTyping.State.Finishing
-        // The phone's recognizer is of no use here: Typegrain's own would help.
-        val isStuck = state is VoiceTyping.State.Failed && state.error in STUCK ||
-            state is VoiceTyping.State.Unavailable && (state.route == VoiceRoute.NoLanguage || state.route == VoiceRoute.NeedsOnline)
+        val isStuck = voice.phoneIsStuck
         panel.show(
             state, language, voice.onlyHere, voice.online,
             if (isBusy) null else OwnVoice.offerFor(this, currentLangCode(), always = isStuck)?.let { voiceSize(it) },
@@ -5707,7 +5697,8 @@ class LlmKeyboardService : InputMethodService() {
         override val privacy get() = FieldPrivacy.of(currentInputEditorInfo)
         override val incognito get() = typingPrefs.incognito
         override val onlineConsent get() = !voicePrefs.onlyOnPhone
-        override fun microphoneAllowed(language: String) = voicePrefs.agreed(own = OwnVoice.listensTo(this@LlmKeyboardService, language)) &&
+        override fun microphoneAllowed(language: String, listens: Recognizer?) =
+            voicePrefs.agreed(own = if (listens != null) listens is Recognizer.Own else OwnVoice.listensTo(this@LlmKeyboardService, language)) &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         override val screenOn get() = getSystemService(PowerManager::class.java)?.isInteractive != false
         override fun insert(segment: String): Boolean {
@@ -5974,7 +5965,6 @@ class LlmKeyboardService : InputMethodService() {
         private const val VOICE_KIND = "voice"
 
         /** What tells that the phone's recognizer will not do for this language, however often it is tried. */
-        private val STUCK = setOf(SpeechError.NOT_ANSWERING, SpeechError.LANGUAGE_NOT_SUPPORTED, SpeechError.LANGUAGE_NOT_DOWNLOADED)
         /** The languages that write every noun with a capital. */
         private val NOUN_CAPITALS = setOf("de", "lb")
         private const val SETTLE_KIND = "settle"
