@@ -137,7 +137,11 @@ def count(folder):
         if not os.path.exists(path):
             continue
         by = {}
-        for line, name in zip(open(path, encoding='utf-8'), open(os.path.join(folder, kind + '.txt'), encoding='utf-8')):
+        results = open(path, encoding='utf-8').read().splitlines()
+        planned = open(os.path.join(folder, kind + '.txt'), encoding='utf-8').read().splitlines()
+        if len(results) != len(planned):
+            sys.exit(f'{kind}: {len(results)} results for {len(planned)} recordings: the run did not end')
+        for line, name in zip(results, planned):
             text, written = (line.rstrip('\n').split('\t') + [''])[:2]
             length = 'single' if kind == 'single' else re.search(r'(\d+)_\d+\.wav', name).group(1)
             said, cuts = [], []

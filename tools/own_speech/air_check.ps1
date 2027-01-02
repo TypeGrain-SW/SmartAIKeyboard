@@ -69,6 +69,8 @@ $OutputEncoding = [Text.UTF8Encoding]::new($false)
 $ime = "$Package/com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService"
 $there = '/data/local/tmp/typegrain_air'
 $repo = Join-Path $PSScriptRoot '../..'
+# GigaAM is Russian and English only: for another language the keyboard would take another model than the file run.
+if ($Keyboard -eq 'ours' -and $Recognizer -eq 'gigaam' -and $Language -notin 'ru', 'en') { throw "GigaAM does not do '$Language': use -Recognizer tiny or phone" }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $built = if ($BuildDir) { $BuildDir } else { "$Out/build" }
 . (Join-Path $PSScriptRoot 'air_count.ps1')
@@ -540,7 +542,8 @@ try {
         $said | Set-Content "$Out/$name.file.tsv" -Encoding utf8
     }
     $withoutAir = @{}
-    if (Test-Path "$Out/$name.file.tsv") {
+    # Only what this run made: an older file in the folder may be of another build.
+    if (-not $NoFile -and $Keyboard -eq 'ours' -and $Recognizer -ne 'phone') {
         foreach ($l in Get-Content "$Out/$name.file.tsv" -Encoding utf8) { $p = $l -split "`t"; if ($p.Count -ge 2) { $withoutAir[$p[0]] = $p[1] } }
     }
 
