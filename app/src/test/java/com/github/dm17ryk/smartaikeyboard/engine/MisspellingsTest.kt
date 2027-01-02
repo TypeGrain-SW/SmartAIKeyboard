@@ -323,10 +323,12 @@ class MisspellingsTest {
             Triple("старатся", "надо", "стараться"), Triple("старатся", "он", "старается"), Triple("ненавидить", "могу", "ненавидеть"),
             Triple("ненавидить", "он", "ненавидит"), Triple("борятся", "они", "борются"), Triple("борятся", "не", "боятся"),
             Triple("балон", "газовый", "баллон"), Triple("балон", "на", "балкон"), Triple("компромиса", "без", "компромисса"), Triple("вернутс", "они", "вернутся"),
+            Triple("страно", BigramModel.START, "странно"), Triple("страно", "это", "странно"), Triple("страно", "мне", "страшно"), Triple("страно", "не", "страшно"),
+            Triple("видить", "хочу", "видеть"), Triple("видить", "тебя", "видеть"), Triple("видить", "он", "видит"),
         )) assertEquals("$previous $typed", right, ru.correct(typed, previous).autoCorrection)
         for (previous in listOf(BigramModel.START, "и")) assertNull("the name after $previous", ru.correct("Балон", previous, ownCapital = true).autoCorrection)
         for (w in listOf("choise", "conquerer", "succeded")) assertFalse(w, en.isKnown(w))
-        for (w in listOf("скорбить", "ненавидить", "борятся", "балон", "вернутс")) assertFalse(w, ru.isKnown(w))
+        for (w in listOf("скорбить", "ненавидить", "борятся", "балон", "вернутс", "страно", "видить")) assertFalse(w, ru.isKnown(w))
     }
 
     /** A misspelling typed with a neighbouring key on top reaches the table's right form (#404). */
