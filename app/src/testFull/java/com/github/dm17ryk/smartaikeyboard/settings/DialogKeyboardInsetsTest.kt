@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.graphics.Rect
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
@@ -13,6 +14,8 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.onSmallPhone
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,6 +41,21 @@ class DialogKeyboardInsetsTest {
 
     @Test
     fun `sideways at a 200 percent font`() = check(2f, 640, 360)
+
+    /** Android 17 does not always tell a dialog its new size: it asks for it when the keyboard has settled. */
+    @Test
+    fun `the window is laid out again when the keyboard has settled`() = onSmallPhone("en", 1f) { activity ->
+        val dialog = AppDialog.NEVER_SUGGEST.open(activity)
+        val decor = dialog.window!!.decorView
+        fun end(types: Int) = View::class.java.getDeclaredMethod("dispatchWindowInsetsAnimationEnd", WindowInsetsAnimation::class.java)
+            .apply { isAccessible = true }.invoke(decor, WindowInsetsAnimation(types, null, 0))
+        val panel = dialog.findViewById<View>(androidx.appcompat.R.id.parentPanel)!!
+        end(WindowInsets.Type.statusBars())
+        assertFalse("the bars do not matter", panel.isLayoutRequested)
+        end(WindowInsets.Type.ime())
+        assertTrue("the keyboard does", panel.isLayoutRequested)
+        dialog.dismiss()
+    }
 
     private fun check(fontScale: Float, width: Int, height: Int) {
         val found = mutableListOf<String>()
@@ -67,9 +85,7 @@ class DialogKeyboardInsetsTest {
         idle()
         val seen = (keyboardTop * density).toInt() - frame.top
         val found = mutableListOf<String>()
-        fun reachable(view: View, name: String) {
-            view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height), true)
-            idle()
+        fun inView(view: View, name: String) {
             val shown = Rect().takeIf { view.getGlobalVisibleRect(it) } ?: Rect()
             val inWindow = IntArray(2).also { view.getLocationInWindow(it) }[1]
             val covered = inWindow + view.height > seen
@@ -77,6 +93,12 @@ class DialogKeyboardInsetsTest {
                 found += "$name shows ${shown.height() / density} of ${view.height / density} dp${if (covered) ", under the keyboard" else ""}"
             }
         }
+        fun reachable(view: View, name: String) {
+            view.requestRectangleOnScreen(Rect(0, 0, view.width, view.height), true)
+            idle()
+            inView(view, name)
+        }
+        inView(fields.first(), "without scrolling, the field in use")
         fields.forEachIndexed { i, field ->
             field.requestFocus()
             reachable(field, "field $i")

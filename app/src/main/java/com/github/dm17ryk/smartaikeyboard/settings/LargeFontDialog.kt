@@ -3,15 +3,20 @@ package com.github.dm17ryk.smartaikeyboard.settings
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Rect
+import android.os.Build
 import android.text.method.ScrollingMovementMethod
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.WindowInsets
+import android.view.WindowInsetsAnimation
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import androidx.annotation.RequiresApi
 import androidx.appcompat.widget.AlertDialogLayout
 import androidx.appcompat.widget.ButtonBarLayout
 import androidx.core.widget.NestedScrollView
@@ -56,6 +61,26 @@ class LargeFontDialog(context: Context, attrs: AttributeSet?) : AlertDialogLayou
         scroll()?.isSmoothScrollingEnabled = false
         if (large) buttonBar()?.let { it.setPadding(it.paddingLeft, it.paddingTop + dp(SPACE_DP), it.paddingRight, it.paddingBottom) }
         viewTreeObserver.addOnGlobalLayoutListener(afterLayout)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) fitWhenKeyboardSettles()
+    }
+
+    /**
+     * The system makes the window smaller when the keyboard opens, but now and then (seen on Android 17) the
+     * dialog is not told and keeps its old size, its answers under the keys. So when the keyboard has come or
+     * gone, the window is laid out once more: that asks the system for the size it has now.
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun fitWhenKeyboardSettles() {
+        setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+            override fun onProgress(insets: WindowInsets, running: MutableList<WindowInsetsAnimation>) = insets
+
+            override fun onEnd(animation: WindowInsetsAnimation) {
+                if (animation.typeMask and WindowInsets.Type.ime() == 0 || !isAttachedToWindow) return
+                val window = rootView
+                context.getSystemService(WindowManager::class.java).updateViewLayout(window, window.layoutParams)
+                requestLayout()
+            }
+        })
     }
 
     override fun onDetachedFromWindow() {
