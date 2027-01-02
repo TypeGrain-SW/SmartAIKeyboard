@@ -57,7 +57,7 @@ object Distribution {
 
     /** No Debug mode, so no consent to its logs to ask for (#1304). */
     @Suppress("UNUSED_PARAMETER")
-    fun askLogConsent(activity: Activity, agreed: () -> Unit, notNow: () -> Unit): Boolean = false
+    fun askLogConsent(activity: Activity, asker: Any, agreed: () -> Unit, notNow: () -> Unit): Boolean = false
 
     /** No hand-over to hear back from (#456). */
     @Suppress("UNUSED_PARAMETER")

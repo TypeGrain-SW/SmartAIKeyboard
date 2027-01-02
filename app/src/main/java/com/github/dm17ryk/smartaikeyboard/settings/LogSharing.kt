@@ -71,7 +71,9 @@ internal fun SettingsHost.sendLogsNow(line: LinkLine) {
             ctx.runOnUiThread { answer.refusal?.let(::refused) ?: line.show(answer.text) }
         }
     }
-    val asked = Distribution.askLogConsent(ctx, agreed = { send(agreed = true) }, notNow = { refused(LogSendRefusal.NO_CONSENT) })
+    // Not now, but the consent came from elsewhere meanwhile: nothing goes at this tap, and the line does not deny it.
+    fun notNow() = if (RelayLogs.needsFullConsent(ctx)) refused(LogSendRefusal.NO_CONSENT) else line.show(ctx.getString(R.string.logs_send_agreed))
+    val asked = Distribution.askLogConsent(ctx, line, agreed = { send(agreed = true) }, notNow = ::notNow)
     if (!asked) send(agreed = false)
 }
 

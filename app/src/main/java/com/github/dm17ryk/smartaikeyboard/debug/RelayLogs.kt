@@ -203,7 +203,7 @@ object RelayLogs {
             sentLevels(context).isEmpty() -> LogSendRefusal.NO_STATS_CONSENT
             else -> return LogSendAnswer(send(context, automatic, agreed))
         }
-        return LogSendAnswer(report(DebugPrefs(context), context.getString(refusal.text)), refusal)
+        return LogSendAnswer(report(DebugPrefs(context), context.getString(refusal.text), refusal), refusal)
     }
 
     /** [run], once nothing refuses it. */
@@ -263,9 +263,9 @@ object RelayLogs {
     }
 
     /** Keeps [status], with the time, for the line under Send logs now (#368); returns it without. */
-    private fun report(prefs: DebugPrefs, status: String): String {
+    private fun report(prefs: DebugPrefs, status: String, refusal: LogSendRefusal? = null): String {
         val stamp = SimpleDateFormat("HH:mm", Locale.US).format(Date())
-        prefs.logStatus = "$stamp $status"
+        prefs.keepLogStatus("$stamp $status", refusal)
         Log.i(TAG, status)
         return status
     }

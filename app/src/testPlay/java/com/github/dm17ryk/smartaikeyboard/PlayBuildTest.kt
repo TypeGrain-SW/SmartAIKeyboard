@@ -181,7 +181,7 @@ class PlayBuildTest {
             val activity = controller.setup().get()
             idle()
             assertNull(Distribution.debugModeSwitch)
-            assertFalse(Distribution.askLogConsent(activity, agreed = { error("agreed") }, notNow = { error("refused") }))
+            assertFalse(Distribution.askLogConsent(activity, asker = this, agreed = { error("agreed") }, notNow = { error("refused") }))
             val links = LogSendRefusal.entries.flatMap { activity.refusalLinks(it) }.map { it.label }.distinct()
             assertEquals(listOf(app.getString(R.string.open_page, app.getString(R.string.page_help))), links)
         }

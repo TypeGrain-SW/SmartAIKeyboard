@@ -49,12 +49,13 @@ internal fun LinearLayout.addLink(link: PageLink) = addView(
 )
 
 /** A status line whose message can lead somewhere: the text, and under it a button for each link. Hidden while it is empty. */
-internal class LinkLine(context: Context, text: String = "") : LinearLayout(context) {
+internal class LinkLine(context: Context, text: String = "", links: List<PageLink> = emptyList()) : LinearLayout(context) {
     private val message = context.statusLine(text).apply { accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
 
     init {
         orientation = VERTICAL
         addView(message, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        links.forEach(::addLink)
         isVisible = text.isNotEmpty()
     }
 

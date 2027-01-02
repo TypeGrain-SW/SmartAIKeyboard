@@ -83,11 +83,12 @@ object Distribution {
 
     /**
      * Send logs (#1304): asks for Debug mode's consent when this version's was not given yet, then runs [agreed] or
-     * [notNow]. False when nothing has to be asked, and neither runs.
+     * [notNow]; once for [asker], however often it asks while the question is open. False when nothing has to be asked,
+     * and neither runs.
      */
-    fun askLogConsent(activity: Activity, agreed: () -> Unit, notNow: () -> Unit): Boolean {
+    fun askLogConsent(activity: Activity, asker: Any, agreed: () -> Unit, notNow: () -> Unit): Boolean {
         var yes = false
-        return activity.askFullConsentIfPending(accepted = { yes = true }, done = { if (yes) agreed() else notNow() })
+        return activity.askFullConsentIfPending(asker, accepted = { yes = true }, done = { if (yes) agreed() else notNow() })
     }
 
     /** Settings got an activity's answer: in the bridge, the new app's to the hand-over (#456). */

@@ -52,7 +52,7 @@ fun debugPage(host: SettingsHost): PageContent {
     fun show(msg: String) = ctx.runOnUiThread { status.text = msg }
     // The logs' own line, right under Send logs now (#368): what it sent, and what the log buttons above it
     // did. Hidden until there is something to say.
-    val logStatus = LinkLine(ctx, prefs.logStatus)
+    val logStatus = LinkLine(ctx, prefs.logStatus, prefs.logRefusal?.let(host::refusalLinks).orEmpty())
     fun showLog(msg: String, links: List<PageLink> = emptyList()) = ctx.runOnUiThread { logStatus.show(msg, links) }
     val installId = TextView(ctx).apply {
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -167,7 +167,7 @@ fun debugPage(host: SettingsHost): PageContent {
     // consent each time the page opens, until it agrees; until then its full log stays on the phone.
     fun askFullConsent() {
         if (Distribution.moveAsksConsents(ctx)) return // right after a move its own round asks (#474)
-        ctx.askFullConsentIfPending(accepted = {
+        ctx.askFullConsentIfPending(asker = root, accepted = {
             showLog("Debug mode's logs are sent from now on; those recorded before stay on this phone")
         })
     }
