@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.about.ChangeLog
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
@@ -16,6 +17,7 @@ import java.text.DateFormat
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -62,17 +64,42 @@ class ChangeListStepsTest {
         assertEquals(showMore(10), more(again)?.text.toString())
     }
 
+    /** The rows of What's new only show text. The last step leaves no button under them that could take the focus instead. */
     @Test
-    fun `with a keyboard the focus goes on to the first new change`() {
-        // Outside a window the screen counts as touched, and a button takes the focus only when it may have it then too.
-        val list = ctx.changeList(60, ChangesShown()) { i ->
-            addView(TextView(context).apply { text = "day $i" }) // takes no focus
-            addView(TextView(context).apply { text = "row $i"; isFocusableInTouchMode = true })
+    fun `with a keyboard the focus goes on to the first new change of What's new`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        open(SettingsPage.WHATS_NEW) { controller ->
+            val activity = controller.get()
+            val notes = ChangeLog.load(app)
+            val steps = (CHANGES_AT_ONCE until notes.size step CHANGES_AT_ONCE).toList()
+            for (shown in steps) {
+                val button = more(activity.window.decorView)!!
+                if (shown != steps.first() && shown != steps.last()) {
+                    button.performClick()
+                    continue
+                }
+                assertTrue(button.requestFocus())
+                button.performClick()
+                idle()
+                val focus = texts(focused(activity)!!)
+                val next = notes[shown]
+                assertTrue("after $shown: $focus", next.note.title in focus || focus == listOf(dayName(next.mergedAt)))
+            }
+            assertNull(more(activity.window.decorView))
         }
-        val button = more(list)!!.apply { isFocusableInTouchMode = true }
-        assertTrue(button.requestFocus())
-        button.performClick()
-        assertEquals("row 25", (list.findFocus() as? TextView)?.text)
+    }
+
+    @Test
+    fun `with a keyboard the focus goes on to the first new card of the guide`() {
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        open(SettingsPage.TEST_GUIDE) { controller ->
+            val activity = controller.get()
+            val button = more(activity.window.decorView)!!
+            assertTrue(button.requestFocus())
+            button.performClick()
+            idle()
+            assertSame(dones(activity)[CHANGES_AT_ONCE], focused(activity))
+        }
     }
 
     @Test
@@ -148,6 +175,9 @@ class ChangeListStepsTest {
     }
 
     private fun texts(view: View) = descendants(view).filterIsInstance<TextView>().map { it.text.toString() }.toList()
+
+    /** Not [SettingsActivity.getCurrentFocus]: Robolectric's only knows what a test has set. */
+    private fun focused(activity: SettingsActivity): View? = activity.window.decorView.findFocus()
 
     private fun texts(activity: SettingsActivity) = texts(activity.window.decorView)
 

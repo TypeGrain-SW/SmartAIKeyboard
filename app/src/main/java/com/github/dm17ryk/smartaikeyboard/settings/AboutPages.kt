@@ -144,13 +144,20 @@ internal fun Context.changeList(size: Int, shown: ChangesShown, add: LinearLayou
             val next = list.childCount
             shown.count = end + CHANGES_AT_ONCE
             putUp(end)
-            // With a keyboard or a D-pad the focus goes on to the first new change that takes it, not to the top of the page.
-            if (more.isFocused) (next until list.childCount).firstOrNull { list.getChildAt(it).requestFocus() }
+            // With a keyboard or a D-pad the focus goes on to the first new change: not past it to the next button, and not to the top of the page.
+            if (more.isFocused) list.getChildAt(next)?.takeFocus()
             list.removeView(more)
         }
         list.addView(more, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
     }
     putUp(0)
+}
+
+/** The focus on this view or on a button in it; one that only shows text takes none by itself. */
+private fun View.takeFocus() {
+    if (requestFocus()) return
+    isFocusable = true
+    requestFocus()
 }
 
 /**
