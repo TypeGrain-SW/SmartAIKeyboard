@@ -73,6 +73,26 @@ class CheckPlayBuildTest(unittest.TestCase):
                 z.writestr('classes.dex', text)
             self.assertEqual(found, check_play_build.debug_only(apk))
 
+    def test_the_play_builds_permissions_pass(self):
+        own = 'com.typegrain.keyboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+        self.assertEqual([], check_play_build.permission_problems(check_play_build.PLAY_PERMISSIONS | {own}))
+
+    def test_a_permission_nobody_explained_fails(self):
+        for extra in ('android.permission.READ_CONTACTS', 'android.permission.CAMERA', 'com.example.lib.permission.BIND',
+                      'com.example.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'):
+            problems = check_play_build.permission_problems(check_play_build.PLAY_PERMISSIONS | {extra})
+            self.assertEqual(1, len(problems), problems)
+            self.assertIn(extra, problems[0])
+
+    def test_a_permission_that_is_gone_fails(self):
+        problems = check_play_build.permission_problems(check_play_build.PLAY_PERMISSIONS - {'android.permission.RECORD_AUDIO'})
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn('RECORD_AUDIO', problems[0])
+
+    def test_package_permissions_and_the_advertising_id_are_not_allowed(self):
+        self.assertFalse(check_play_build.PLAY_PERMISSIONS & set(check_play_build.PACKAGE_PERMISSIONS))
+        self.assertNotIn(check_play_build.AD_ID_PERMISSION, check_play_build.PLAY_PERMISSIONS)
+
 
 if __name__ == '__main__':
     unittest.main()
