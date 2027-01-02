@@ -773,34 +773,50 @@ class DictationServiceTest {
         idle()
     }
 
+    private fun hide() {
+        service.onFinishInputView(false)
+        service.onWindowHidden()
+        idle()
+    }
+
+    private fun comeBack() {
+        service.onStartInputView(service.currentInputEditorInfo, false)
+        service.onWindowShown()
+        idle()
+    }
+
     @Test
-    fun `sentences that wait when the panel closes go in just then or never, not into what the user does after`() {
-        for ((id, ends) in listOf("listening", "stopped", "ended", "ended, the phone turned").withIndex())
+    fun `sentences that wait when the panel closes or the keyboard hides go in just then or never, not into what the user does after`() {
+        var id = 10
+        for (state in listOf("listening", "stopped", "ended")) for (way in listOf("closed", "hidden", "turned"))
             for (isReadAgain in listOf(false, true)) for (isMoved in listOf(false, true)) {
-                val case = "$ends, read again: $isReadAgain, cursor moved: $isMoved"
-                open(TEXT, 10 + id)
+                if (way == "turned" && state != "ended") continue // the dictation goes on in the new view
+                val case = "$state, $way, read again: $isReadAgain, cursor moved: $isMoved"
+                open(TEXT, ++id)
                 dictate()
                 words("One.")
                 phone.listener.onReady()
                 pauseReads(4000)
-                open(TEXT, 10 + id, restarting = true)
+                open(TEXT, id, restarting = true)
                 phone.listener.onFinal("Two.")
                 idle()
                 phone.listener.onReady()
-                if (ends != "listening") voice().stop()
-                if ("ended" in ends) phone.listener.onFinal("Three.")
+                if (state != "listening") voice().stop()
+                if (state == "ended") phone.listener.onFinal("Three.")
                 idle()
                 assertEquals(case, "One.", text())
                 if (isReadAgain) pauseReads(0)
-                if ("turned" in ends) turn() else closePanel()
-                assertTrue(case, panel() == null)
-                if (ends == "stopped") phone.listener.onFinal("Three.")
+                when (way) { "closed" -> closePanel(); "hidden" -> hide(); else -> turn() }
+                if (state == "stopped") phone.listener.onFinal("Three.")
                 idle()
-                val written = if (!isReadAgain) "One." else if (ends == "listening") "One. Two." else "One. Two. Three."
+                val written = if (!isReadAgain) "One." else if (state == "listening") "One. Two." else "One. Two. Three."
                 assertEquals(case, written, text())
-                assertEquals(case, !isReadAgain, saysMissing())
                 assertEquals(case, VoiceTyping.State.Off, voice().state)
-                if (isMoved) select(0, 0) else type(" hel")
+                if (isMoved) select(0, 0)
+                if (way == "hidden") comeBack()
+                assertTrue(case, panel() == null)
+                assertEquals(case, !isReadAgain, saysMissing())
+                if (!isMoved) type(" hel")
                 pause(4600)
                 if (!isMoved) type("lo")
                 assertEquals(case, if (isMoved) written else "$written hello", text())

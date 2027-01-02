@@ -5635,8 +5635,12 @@ class LlmKeyboardService : InputMethodService() {
         else unregisterReceiver(screenOff)
     }
 
-    /** The keyboard goes out of sight, the field stays: no microphone is on then, but what was said is still written. */
+    /**
+     * The keyboard goes out of sight, the field stays: no microphone is on then, but what was said is still written. What waited for
+     * the field's text goes in just then or never: after this the cursor may be anywhere.
+     */
     private fun voiceOutOfSight() {
+        voiceWords.nowOrNever()
         if (voiceIfUsed?.state !is VoiceTyping.State.Finishing) voiceIfUsed?.fieldGone() else closeVoice()
     }
 
