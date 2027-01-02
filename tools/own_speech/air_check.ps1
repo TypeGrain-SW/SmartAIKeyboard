@@ -212,7 +212,7 @@ function Measure-Room([string[]]$names) {
 
 # The panel's texts in the languages of the app, as patterns: the device may show any of them.
 $strings = @{}
-foreach ($file in 'values', 'values-ru', 'values-iw' | ForEach-Object { "$_/strings_voice.xml", "$_/strings_keyboard.xml" }) {
+foreach ($file in 'values', 'values-ru', 'values-iw' | ForEach-Object { "$_/strings_voice.xml", "$_/strings_keyboard.xml", "$_/strings_settings_d.xml" }) {
     $xml = [xml](Get-Content (Join-Path ($Res ? $Res : (Join-Path $repo 'app/src/main/res')) $file) -Raw -Encoding utf8)
     foreach ($s in $xml.resources.string) {
         $pattern = [regex]::Escape(($s.InnerText -replace "\\'", "'" -replace '\\"', '"' -replace '%1\$[sd]', "`u{1}")).Replace("`u{1}", '.*')
@@ -234,7 +234,7 @@ function Get-Screen {
             if ($n.text -or $n.'content-desc' -or $n.class -like '*EditText') {
                 $b = [regex]::Matches($n.bounds, '\d+').Value
                 [pscustomobject]@{
-                    Text = $n.text; Desc = $n.'content-desc'; Class = $n.class; Window = $kind; Package = $n.package
+                    Text = $n.text; Desc = $n.'content-desc'; Hint = $n.hint; Class = $n.class; Window = $kind; Package = $n.package
                     Empty = $n.text -eq $n.hint; X = ([int]$b[0] + [int]$b[2]) / 2; Y = ([int]$b[1] + [int]$b[3]) / 2
                 }
             }
@@ -275,7 +275,9 @@ function Get-Panel($screen) {
 }
 
 function Get-Field($screen) {
-    $f = $screen | Where-Object { $_.Class -like '*EditText' -and $_.Window -eq 'TYPE_APPLICATION' } | Select-Object -First 1
+    # The search field stands above the try field, and each word in it builds the page anew, which ends another keyboard's listening.
+    $fields = @($screen | Where-Object { $_.Class -like '*EditText' -and $_.Window -eq 'TYPE_APPLICATION' })
+    $f = @($fields | Where-Object { Test-Says $_.Hint 'home_try_hint' }) + $fields | Select-Object -First 1
     # Google voice typing on a wide screen covers the app with a field of its own.
     if (-not $f) { $f = $screen | Where-Object Class -like '*EditText' | Select-Object -First 1 }
     if (-not $f) { throw 'the try field is not on the screen' }
