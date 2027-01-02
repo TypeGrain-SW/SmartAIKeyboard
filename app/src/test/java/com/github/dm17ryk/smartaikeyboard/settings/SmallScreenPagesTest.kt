@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
@@ -99,10 +100,14 @@ class SmallScreenPagesTest {
         val before = title.width
         val header = title.parent as ViewGroup
         val actions = header.getChildAt(header.childCount - 1) as LinearLayout
-        val height = (48 * activity.resources.displayMetrics.density).toInt()
-        repeat(2) { actions.addView(activity.headerAction("⟳", "button") {}, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, height)) }
+        // Undo and Redo as the pages of a sound make them: they are wider than the buttons of Models.
+        val size = activity.dp(48)
+        val tools = PartTools(activity)
+        for ((image, name) in listOf(R.drawable.ic_tb_undo to R.string.part_undo, R.drawable.ic_tb_redo to R.string.part_redo)) {
+            actions.addView(tools.icon(image, name) {}, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, size))
+        }
         idle()
-        assertTrue("$at: the buttons take no room", title.width <= before - 2 * height * 3 / 4)
+        assertEquals("$at: the room two buttons take", before - 2 * size, title.width)
         val pages = listOf(SettingsPage.MODELS, SettingsPage.SOUND_CUT, SettingsPage.SOUND_PART)
         assertEquals(at, emptyList<String>(), cutTitles(activity, title, pages))
     }
