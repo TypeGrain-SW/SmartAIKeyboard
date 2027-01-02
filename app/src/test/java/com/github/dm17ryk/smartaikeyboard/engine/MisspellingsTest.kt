@@ -307,6 +307,28 @@ class MisspellingsTest {
         for (w in listOf("committe", "родилс", "хочетс", "ороль", "менно")) assertFalse(w, en.isKnown(w) || ru.isKnown(w))
     }
 
+    /** Where a slip of another common word is as likely (#1236), the line names the words before that ask for the right form. */
+    @Test
+    fun `a misspelling with another likely reading is put right where the word before asks for it`() {
+        for ((typed, previous, right) in listOf(
+            Triple("choise", "no", "choice"), Triple("choise", "to", "choose"), Triple("peice", "a", "piece"), Triple("peice", "the", "price"),
+            Triple("colleage", "my", "colleague"), Triple("colleage", "to", "college"), Triple("neice", "my", "niece"), Triple("neice", "of", "nice"),
+            Triple("ninty", "hundred", "ninety"), Triple("ninty", "the", "ninth"), Triple("nineth", "the", "ninth"), Triple("nineth", "is", "ninety"),
+            Triple("sieze", "to", "seize"), Triple("sieze", "the", "size"), Triple("anual", "an", "annual"), Triple("anual", "a", "manual"),
+            Triple("humerous", "very", "humorous"), Triple("humerous", "the", "numerous"), Triple("conquerer", "the", "conqueror"),
+            Triple("conquerer", "is", "conquered"), Triple("succeded", "he", "succeeded"), Triple("succeded", "to", "succeed"),
+        )) assertEquals("$previous $typed", right, en.correct(typed, previous).autoCorrection)
+        for ((typed, previous, right) in listOf(
+            Triple("колеги", "мои", "коллеги"), Triple("колеги", "на", "колени"), Triple("заниматся", "буду", "заниматься"), Triple("заниматся", "он", "занимается"),
+            Triple("старатся", "надо", "стараться"), Triple("старатся", "он", "старается"), Triple("ненавидить", "могу", "ненавидеть"),
+            Triple("ненавидить", "он", "ненавидит"), Triple("борятся", "они", "борются"), Triple("борятся", "не", "боятся"),
+            Triple("балон", "газовый", "баллон"), Triple("балон", "на", "балкон"), Triple("компромиса", "без", "компромисса"), Triple("вернутс", "они", "вернутся"),
+        )) assertEquals("$previous $typed", right, ru.correct(typed, previous).autoCorrection)
+        for (previous in listOf(BigramModel.START, "и")) assertNull("the name after $previous", ru.correct("Балон", previous, ownCapital = true).autoCorrection)
+        for (w in listOf("choise", "conquerer", "succeded")) assertFalse(w, en.isKnown(w))
+        for (w in listOf("скорбить", "ненавидить", "борятся", "балон", "вернутс")) assertFalse(w, ru.isKnown(w))
+    }
+
     /** A misspelling typed with a neighbouring key on top reaches the table's right form (#404). */
     @Test
     fun `a misspelling with a slip on top becomes its right form`() {
