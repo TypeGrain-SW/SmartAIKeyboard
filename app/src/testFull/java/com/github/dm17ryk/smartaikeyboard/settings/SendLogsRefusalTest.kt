@@ -49,6 +49,9 @@ class SendLogsRefusalTest {
 
     @Before
     fun debugModeWithoutItsConsent() {
+        // The log is one for the whole process: an earlier test class may have left its file open, in a folder that is gone.
+        DebugLog.init(app)
+        DebugLog.closeAndList().forEach { it.delete() }
         applyScreen(Device.PHONE, Look.LIGHT)
         FirstRunHelp.step(app).markShown()
         AgeGate.answer(app, oldEnough = true)
