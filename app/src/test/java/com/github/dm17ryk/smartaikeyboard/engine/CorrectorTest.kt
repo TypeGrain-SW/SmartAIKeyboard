@@ -1614,6 +1614,20 @@ class CorrectorTest {
     }
 
     @Test
+    fun `a typo in a text written in capitals is put right in capitals (#1262)`() {
+        assertEquals("ПРИВЕТ", ru.correct("ПРИВКТ", "ВСЕМ").autoCorrection)
+        assertEquals("ГРЕЮТСЯ", ru.correct("ГРКЮТСЯ", "ДЕТИ").autoCorrection)
+        assertEquals("HELLO", en.correct("HRLLO", "SAY").autoCorrection)
+        assertEquals("HAPPY", en.correct("HAPPU", "VERY").autoCorrection)
+        // A word in capitals between ordinary ones, at a sentence start, or after an unknown one in capitals stays.
+        for (before in listOf("всем", "Всем", "ЗРКВ", BigramModel.START, null)) assertNull("$before", ru.correct("ПРИВКТ", before).autoCorrection)
+        for (before in listOf("say", "Say", "NVDQ", BigramModel.START, null)) assertNull("$before", en.correct("HRLLO", before).autoCorrection)
+        // Abbreviations stay, known and short unknown ones, also inside such a text and two in a row.
+        for ((before, typed) in listOf("НАШ" to "СНИЛС", "НАШ" to "ГРКЗ", "НАШ" to "ЗРКВ", "ЗРКВ" to "ГРКЗ")) assertNull(typed, ru.correct(typed, before).autoCorrection)
+        for ((before, typed) in listOf("THE" to "GOP", "THE" to "NRAA", "THE" to "NASDAQ", "NRA" to "NVDA")) assertNull(typed, en.correct(typed, before).autoCorrection)
+    }
+
+    @Test
     fun `a dictionary word is not replaced by a correction that scores lower (#108)`() {
         // "логи" after "а": "они" (-13.2) scored lower than the typed word read as a word of its own
         // (-10.7), and a bold setting let the context replace it. It never does now.

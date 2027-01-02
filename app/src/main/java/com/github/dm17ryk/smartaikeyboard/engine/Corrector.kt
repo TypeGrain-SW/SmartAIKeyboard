@@ -503,6 +503,8 @@ class Corrector(
          * name was broken at 0, 1 or 3: two edits ("Осакой" -> "Собакой") never replace a name.
          */
         val nameLead: Double = 1.0,
+        /** Letters an unknown word in capitals needs to be corrected in a text written in capitals (#1262): a shorter one may be an abbreviation. */
+        val minLettersInCapitals: Int = 5,
         /** How much of the context's unseen-word weight applies to the out-of-dictionary reading (0..1). */
         val unseenContextWeight: Double = 0.6,
         /** Cost of a hyphen that was left out ("ктотл" -> "кто-то"): cheaper than any other letter. */
@@ -2977,6 +2979,14 @@ class Corrector(
             !isKnown(previous)
 
     /**
+     * Whether [typed], a word in capitals, is one of a text written in capitals and not an acronym (#1262): the word before
+     * is in capitals too and an ordinary word, and [typed] has at least [Config.minLettersInCapitals] letters.
+     */
+    private fun isInCapitals(typed: String, previous: String?): Boolean =
+        typed.count(Char::isLetter) >= config.minLettersInCapitals && previous != null && previous != BigramModel.START &&
+            isAcronym(previous) && isOrdinaryWord(previous)
+
+    /**
      * [decided] for the typed word [typed] ([lower] in lower case), unless it looks like an acronym
      * or a name ([looksLikeName], #108): then the typed word stays, and the correction is only
      * offered ([Kept.NAME]). An acronym ("GOP") always stays. A likely name stays unless the typo is
@@ -2985,8 +2995,9 @@ class Corrector(
      * A name the list keeps out as a slip ([ProperNouns.isCapitalOnly], #743) is no obvious typo
      * where the user's own Shift ([ownCapital]) typed its capital, its other letters in lower case:
      * nobody presses Shift by a slip. A fix the user has made by hand more than once is still made.
-     * An unknown word with a capital right after an unknown name ([isUnknownName]) is the rest of that
-     * name, however obvious the typo looks, unless the correction is a name of the list (#1261).
+     * Two things the word before tells: an unknown word right after an unknown name ([isUnknownName]) is the rest of that
+     * name, however obvious the typo looks, unless the correction is a name of the list (#1261); and a word in a text
+     * written in capitals ([isInCapitals]) is no acronym, so an obvious typo in it is put right (#1262).
      */
     private fun keepName(
         typed: String,
@@ -3002,9 +3013,10 @@ class Corrector(
     ): Pick {
         val text = decided.text ?: return decided
         if (!looksLikeName(typed, previous) || trustedFix(lower, text)) return decided
-        if (!isAcronym(typed) && unknown && said == null && isUnknownName(previous, typed) && properNouns.lookup(text) == null) return Pick(null, Kept.NAME)
+        val acronym = isAcronym(typed) && !isInCapitals(typed, previous)
+        if (!acronym && unknown && said == null && isUnknownName(previous, typed) && properNouns.lookup(text) == null) return Pick(null, Kept.NAME)
         val ownName = ownCapital && !isAcronym(typed) && typed.drop(1).none(Char::isUpperCase) && properNouns.isCapitalOnly(lower)
-        if (isAcronym(typed) || ownName || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
+        if (acronym || ownName || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
         val top = ranked.firstOrNull { it.text == text } ?: return Pick(null, Kept.NAME)
         val next = ranked.firstOrNull { spellingKey(it.text) != spellingKey(text) }
         val lead = top.score - maxOf(next?.score ?: Double.NEGATIVE_INFINITY, typedScore)
