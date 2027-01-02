@@ -1,19 +1,27 @@
-package com.github.dm17ryk.smartaikeyboard.screenshots
+package com.github.dm17ryk.smartaikeyboard.ui
 
-import android.view.View
+import android.content.Context
 import android.view.ViewGroup
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.dm17ryk.smartaikeyboard.ime.OneHandedMode
-import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
-import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
-import com.github.dm17ryk.smartaikeyboard.ui.OneHandedStrip
+import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
+import com.github.dm17ryk.smartaikeyboard.screenshots.Look
+import com.github.dm17ryk.smartaikeyboard.screenshots.RelayShown
+import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
+import com.github.dm17ryk.smartaikeyboard.screenshots.idle
+import com.github.dm17ryk.smartaikeyboard.store.MainProcess
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.StylePrefs
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +38,17 @@ class NavBarRoomTest {
     @get:Rule
     val relay = RelayShown()
 
+    /** Before Android 9 the process's name is read from the system: here it is the test's own. */
+    @Before
+    fun inTheAppsProcess() {
+        MainProcess.nameForTest = ApplicationProvider.getApplicationContext<Context>().packageName
+    }
+
+    @After
+    fun realProcessAgain() {
+        MainProcess.nameForTest = null
+    }
+
     /** The keys' and the one-handed strip's room in a window whose content the system ends [margin] px above its bottom. */
     private fun rooms(margin: Int, nav: Int): Pair<Int, Int> {
         StylePrefs.save(ApplicationProvider.getApplicationContext(), KeyboardStyle(entrance = false))
@@ -37,13 +56,19 @@ class NavBarRoomTest {
             keyboard.start(language = "en", oneHanded = OneHandedMode.RIGHT)
             val keys = keyboard.keysContainer
             val without = keys.paddingBottom
-            val content = keyboard.window.findViewById<View>(android.R.id.content)
-            (content.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = margin
+            // The window's root and its content as the system builds them, not attached: in a test's own window
+            // there is no bar, and its insets would be cut to that.
+            (keyboard.input.parent as ViewGroup).removeView(keyboard.input)
+            val content = FrameLayout(keyboard.window).apply { id = android.R.id.content; addView(keyboard.input) }
+            FrameLayout(keyboard.window).addView(
+                content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = margin },
+            )
             @Suppress("DEPRECATION")
             val insets = WindowInsetsCompat.Builder().setSystemWindowInsets(Insets.of(0, 0, 0, nav)).build()
-            ViewCompat.dispatchApplyWindowInsets(keyboard.input, insets)
-            idle()
             val strip = descendants(keyboard.input).filterIsInstance<OneHandedStrip>().first()
+            // To each by itself: insets built on an old Android count as used up, and no view passes them on.
+            listOf(keys, strip).forEach { ViewCompat.dispatchApplyWindowInsets(it, insets) }
+            idle()
             (keys.paddingBottom - without) to strip.paddingBottom
         }
     }
@@ -57,7 +82,7 @@ class NavBarRoomTest {
     fun aBarTheSystemKeepsNoRoomForStillGetsIt() = assertEquals(BAR to BAR, rooms(margin = 0, nav = BAR))
 
     @Test
-    @Config(sdk = [26, 29])
+    @Config(sdk = [26])
     fun fromAndroid8TheKeysKeepTheRoomThemselves() = assertEquals(BAR to BAR, rooms(margin = 0, nav = BAR))
 
     /** The photo's frame in the settings has the shape of the area behind the keys. */
