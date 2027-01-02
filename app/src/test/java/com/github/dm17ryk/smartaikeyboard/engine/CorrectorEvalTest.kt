@@ -115,7 +115,9 @@ class CorrectorEvalTest {
             val typos = spellingSlipTypos(lang, slips)
             val keyTypos = keyTypos(lang)
             val heldout = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8)
-                .filter { it.isNotBlank() && !TestData.lexicon(lang).contains(it) }.take(SPELLING_HELDOUT)
+                .take(SPELLING_HELDOUT_LINES.getValue(lang)).filter { it.isNotBlank() }
+            val unknown = heldout.count { !TestData.lexicon(lang).contains(it) }
+            assertTrue("$lang: only $unknown held-out words are still unknown", unknown >= MIN_SPELLING_UNKNOWN)
             val runs = listOf("keys only" to SpellingSlips.EMPTY, "spelling" to slips).map { (name, s) ->
                 val c = TestData.corrector(lang, slips = s)
                 val none = tally(c, typos, null)
@@ -524,11 +526,17 @@ class CorrectorEvalTest {
         const val SEVERAL_SLIPS_SAMPLES = 2000
         /** Held-out rare words per language in [`several slips (#543)`], each typed with one, two and three slips. */
         const val SEVERAL_SLIPS_HELDOUT = 2000
-        /** Held-out rare words per language there. */
-        const val SPELLING_HELDOUT = 2000
+        /**
+         * Lines of `eval/heldout_<lang>.txt` read there: the ones that held its 2,000 unknown words on 2027-01-02. A count of
+         * lines, not of unknown words: when a word of the sample comes into the dictionary, no other one takes its place, so the
+         * numbers before and after are of the same words. A known one has to stay as typed like the others.
+         */
+        val SPELLING_HELDOUT_LINES = mapOf("en" to 2000, "ru" to 3807)
+        /** With fewer unknown words than this among them the test says little: take more lines then. */
+        const val MIN_SPELLING_UNKNOWN = 1500
         /** Regression guards (2026-12-17): the slips fixed 6 (en) and 11% (ru) with the keys alone, over 60% with the slips. */
         const val MIN_SPELLING_GAIN_PCT = 30.0
-        /** Rare words of [SPELLING_HELDOUT] the spelling channel may change more than the keys alone (2026-12-17: 1 to 3). */
+        /** Rare words of [SPELLING_HELDOUT_LINES] the spelling channel may change more than the keys alone (2026-12-17: 1 to 3). */
         const val MAX_SPELLING_HARM = 6
         // Regression guards, a few points around the tuned baseline (alpha 3, oov prior 4).
         const val MIN_FIXED_PCT = 45.0

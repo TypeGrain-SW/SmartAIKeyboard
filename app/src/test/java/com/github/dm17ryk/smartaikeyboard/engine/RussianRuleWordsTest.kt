@@ -67,6 +67,7 @@ class RussianRuleWordsTest {
         assertEquals("a form twice", seen.size, seen.toSet().size)
         val listed = generated.toHashSet()
         assertEquals("run the generator", emptyList<String>(), seen.filter { it !in listed && it.fold() !in excluded })
+        assertEquals("a \"ё\" the word does not have", emptyList<String>(), generated.filter { "ёдш" in it })  // "привёдший" for "приведший"
     }
 
     @Test
@@ -78,8 +79,8 @@ class RussianRuleWordsTest {
 
     @Test
     fun `a common word keeps the fixes a rare form near it would take`() {
-        for (form in listOf("двушка", "двушку", "зачес", "обираюсь", "обираемся", "обираетесь", "егоза", "быт")) assertTrue(form, !ru.isKnown(form))
-        for ((typed, meant) in listOf("зачес" to "зачем", "обираюсь" to "собираюсь", "обираемся" to "собираемся", "двушка" to "девушка", "двушку" to "девушку")) {
+        for (form in listOf("двушка", "двушку", "зачес", "обираюсь", "обираемся", "обираетесь", "егоза", "быт", "матерю")) assertTrue(form, !ru.isKnown(form))
+        for ((typed, meant) in listOf("зачес" to "зачем", "обираюсь" to "собираюсь", "обираемся" to "собираемся", "двушка" to "девушка", "двушку" to "девушку", "матерю" to "матерью")) {
             assertEquals(typed, meant, ru.correct(typed).autoCorrection)
         }
     }

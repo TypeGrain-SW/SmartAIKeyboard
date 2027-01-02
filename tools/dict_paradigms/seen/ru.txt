@@ -5,7 +5,8 @@
 # and "по-" comparatives, gerunds in "-вшись", and a few forms whose uses in the list the generator gives to another word
 # with the same spelling. Out by hand: forms whose uses are another word's ("вое", "тою"), and short forms in "-нна" and
 # "-нны", mostly a slip of the participle ("организованны"). The forms that cost more than they give are in exclude/ru.txt.
-# A form with "ё" is added in both spellings.
+# A form with "ё" is added in both spellings. The ten in "-ведший" are written with "е": the morphology has them with a "ё" too,
+# which is wrong ("привёдший").
 активируемый	3
 активирующие	3
 активирующую	3
@@ -5559,14 +5560,14 @@
 привыкшими	4
 привыкшую	3
 привязавший	3
-привёдшая	15
-привёдшего	10
-привёдшее	18
-привёдшей	12
-привёдшем	3
-привёдшему	4
-привёдшим	6
-привёдшую	8
+приведшая	15
+приведшего	10
+приведшее	18
+приведшей	12
+приведшем	3
+приведшему	4
+приведшим	6
+приведшую	8
 пригласившая	3
 пригласивший	12
 приглашающее	3
@@ -5830,8 +5831,8 @@
 провоцирующие	7
 провоцирующий	6
 провоцирующих	3
-провёдшего	9
-провёдший	6
+проведшего	9
+проведший	6
 проглотившего	4
 проглотивший	5
 прогнившая	16
