@@ -50,9 +50,96 @@ class VoiceSessionTest {
     @Test
     fun `silence at the start is nothing heard, after some text it is just the end`() {
         listening()
+        timer.advance(15_000)
         phone.listener.onError(SpeechErrors.SPEECH_TIMEOUT)
         assertEquals(listOf("end NOTHING_HEARD"), toldNow())
         assertEquals(listOf("start en-US", "cancel", "close"), phone.calls)
+    }
+
+    /** Android's recognizer hears nothing for 5 s (#1283); [end]: null is a blank text. */
+    private fun silentFor5s(end: Int? = SpeechErrors.SPEECH_TIMEOUT) {
+        timer.advance(5_000)
+        if (end == null) phone.listener.onFinal("") else phone.listener.onError(end)
+        timer.advance(0)
+    }
+
+    @Test
+    fun `it listens again until fifteen seconds without a text have passed`() {
+        for (end in listOf(SpeechErrors.SPEECH_TIMEOUT, SpeechErrors.NO_MATCH, null)) for (some in listOf(false, true)) {
+            val told = mutableListOf<String>()
+            val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
+                override fun onListening() { told += "listening" }
+                override fun onReopening() { told += "reopening" }
+                override fun onPartial(text: String) = Unit
+                override fun onSegment(text: String) { told += text }
+                override fun onEnd(error: SpeechError?) { told += "end $error" }
+            })
+            session.start()
+            phone.listener.onReady()
+            if (some) {
+                timer.advance(7_000)
+                phone.listener.onFinal("One.")
+                timer.advance(0)
+                phone.listener.onReady()
+            }
+            val before = phone.listeners.size
+            told.clear()
+            repeat(2) {
+                silentFor5s(end)
+                phone.listener.onReady()
+            }
+            assertEquals("$end $some", listOf("listening", "listening"), told)
+            silentFor5s(end)
+            assertEquals("$end $some", "end ${if (some) null else SpeechError.NOTHING_HEARD}", told.last())
+            assertEquals("$end $some", before + 2, phone.listeners.size)
+        }
+    }
+
+    @Test
+    fun `a sentence after the second opening is written, and the silence counts from it anew`() {
+        listening()
+        repeat(2) {
+            silentFor5s()
+            phone.listener.onReady()
+        }
+        timer.advance(3_000)
+        phone.listener.onPartial("here")
+        phone.listener.onFinal("Here I am.")
+        timer.advance(0)
+        phone.listener.onReady()
+        toldNow()
+        repeat(2) {
+            silentFor5s()
+            phone.listener.onReady()
+        }
+        assertEquals(listOf("listening", "listening"), toldNow())
+        silentFor5s()
+        assertEquals(listOf("end null"), toldNow())
+    }
+
+    @Test
+    fun `a recognizer that gives up at once is opened twice more, not for ever`() {
+        listening()
+        repeat(3) {
+            phone.listener.onError(SpeechErrors.NO_MATCH)
+            timer.advance(0)
+        }
+        assertEquals(listOf("end NOTHING_HEARD"), toldNow())
+        assertEquals(3, phone.listeners.size)
+    }
+
+    @Test
+    fun `Stop and another error during an opening after silence end it as ever, and each opening is one line in the log`() {
+        listening()
+        silentFor5s()
+        phone.listener.onReady()
+        assertEquals(listOf("ready", "error", "ready"), logged.map { it.toMap()["what"] })
+        toldNow()
+        session.stop()
+        phone.listener.onError(SpeechErrors.NO_MATCH)
+        timer.advance(60_000)
+        assertEquals(listOf("end null"), toldNow())
+        assertEquals(2, phone.listeners.size)
     }
 
     @Test
@@ -70,6 +157,7 @@ class VoiceSessionTest {
             phone.listener.onFinal("One.")
             timer.advance(0)
             phone.listener.onReady()
+            timer.advance(15_000)
             if (silence == null) phone.listener.onFinal("") else phone.listener.onError(silence)
             assertEquals("$silence", listOf("One.", "end null"), told)
         }
@@ -94,6 +182,7 @@ class VoiceSessionTest {
             })
             session.start()
             phone.listener.onReady()
+            timer.advance(15_000)
             phone.listener.onError(code)
             phone.listener.onError(code) // once more: no second end
             timer.advance(60_000)
@@ -343,6 +432,7 @@ class VoiceSessionTest {
     fun `the log names the recognizer and tells whether there was sound`() {
         listening()
         phone.listener.onSpeechBegan()
+        timer.advance(15_000)
         phone.listener.onError(SpeechErrors.NO_MATCH)
         assertEquals(listOf("ready", "error", "end"), logged.map { it.toMap()["what"] })
         assertEquals(setOf<Any?>("com.example.speech"), logged.map { it.toMap()["recognizer"] }.toSet())

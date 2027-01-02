@@ -49,8 +49,47 @@ internal class RunningLevel {
     }
 }
 
-internal const val SAMPLE_RATE = 16_000
+/** Whether it just got clearly louder than it was: the begin of speech, or a door (#1283). Keeps no sound, only how loud it was. */
+internal class Rise {
+    private class Part(val size: Int, val power: Double)
 
+    private val parts = ArrayDeque<Part>()
+    private var size = 0
+
+    fun add(sound: FloatArray) {
+        if (sound.isEmpty()) return
+        parts += Part(sound.size, sound.sumOf { (it * it).toDouble() } / sound.size + SILENT)
+        size += sound.size
+        while (size - parts.first().size >= NEW + BEFORE) size -= parts.removeFirst().size
+    }
+
+    /** The newest half second against the middle of the seconds before it. */
+    fun isNow(): Boolean {
+        var new = 0
+        var sum = 0.0
+        var at = parts.size
+        while (at > 0 && new < NEW) {
+            val part = parts[--at]
+            new += part.size
+            sum += part.power * part.size
+        }
+        val before = parts.take(at).map { it.power }.sorted()
+        return before.isNotEmpty() && sum / new >= LOUDER * before[before.size / 2]
+    }
+
+    private companion object {
+        const val NEW = SAMPLE_RATE / 2
+        const val BEFORE = 3 * SAMPLE_RATE
+
+        /** 6 dB. */
+        const val LOUDER = 4.0
+
+        /** The power of sound that is as good as none: -80 dB. */
+        const val SILENT = 1e-8
+    }
+}
+
+internal const val SAMPLE_RATE = 16_000
 /** Cuts sound that comes in any lengths into blocks of [size] samples. */
 internal class Blocks(private val size: Int) {
     private var block = FloatArray(size)

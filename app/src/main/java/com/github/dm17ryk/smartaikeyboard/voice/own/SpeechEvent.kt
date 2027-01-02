@@ -21,7 +21,11 @@ sealed interface SpeechEvent {
         override fun toString() = "Final"
     }
 
-    /** Nobody has spoken for [OwnSpeech.SILENCE_MS], by the speech detector, or no new text has come of the speech for [OwnSpeech.NO_TEXT_MS], and no more sound waits; told once until the next [Began]. Listening goes on. */
+    /**
+     * Nobody has spoken for [OwnSpeech.SILENCE_MS], by the speech detector, or the microphone gave nothing but zeros for
+     * [OwnSpeech.DEAD_MS], or no new text has come of the speech for [OwnSpeech.NO_TEXT_MS], and no more sound waits; told
+     * once until the next [Began]. Listening goes on.
+     */
     data object Silence : SpeechEvent
 
     /** Everything said before [Listening.finish] is told. The last event. */

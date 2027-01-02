@@ -5,7 +5,7 @@ import kotlin.math.log10
 /**
  * The sound that gave no text yet, the last [Pieces.MAX] windows of it, as long as no piece of speech gave one. The
  * detector is not sure of speech in thin, noisy sound that the model understands (#1276), so the model is asked about it
- * once, before the user is told that nothing was heard. After a text that is believed a new one of these begins.
+ * once, after [PauseHearing.ASK] without speech or at the end. After a text that is believed a new one of these begins.
  *
  * A word nobody said is worse than that, and the model writes one or two into most noise. So it is asked only when the
  * detector was in doubt and the sound was clearly louder than its quietest part, and believed from [WORDS] words on.
@@ -24,10 +24,13 @@ internal class Unheard {
         if (isOver) return
         windows += window
         chances += chance
-        if (windows.size <= Pieces.MAX) return
+        if (windows.size <= if (isDoubtful) Pieces.MAX else LEAD) return
         windows.removeFirst()
         chances.removeFirst()
     }
+
+    /** Something in it may be speech. */
+    val isDoubtful get() = chances.any { it >= DOUBT }
 
     /** Lets go of the sound, and keeps no more. */
     fun drop() {
@@ -36,10 +39,15 @@ internal class Unheard {
         chances.clear()
     }
 
-    /** The sound, if it may be speech; the first time only. */
+    /** The sound, if it may be speech: then no more is kept. Otherwise it is let go of, and what comes is kept. */
     fun take(): FloatArray? {
-        val sound = if (chances.any { it >= DOUBT } && isUneven()) FloatArray(windows.size * SpeechDetector.WINDOW) else null
-        if (sound != null) windows.forEachIndexed { i, window -> window.copyInto(sound, i * SpeechDetector.WINDOW) }
+        if (!isDoubtful || !isUneven()) {
+            windows.clear()
+            chances.clear()
+            return null
+        }
+        val sound = FloatArray(windows.size * SpeechDetector.WINDOW)
+        windows.forEachIndexed { i, window -> window.copyInto(sound, i * SpeechDetector.WINDOW) }
         drop()
         return sound
     }
@@ -53,6 +61,9 @@ internal class Unheard {
         /** Most speech that the detector missed had more; a street, into which the model wrote whole sentences, 0.16 and 0.22. */
         private const val DOUBT = 0.3f
         private const val LOUDER_DB = 10.0
+
+        /** So much is kept before something may be speech, 5 s: more silence would hide that the speech is louder. */
+        private val LEAD = Pieces.MAX / 4
 
         /** The power of sound that is as good as none: -80 dB. */
         private const val SILENT = 1e-8

@@ -271,6 +271,115 @@ class OwnSpeechTest {
         assertEquals(1, told.count { it.startsWith("failed") })
     }
 
+    // ------------------------------------------------------------------ a pause to think (#1283)
+
+    /** 0.1 s at a time, as the microphone gives it. */
+    private fun Listening.hear(sound: FloatArray) {
+        for (at in sound.indices step 1600) say(sound.copyOfRange(at, minOf(at + 1600, sound.size)))
+    }
+
+    /** How long a listening goes on in [sound], in ms, which is there without end. */
+    private fun Listening.endsAfter(sound: FloatArray): Int {
+        var ms = 0
+        while ("Silence" !in told && ms < 60_000) {
+            say(sound)
+            ms += sound.size / 16
+        }
+        return ms
+    }
+
+    private fun each(what: (OwnModel) -> Unit) {
+        for (model in listOf(afterPause, live)) {
+            told.clear()
+            loader.pieces.clear()
+            loader.sure = 0.9f
+            loader.textAfter = 0
+            what(model)
+        }
+    }
+
+    @Test
+    fun `a sentence after a pause of up to fourteen seconds is written`() = each { model ->
+        for (pause in listOf(4_000, 8_000, 14_000)) {
+            told.clear()
+            val listening = listen(model)
+            listening.hear(Sound.room(1000) + Sound.speech(1000) + Sound.room(pause) + Sound.speech(1000) + Sound.room(1500))
+            assertEquals("${model.kind} $pause $told", 2, told.count { it.startsWith("final") })
+            assertFalse("${model.kind} $pause", "Silence" in told)
+            listening.cancel()
+            worker.run()
+        }
+    }
+
+    @Test
+    fun `silence alone ends the listening after fifteen seconds`() = each { model ->
+        assertEquals("${model.kind}", 15_000.0, listen(model).endsAfter(Sound.room(100)).toDouble(), 200.0)
+    }
+
+    @Test
+    fun `a sentence that has just begun when the end is due is heard, though the detector is late`() = each { model ->
+        for (before in listOf(200, 500, 1_000)) {
+            told.clear()
+            loader.textAfter = 15
+            val listening = listen(model)
+            listening.hear(Sound.room(15_000 - before))
+            loader.sure = 0.2f
+            listening.hear(Sound.speech(1500))
+            assertFalse("${model.kind} $before", "Silence" in told)
+            loader.sure = 0.9f
+            listening.hear(Sound.speech(1000) + Sound.room(1500))
+            assertEquals("${model.kind} $before $told", 1, told.count { it.startsWith("final") })
+            assertFalse("${model.kind} $before", "Silence" in told)
+            listening.cancel()
+            worker.run()
+        }
+    }
+
+    @Test
+    fun `a door, or a fan that starts, holds the end back for two seconds at most`() = each { model ->
+        for (noise in listOf(300, 30_000)) {
+            told.clear()
+            loader.textAfter = Int.MAX_VALUE
+            loader.sure = 0.2f
+            val listening = listen(model)
+            listening.hear(Sound.room(14_800))
+            var ms = 14_800
+            while ("Silence" !in told && ms < 60_000) {
+                listening.say(if (ms < 14_800 + noise) Sound.speech(100) else Sound.room(100))
+                ms += 100
+            }
+            assertTrue("${model.kind} $noise: $ms", ms in 15_000..17_200)
+            listening.cancel()
+            worker.run()
+        }
+    }
+
+    @Test
+    fun `a microphone that gives only zeros is told after five seconds`() = each { model ->
+        assertEquals("${model.kind}", 5_000.0, listen(model).endsAfter(Sound.silence(100)).toDouble(), 200.0)
+    }
+
+    @Test
+    fun `a thin sentence is asked about after five seconds of silence, and the listening goes on`() {
+        doubt()
+        val listening = listen(afterPause)
+        listening.hear(Sound.room(1000) + Sound.speech(1500) + Sound.room(4800))
+        assertTold()
+        listening.hear(Sound.room(400))
+        assertTold("Began", "final call me that again")
+        loader.sure = 0.9f
+        listening.hear(Sound.room(4000) + Sound.speech(1000) + Sound.room(1000))
+        assertTold("Began", "final call me that again", "Began", "final piece 2")
+    }
+
+    @Test
+    fun `a thin sentence after a long silence is asked about too`() {
+        doubt()
+        val listening = listen(afterPause)
+        listening.hear(Sound.room(12_000) + Sound.speech(1500) + Sound.room(5300))
+        assertTold("Began", "final call me that again")
+    }
+
     // ------------------------------------------------------------------ speech that the detector is not sure of (#1276)
 
     /** The detector is in doubt about all loud sound, and the model would understand it. */
