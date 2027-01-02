@@ -42,9 +42,13 @@ fun interface HttpClient {
  * [HttpClient] over HttpURLConnection, https only (#327). Redirects are followed here, not by the
  * connection, so each hop is checked: it must stay on https, and the Hugging Face token ([token]) goes
  * only to huggingface.co itself, never to the file storage a download is sent on to. With
- * [sameHostOnly] (the language packs, #945) a redirect to another host is refused.
+ * [sameHostOnly] (the language packs, #945) a redirect to another host is refused, but for [exception].
  */
-class HttpsClient(private val token: () -> String? = { null }, private val sameHostOnly: Boolean = false) : HttpClient {
+class HttpsClient(
+    private val token: () -> String? = { null },
+    private val sameHostOnly: Boolean = false,
+    private val exception: Https.Redirect? = null,
+) : HttpClient {
     override fun open(request: HttpRequest): HttpResponse {
         var url = request.url
         repeat(MAX_REDIRECTS + 1) {
@@ -62,7 +66,7 @@ class HttpsClient(private val token: () -> String? = { null }, private val sameH
             if (code in REDIRECTS) {
                 val location = conn.getHeaderField("Location") ?: throw IOException("redirect without a location")
                 conn.disconnect()
-                url = Https.redirect(target, location, sameHostOnly)
+                url = Https.redirect(target, location, sameHostOnly, exception)
                 return@repeat
             }
             val headers = conn.headerFields.filterKeys { it != null }
@@ -101,14 +105,28 @@ object Https {
         return parsed
     }
 
+    /** A redirect that may leave its host (#1040): from an address that is [folder] and a file name, to exactly the host [to]. */
+    class Redirect(private val folder: String, private val to: String) {
+        internal fun allows(from: URL, next: URL): Boolean {
+            val file = from.toString().removePrefix(folder)
+            return from.toString().startsWith(folder) && FILE_NAME.matches(file) &&
+                next.host.equals(to, ignoreCase = true) && port(next) == HTTPS_PORT && next.userInfo == null
+        }
+
+        private companion object {
+            val FILE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]*")
+            const val HTTPS_PORT = 443
+        }
+    }
+
     /**
      * The address a redirect from [from] to [location] leads to, or an [IOException] when it is not an
-     * https link or, with [sameHostOnly], on another host or port.
+     * https link or, with [sameHostOnly], on another host or port and not what [exception] allows.
      */
-    fun redirect(from: URL, location: String, sameHostOnly: Boolean): String {
+    fun redirect(from: URL, location: String, sameHostOnly: Boolean, exception: Redirect? = null): String {
         val next = checked(URL(from, location).toString())
         val sameHost = next.host.equals(from.host, ignoreCase = true) && port(next) == port(from)
-        if (sameHostOnly && !sameHost) throw IOException("a redirect to another host")
+        if (sameHostOnly && !sameHost && exception?.allows(from, next) != true) throw IOException("a redirect to another host")
         return next.toString()
     }
 

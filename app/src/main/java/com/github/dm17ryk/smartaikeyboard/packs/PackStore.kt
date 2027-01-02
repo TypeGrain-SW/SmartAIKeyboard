@@ -95,7 +95,7 @@ sealed interface InstallAnswer {
  */
 class PackStore(
     private val dir: File,
-    /** Must take https only, and no redirect to another host. */
+    /** Must take https only, and no redirect to another host but that of the spare address. */
     private val client: HttpClient,
     /** The catalogue's address; its signature is at the same one with [SIGNATURE_SUFFIX]. Empty: off. */
     private val catalogAddress: String,
@@ -113,9 +113,11 @@ class PackStore(
      * that the install is cancelled. The pack is installed whether the words could be compiled or not.
      */
     private val prepare: (PackSource, cancelled: () -> Boolean) -> Unit = { _, _ -> },
+    /** Another address of the catalogue, asked only when [catalogAddress] does not answer (#1040). Empty: none. */
+    private val spareAddress: String = "",
 ) {
-    /** Ends the work in progress with [failure]. */
-    private class Stop(val failure: PackFailure) : Exception()
+    /** Ends the work in progress with [failure]; [noAnswer]: the server could not be reached, or said that it cannot answer now. */
+    private class Stop(val failure: PackFailure, val noAnswer: Boolean = failure == PackFailure.NETWORK) : Exception()
 
     /** Ends a download because the network rule now says wait. */
     private class Wait(val decision: NetworkRule.Decision) : Exception()
@@ -141,12 +143,19 @@ class PackStore(
         }
     }
 
-    /** Fetches the catalogue, checks its signature and serial, and keeps the serial. */
+    /**
+     * Fetches the catalogue, checks its signature and serial, and keeps the serial. The spare address is asked for both
+     * files when the main one does not answer for one of them; what is refused from the main one is not asked for again.
+     */
     fun fetchCatalog(): CatalogAnswer {
         if (catalogAddress.isEmpty()) return CatalogAnswer.Off
         return try {
-            val signature = fetch(catalogAddress + SIGNATURE_SUFFIX, MAX_SIGNATURE_BYTES)
-            val catalog = fetch(catalogAddress, PackCatalog.MAX_BYTES)
+            val (signature, catalog) = try {
+                fetchPair(catalogAddress)
+            } catch (e: Stop) {
+                if (!e.noAnswer || spareAddress.isEmpty()) throw e
+                fetchPair(spareAddress)
+            }
             work.withLock {
                 val last = lastSerial()
                 val result = readCatalog(catalog.inputStream(), signature.inputStream(), last)
@@ -446,6 +455,10 @@ class PackStore(
         network().takeIf { it != NetworkRule.Decision.GO }?.let { throw Wait(it) }
     }
 
+    /** The signature and the catalogue at [address], always both from one place. */
+    private fun fetchPair(address: String): Pair<ByteArray, ByteArray> =
+        fetch(address + SIGNATURE_SUFFIX, MAX_SIGNATURE_BYTES) to fetch(address, PackCatalog.MAX_BYTES)
+
     private fun fetch(address: String, limit: Int): ByteArray = online {
         open(address).use { LanguageManifest.readAtMost(it.body, limit) }
     } ?: throw Stop(PackFailure.SERVER)
@@ -454,7 +467,7 @@ class PackStore(
         val response = online { client.open(HttpRequest(address)) }
         if (response.code == HTTP_OK) return response
         response.close()
-        throw Stop(PackFailure.SERVER)
+        throw Stop(PackFailure.SERVER, noAnswer = response.code >= HTTP_SERVER_ERROR)
     }
 
     /** Downloads [entry]'s zip to [zip] from the first of its addresses that gives the right file. */
@@ -625,6 +638,7 @@ class PackStore(
         private const val HTTP_PARTIAL = 206
         private const val HTTP_NO_RANGE = 416
         private const val KEPT = "catalog.json"
+        private const val HTTP_SERVER_ERROR = 500
         private val VERSION = Regex("[1-9][0-9]{0,9}")
     }
 }
