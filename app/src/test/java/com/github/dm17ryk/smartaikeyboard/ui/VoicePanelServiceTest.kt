@@ -10,6 +10,9 @@ import android.view.inputmethod.EditorInfo
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.TestPacks
+import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.ime.Tools
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
@@ -338,6 +341,41 @@ class VoicePanelServiceTest {
         idle()
         assertFalse(shown().toString(), app.getString(R.string.voice_use_own) in shown())
         assertTrue(shown().toString(), app.getString(R.string.voice_open_settings) in shown())
+    }
+
+    /** Ukrainian comes from a language pack (#945), and only the light model knows it (#1001). */
+    @Test
+    fun `a Ukrainian keyboard is offered Typegrain's model, and asks for the microphone for it`() {
+        val models = FakeSpeechModels()
+        OwnVoice.use(models)
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Installed()
+        models.offers[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = 40_000_000
+        allow()
+        keyboard.close()
+        TestPacks.install(app, "uk")
+        LanguagePacks.reset() // the keyboard before may have looked for packs meanwhile
+        try {
+            assertTrue(KeyboardLanguages(app).setOn("uk", true))
+            keyboard = KeyboardHarness(Look.LIGHT)
+            keyboard.start("uk")
+            keyboard.service.speechService = { speech }
+            speech.present -= SpeechSource.DEFAULT
+            keyboard.useTool(Tool.VOICE)
+            answer(SpeechLanguages())
+            assertTrue(shown().toString(), app.getString(R.string.voice_no_language, "Ukrainian") in shown())
+            assertTrue("not the one that does not know it", app.getString(R.string.voice_own_offer, "40 MB") in shown())
+            models.states[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = SpeechModels.State.Installed()
+            speech.setup = "own"
+            VoicePrefs(app).ownEngine = true
+            keyboard.service.voice.start()
+            idle()
+            tapText(app.getString(R.string.voice_allow))
+            val page = shadowOf(app).nextStartedActivity
+            assertEquals(SettingsPage.VOICE_CONSENT.name, page.getStringExtra(SettingsActivity.EXTRA_PAGE))
+            assertTrue("about Typegrain's own", page.getBooleanExtra(SettingsActivity.EXTRA_OWN_VOICE, false))
+        } finally {
+            TestPacks.clear(app)
+        }
     }
 
     @Test

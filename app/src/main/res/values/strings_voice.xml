@@ -91,10 +91,10 @@
     <string name="voice_own_unfit">Typegrain\'s models are not available on this phone. This phone\'s speech recognition is used.</string>
     <string name="voice_models_section">Typegrain\'s models</string>
     <string name="voice_model_ru_en">Russian and English, more accurate</string>
-    <string name="voice_model_ru_en_light">Russian and English, smaller and faster</string>
+    <string name="voice_model_ru_en_light">Russian, Ukrainian and English, smaller and faster</string>
     <string name="voice_model_he">Hebrew (beta)</string>
     <string name="voice_model_ru_en_does">Writes after each pause, with punctuation. Larger, and needs more memory.</string>
-    <string name="voice_model_ru_en_light_does">Shows the words while you speak, with punctuation; on a slow phone it writes after each pause. Makes a few more mistakes. If you have both models, the more accurate one is used.</string>
+    <string name="voice_model_ru_en_light_does">Shows the words while you speak, with punctuation; on a slow phone it writes after each pause. Makes a few more mistakes. If you have both models, the more accurate one is used for Russian and English.</string>
     <string name="voice_model_he_does">Shows the words while you speak, with punctuation; on a slow phone it writes after each pause. It still makes many mistakes.</string>
     <!-- %1$s: a size ("248 MB"). -->
     <string name="voice_model_will_take">It will take %1$s on the phone</string>

@@ -49,7 +49,7 @@ MODELS = [
                   'license': 'MIT', 'author': 'SberDevices', 'memoryMb': 460, 'phoneMb': 3000,
                   'live': False, 'punctuation': True, 'sparing': False},
     },
-    tiny('TINY', 'tinyasr-en-ru-uk', 'TinyASR', ['ru', 'en'], 90, False),
+    tiny('TINY', 'tinyasr-en-ru-uk', 'TinyASR', ['ru', 'en', 'uk'], 90, False),
     tiny('TINY_HEBREW', 'tinyasr-he', 'TinyASR Hebrew', ['he'], 125, True),
 ]
 

@@ -10,6 +10,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.TestPacks
 import com.github.dm17ryk.smartaikeyboard.screenshots.descendants
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.voice.AndroidSpeechService
@@ -314,6 +316,38 @@ class VoicePageTest {
         assertEquals(ModelFiles.TINY, OwnVoice.modelFor(app, "en-US")?.name)
         models.states[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = State.Absent()
         assertEquals("the one that fits", 40_000_000L, OwnVoice.offerFor(app, "en"))
+    }
+
+    /** The language comes from a pack (#945), its model is the light one (#1001). */
+    @Test
+    fun `a Ukrainian keyboard has the light model, also beside the more accurate one, and its own row`() {
+        prefs.ownEngine = true
+        models.offers[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = 40_000_000
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = State.Installed()
+        for (tag in listOf("uk", "uk-UA")) {
+            assertEquals(40_000_000L, OwnVoice.offerFor(app, tag))
+            assertFalse("the more accurate one does not know it", OwnVoice.listensTo(app, tag))
+        }
+        models.states[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = State.Installed()
+        for (tag in listOf("uk", "uk-UA")) assertEquals(ModelFiles.TINY, OwnVoice.modelFor(app, tag)?.name)
+        assertEquals(ModelFiles.GIGAAM, OwnVoice.modelFor(app, "ru")?.name)
+        TestPacks.install(app, "uk")
+        try {
+            val languages = KeyboardLanguages(app)
+            val names = listOf("en" to "Ukrainian", "ru" to "Украинский", "iw" to "אוקראינית")
+            assertFalse("only what is on", open(SettingsPage.VOICE).shown().any { "Ukrainian:" in it })
+            assertTrue(languages.setOn("uk", true))
+            for ((locale, name) in names) {
+                RuntimeEnvironment.setQualifiers("+$locale")
+                val page = open(SettingsPage.VOICE)
+                speech.questions.last()(SupportAnswer.Languages(SpeechLanguages()))
+                idle()
+                assertTrue("$locale: ${page.shown()}", text(R.string.voice_lang_row, name, text(R.string.voice_lang_own)) in page.shown())
+            }
+        } finally {
+            RuntimeEnvironment.setQualifiers("+en")
+            TestPacks.clear(app)
+        }
     }
 
     @Test

@@ -26,7 +26,7 @@ fun main(args: Array<String>) {
     for (file in files) {
         val language = file.name.take(2)
         val model = when (language) {
-            "ru", "en" -> OwnModel.tiny(File(models, ModelFiles.TINY))
+            "ru", "en", "uk" -> OwnModel.tiny(File(models, ModelFiles.TINY))
             "he" -> OwnModel.tinyHebrew(File(models, ModelFiles.TINY_HEBREW))
             else -> null
         }

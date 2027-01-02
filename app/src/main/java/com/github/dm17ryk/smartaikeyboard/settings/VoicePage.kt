@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.voice.AndroidSpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.MainVoiceTimer
@@ -129,7 +130,9 @@ private fun onlyOnPhoneSwitch(ctx: Context, prefs: VoicePrefs, changed: () -> Un
 /** A line for each keyboard language, with what this phone's recognizers say about it. */
 private class VoiceLanguageRows(private val ctx: Context, private val prefs: VoicePrefs) {
     val view = ctx.column()
-    private val codes = KeyboardLanguage.all(ctx).map { it.id }.distinct()
+
+    /** The app's own languages, and those of the language packs that are on (#945). */
+    private val codes = (KeyboardLanguage.all(ctx) + KeyboardLanguages(ctx).enabled()).map { it.id }.distinct()
     private val lines = codes.associateWith { code ->
         ctx.statusLine(rowText(code, R.string.voice_lang_checking)).also { view.addView(it) }
     }

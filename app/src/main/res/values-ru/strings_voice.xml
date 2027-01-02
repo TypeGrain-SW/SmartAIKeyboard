@@ -80,10 +80,10 @@
     <string name="voice_own_unfit">Модели Typegrain недоступны на этом телефоне. Используется распознавание речи телефона.</string>
     <string name="voice_models_section">Модели Typegrain</string>
     <string name="voice_model_ru_en">Русский и английский, точнее</string>
-    <string name="voice_model_ru_en_light">Русский и английский, меньше и быстрее</string>
+    <string name="voice_model_ru_en_light">Русский, украинский и английский, меньше и быстрее</string>
     <string name="voice_model_he">Иврит (бета)</string>
     <string name="voice_model_ru_en_does">Пишет после каждой паузы, со знаками препинания. Занимает больше места и памяти.</string>
-    <string name="voice_model_ru_en_light_does">Показывает слова, пока вы говорите, и ставит знаки препинания; на медленном телефоне пишет после каждой паузы. Ошибок немного больше. Если у вас есть обе модели, используется более точная.</string>
+    <string name="voice_model_ru_en_light_does">Показывает слова, пока вы говорите, и ставит знаки препинания; на медленном телефоне пишет после каждой паузы. Ошибок немного больше. Если у вас есть обе модели, для русского и английского используется более точная.</string>
     <string name="voice_model_he_does">Показывает слова, пока вы говорите, и ставит знаки препинания; на медленном телефоне пишет после каждой паузы. Ошибок пока много.</string>
     <string name="voice_model_will_take">На телефоне займёт %1$s</string>
     <string name="voice_model_takes">Занимает на телефоне %1$s</string>

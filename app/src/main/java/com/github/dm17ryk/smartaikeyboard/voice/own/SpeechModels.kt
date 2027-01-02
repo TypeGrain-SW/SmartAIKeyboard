@@ -54,9 +54,9 @@ class SpeechModel internal constructor(
             OwnModel.GIGAAM_MEMORY_MB, OwnModel.GIGAAM_PHONE_MB,
         )
 
-        /** TinyASR (#1198): a fifth of the memory and a sixth of the size, and 5.3 instead of 3.3 % wrong words in Russian. Its Ukrainian was not measured, so it is not offered (#1001). */
+        /** TinyASR (#1198): a fifth of the memory and a sixth of the size, and 5.3 instead of 3.3 % wrong words in Russian; 5.6 % in Ukrainian, which only it has (#1001). */
         val RUSSIAN_ENGLISH_LIGHT = own(
-            "RUSSIAN_ENGLISH_LIGHT", ModelFiles.TINY, SpeechEntry.Engine.TINYASR, listOf("ru", "en"),
+            "RUSSIAN_ENGLISH_LIGHT", ModelFiles.TINY, SpeechEntry.Engine.TINYASR, listOf("ru", "en", "uk"),
             OwnModel.TINY_MEMORY_MB, OwnModel.TINY_PHONE_MB,
         )
 
