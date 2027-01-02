@@ -771,7 +771,7 @@ class DynamicKeyboardView(
     /** The capital and small letters of the keyboard's language, never of the phone's (#1100): set before the page is built. */
     var casing: Casing = Casing.PLAIN
     private fun toUpper(s: String) = casing.upper(s)
-    private fun toLower(s: String) = casing.lower(s)
+    private fun toLower(s: String) = casing.small(s)
     /** Whether the shown page has letter case; symbol pages keep π, θ and µ as written. */
     private var cased = true
     /**
@@ -1823,12 +1823,24 @@ class DynamicKeyboardView(
     }
 
     /** The half-space beside the space bar (#1291): typed like a letter of the word, so it goes the way of the letters. */
+    @SuppressLint("ClickableViewAccessibility")
     private fun addHalfSpace(parent: LinearLayout, halfGap: Int) {
         val type = { onKey(KeyEvent(text = ScriptMarks.HALF_SPACE)) }
         val b = iconButton(SpecialKey.HALF_SPACE, style.theme.letter, KeySound.LETTER).apply {
             setKeyIcon(R.drawable.ic_key_half_space)
             contentDescription = context.getString(R.string.key_name_half_space)
+            // TalkBack and Switch Access click; a finger's touches all go to the touch listener below.
             setOnClickListener { type() }
+        }
+        // Typed on the release itself, wherever the finger is then, as a letter: a click is lost when the finger slides off
+        // the key, and comes as a later message, which the next letter may overtake.
+        b.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { v.isPressed = true; onKeyDown?.invoke(ScriptMarks.HALF_SPACE) }
+                MotionEvent.ACTION_UP -> { v.isPressed = false; type() }
+                MotionEvent.ACTION_CANCEL -> v.isPressed = false
+            }
+            true
         }
         parent.addView(b, fixedLp(PUNCT_KEY_DP, halfGap, halfGap))
         specialIconButtons[SpecialKey.HALF_SPACE] = b

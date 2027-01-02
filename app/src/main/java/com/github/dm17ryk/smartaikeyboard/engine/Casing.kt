@@ -13,7 +13,10 @@ import java.util.Locale
 class Casing private constructor(private val locale: Locale, private val arabic: ArabicLetters? = null) {
     private val plain: Boolean get() = locale === Locale.ROOT && arabic == null
 
-    /** [word] in small letters; in Arabic script, which has none, as its language's own keys write it, without vowel marks (#1291). */
+    /**
+     * What [word] is looked up and compared by: in small letters, and in Arabic script, which has none, as its language's
+     * own keys write it, without vowel marks (#1291). Never for a text that goes into the field: that is [small].
+     */
     fun lower(word: String): String = word.lowercase(locale).let { arabic?.fold(it) ?: it }
 
     /** Whether i and ı are two letters here. */
@@ -22,9 +25,16 @@ class Casing private constructor(private val locale: Locale, private val arabic:
     /** [lower] where [plainLower], the same by the plain rules, is at hand: nothing new is made where those are right. */
     fun lower(word: String, plainLower: String): String = if (plain) plainLower else lower(word)
 
+    /** [text] in small letters and nothing else changed, for a text the user gets to see: every mark and letter code stays. */
+    fun small(text: String): String = text.lowercase(locale)
+
+    /** The small letter of [letter], for a text as [small]. */
+    fun small(letter: Char): Char = if (letter == 'I' && dotted) 'ı' else letter.lowercaseChar()
+
     fun upper(word: String): String = word.uppercase(locale)
 
-    fun lower(letter: Char): Char = if (letter == 'I' && dotted) 'ı' else letter.lowercaseChar().let { arabic?.own(it) ?: it }
+    /** [lower] of one letter. */
+    fun lower(letter: Char): Char = small(letter).let { arabic?.own(it) ?: it }
 
     fun upper(letter: Char): Char = if (letter == 'i' && dotted) 'İ' else letter.uppercaseChar()
 
@@ -74,9 +84,12 @@ class ArabicLetters private constructor(private val yeh: Char, private val kaf: 
         else -> c
     }
 
-    /** [word] without its vowel marks and tatweel, in this language's codes; the same object when nothing changes. */
+    /**
+     * [word] without its vowel marks and tatweel, in this language's codes; the same object when nothing changes. Marks alone
+     * ([isOnlyMarks]) stay as they are: a key is never empty, since an empty one is the start of every word.
+     */
     fun fold(word: String): String {
-        if (word.none { isOptional(it) || own(it) != it }) return word
+        if (word.none { isOptional(it) || own(it) != it } || isOnlyMarks(word)) return word
         return buildString(word.length) { for (c in word) if (!isOptional(c)) append(own(c)) }
     }
 
@@ -93,5 +106,11 @@ class ArabicLetters private constructor(private val yeh: Char, private val kaf: 
 
         /** What a word may have or lack and still be the same word. */
         private fun isOptional(c: Char): Boolean = isVowelMark(c) || c == TATWEEL
+
+        /**
+         * Whether [word] is tatweel and vowel marks with no letter: a tatweel alone is written as a dash ("القاهرة ـ مصر").
+         * That is no word: never corrected, joined, learned or counted.
+         */
+        fun isOnlyMarks(word: String): Boolean = word.isNotEmpty() && word.all(::isOptional)
     }
 }

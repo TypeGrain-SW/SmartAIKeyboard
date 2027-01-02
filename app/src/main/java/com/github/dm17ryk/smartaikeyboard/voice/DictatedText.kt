@@ -115,7 +115,7 @@ object DictatedText {
         val written = when {
             starts -> word.replaceFirstChar(field.casing::title)
             // Every utterance starts with a capital, also one that goes on in the middle of a sentence.
-            lowers(word, lastWord(before + lead), field, words) -> word.replaceFirstChar(field.casing::lower)
+            lowers(word, lastWord(before + lead), field, words) -> word.replaceFirstChar { field.casing.small(it) }
             else -> return text
         }
         return text.replaceRange(first.range, written)
@@ -127,7 +127,7 @@ object DictatedText {
         if (word.length == 1 || word.startsWith("I'") || word.startsWith("I’")) return word.lowercase() in SMALL_ONE_LETTER
         val rest = word.drop(1)
         val small = field.casing.lower(word)
-        return rest == field.casing.lower(rest) && words.name(small, previous) == null && words.ordinary(small)
+        return rest == field.casing.small(rest) && words.name(small, previous) == null && words.ordinary(small)
     }
 
     private fun lastWord(before: String): String? {

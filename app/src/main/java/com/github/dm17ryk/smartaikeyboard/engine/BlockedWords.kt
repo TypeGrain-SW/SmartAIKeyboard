@@ -255,7 +255,7 @@ class BlockedWords private constructor(
         fun problem(word: String): Problem? = problemWithKey(key(word))
 
         private fun problemWithKey(key: String): Problem? = when {
-            key.none(Char::isLetterOrDigit) -> Problem.NO_LETTERS
+            key.none(Char::isLetterOrDigit) || ArabicLetters.isOnlyMarks(key) -> Problem.NO_LETTERS
             key.any { it.isWhitespace() || it.isISOControl() } -> Problem.NOT_ONE_WORD
             key.length > MAX_WORD_LENGTH -> Problem.TOO_LONG
             else -> null

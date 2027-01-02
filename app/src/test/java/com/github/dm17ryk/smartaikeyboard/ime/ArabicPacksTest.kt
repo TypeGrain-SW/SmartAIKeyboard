@@ -146,6 +146,28 @@ class ArabicPacksTest {
     }
 
     @Test
+    fun `a tatweel or a vowel mark typed alone is no word and stays, with its spaces`() {
+        for ((lang, word) in listOf("ar" to "مكتبة", "fa" to "کتاب", "ur" to "کتاب")) {
+            val c = on(lang)
+            for (mark in listOf("\u0640", "\u064E", "\u0640\u064E", "\u0640\u0640")) {
+                val text = "$word $mark $word "
+                assertEquals("$lang $mark", "$word $mark ", typed("$word $mark "))
+                assertEquals("$lang $mark", text, typed(text))
+                session.reset()
+                learner.finish(editor.toString())
+                learner.newField()
+                assertEquals("$lang $mark", emptyList<String>(), c.correct(mark).suggestions.map { it.text })
+                assertNull("$lang $mark", c.tryMerge(listOf(word, mark)))
+                assertFalse("$lang $mark", c.addUserWord(mark))
+                assertEquals("$lang $mark", 0.0, c.personal!!.wordCount(mark) + c.personal!!.wordCount(""), 0.0)
+                assertEquals("$lang $mark", 0.0, c.personal!!.pairCount(mark, word) + c.personal!!.pairCount("", word), 0.0)
+            }
+            assertEquals(lang, emptyList<String>(), c.learnedWords())
+            assertEquals(lang, 0, c.learnedPhrases().size)
+        }
+    }
+
+    @Test
     fun `Delete after lam-alef from its one key takes one letter`() {
         on("ar")
         session.reset()

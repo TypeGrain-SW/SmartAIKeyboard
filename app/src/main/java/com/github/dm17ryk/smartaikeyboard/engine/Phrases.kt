@@ -73,7 +73,7 @@ class Phrases(lines: List<String>, /** That of the phrases' language. */ private
          * first. Used for the user's own phrases before the shipped list. All [lists] are of one language, with its [casing].
          */
         fun complete(lists: List<Phrases>, before: List<String>, typed: String, casing: Casing = Casing.PLAIN): String? {
-            if (typed.isEmpty()) return null
+            if (typed.isEmpty() || ArabicLetters.isOnlyMarks(typed)) return null
             val lower = fold(typed, casing)
             for (k in minOf(before.size, MAX_BEFORE) downTo 0) {
                 if (k == 0 && typed.length < MIN_FIRST) return null
@@ -112,7 +112,7 @@ class Phrases(lines: List<String>, /** That of the phrases' language. */ private
         private fun inWord(c: Char): Boolean = c.isLetter() || c in WORD_INNER || c in WordMarks || ArabicLetters.isVowelMark(c)
 
         /** [word] can be one word of a phrase: letters, and the marks inside words ([inWord]). */
-        fun isWord(word: String): Boolean = word.any { it.isLetter() } && word.all(::inWord)
+        fun isWord(word: String): Boolean = word.any { it.isLetter() } && word.all(::inWord) && !ArabicLetters.isOnlyMarks(word)
 
         fun load(reader: BufferedReader, casing: Casing = Casing.PLAIN): Phrases = Phrases(
             reader.lineSequence().map { it.substringBefore('#').trim() }.filter { it.isNotEmpty() }.toList(),

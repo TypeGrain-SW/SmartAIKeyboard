@@ -263,13 +263,13 @@ class PersonalModel(val lang: String) {
      * how many times they ever did, so it stays at a bound only while that keeps happening.
      */
     fun learnWord(previous: String?, word: String) {
-        if (word.isEmpty() || isBlocked(word)) return
+        if (word.isEmpty() || ArabicLetters.isOnlyMarks(word) || isBlocked(word)) return
         changing {
             setBoldness(boldness * (1 - BOLDNESS_DRIFT))
             val row = rowKey(words, word)
             words.merge(row, 1.0, Double::plus)
             changed(WORD, row)
-            val pair = if (previous != null && !isBlocked(previous)) pairKeysIn(pairs, previous, word).firstOrNull()
+            val pair = if (previous != null && ArabicLetters.isOnlyMarks(previous)) null else if (previous != null && !isBlocked(previous)) pairKeysIn(pairs, previous, word).firstOrNull()
                 ?.let { (a, b) -> pairKey(a, b) } ?: pairKey(previous, word) else null
             if (pair != null) {
                 pairs.merge(pair, 1.0, Double::plus)
@@ -304,7 +304,7 @@ class PersonalModel(val lang: String) {
      * completion: never a typo to make a habit of, nothing is learned from either.
      */
     fun learnFix(typed: String, intended: String) {
-        if (typed.isEmpty() || intended.isEmpty() || typed == intended || isBlocked(typed) || isBlocked(intended)) return
+        if (listOf(typed, intended).any { it.isEmpty() || ArabicLetters.isOnlyMarks(it) } || typed == intended || isBlocked(typed) || isBlocked(intended)) return
         if (isLetterSwap(typed, intended) || isCompletion(typed, intended)) return
         changing {
             // Under the spellings of a row that is there already: one fix is one row however its marks were written.
@@ -472,7 +472,7 @@ class PersonalModel(val lang: String) {
      * how many fields they did.
      */
     fun learnKeptOverCorrection(typed: String): Double {
-        if (typed.isEmpty()) return 0.0
+        if (typed.isEmpty() || ArabicLetters.isOnlyMarks(typed)) return 0.0
         if (isBlocked(typed)) return keptOverCorrectionCount(typed)
         changing {
             val row = rowKey(keptOverCorrection, typed)

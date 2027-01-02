@@ -588,7 +588,7 @@ class LearnedWords {
 
         /** One word: not blank, not too long, no tabs, line breaks or other control characters. */
         fun isValid(normalized: String): Boolean =
-            normalized.isNotEmpty() && normalized.length <= MAX_WORD_LENGTH &&
+            normalized.isNotEmpty() && !ArabicLetters.isOnlyMarks(normalized) && normalized.length <= MAX_WORD_LENGTH &&
                 normalized.none { it.isISOControl() || it.isWhitespace() }
 
         /**

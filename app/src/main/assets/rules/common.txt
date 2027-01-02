@@ -4,9 +4,9 @@
 # Precision before recall: a rule here must not fire on correct text.
 
 # "word ," -> "word,"
-rule space-before space_before high , . ! ? : ;
+rule space-before space_before high , . ! ? : ; ، ؛ ؟ ۔
 # "yes,no" -> "yes, no" (letters on both sides only: not "1,5", not an address)
-rule space-after space_after high , ;
+rule space-after space_after high , ; ، ؛
 # "end.Next" -> "end. Next" (a small letter before, a capital after)
 rule space-after-end space_after_capital high . ! ?
 # "two  spaces" -> "two spaces"

@@ -2206,7 +2206,7 @@ class AutocorrectSession(
      * [casing] is of the language the word is from, which may be another one of the page (#1100).
      */
     private fun withoutNameCapitals(typed: String, committed: String, casing: Casing): String {
-        val lower = casing.lower(committed)
+        val lower = casing.small(committed)
         return if (typed.first().isUpperCase()) lower.replaceFirstChar(casing::upper) else lower
     }
 
@@ -2562,7 +2562,7 @@ class AutocorrectSession(
 
     /** [hasUncheckedMark] for the language [word] is typed in; while its dictionary loads, for any on the phone. */
     private fun hasUncheckedMark(word: String): Boolean =
-        word.any(::isMark) && hasUncheckedMark(word, corrector()?.letterMarks ?: WordMarks.letters)
+        (word.any(::isMark) || ArabicLetters.isOnlyMarks(word)) && hasUncheckedMark(word, corrector()?.letterMarks ?: WordMarks.letters)
 
     /** Why a word was committed without the corrector looking at it (the debug log's `why`, #245). */
     private fun whyUnchecked(typed: String, emoticon: Boolean, address: Boolean, cut: Boolean): String = when {
@@ -2857,9 +2857,10 @@ class AutocorrectSession(
         /**
          * Whether [word] has a mark that keeps it as typed: any but one of [letterMarks] between two letters
          * ("col·legi", #994). A "·" alone, or at an end of the word, is no letter of it. The vowel marks of Arabic script
-         * keep nothing as typed: the word is looked up without them ([ArabicLetters], #1291).
+         * keep nothing as typed: the word is looked up without them ([ArabicLetters], #1291). With no letter at all they are
+         * no word, as a tatweel typed for a dash ([ArabicLetters.isOnlyMarks]).
          */
-        internal fun hasUncheckedMark(word: String, letterMarks: String): Boolean = word.indices.any { i ->
+        internal fun hasUncheckedMark(word: String, letterMarks: String): Boolean = ArabicLetters.isOnlyMarks(word) || word.indices.any { i ->
             isMark(word[i]) && !ArabicLetters.isVowelMark(word[i]) &&
                 !(word[i] in letterMarks && word.getOrNull(i - 1)?.let(::isLetterOrVowel) == true && word.getOrNull(i + 1)?.isLetter() == true)
         }

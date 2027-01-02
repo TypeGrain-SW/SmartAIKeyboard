@@ -56,7 +56,7 @@ internal class UndoMenu(val field: FieldState?, redo: Boolean, paste: Boolean, f
 
     /** Change only cased letters. Leading quotes, uncased scripts and combining marks stay in place. */
     fun nextCase(): String {
-        val lower = casing.lower(text)
+        val lower = casing.small(text)
         val upper = casing.upper(text)
         if (text == upper) return lower
         // Step by code point: letters such as Deseret or Adlam are two chars each. A lower-case letter

@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.engine.Casing
 import com.github.dm17ryk.smartaikeyboard.ime.UndoItem.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,6 +59,18 @@ class UndoMenuTest {
             assertEquals(lower, menu(upper).nextCase())
         }
         assertEquals("«Hello there»", menu("«hello there»", 0, 13).nextCase())
+    }
+
+    /** What Case puts into the field has every vowel mark, tatweel and letter code of the text (#1291). */
+    @Test
+    fun caseCycleLeavesArabicScriptAsItIs() {
+        val arabic = "كِتَابٌ کی ك ي ہ كتـاب"
+        for (lang in listOf("ar", "fa", "ur")) {
+            fun next(text: String) = UndoMenu(FieldState(text, 0, text.length), redo = false, paste = false, fix = false, casing = Casing.of(lang)).nextCase()
+            assertEquals(lang, "HELLO $arabic", next("Hello $arabic"))
+            assertEquals(lang, "hello $arabic", next("HELLO $arabic"))
+            assertEquals(lang, "Hello $arabic", next("hello $arabic"))
+        }
     }
 
     @Test
