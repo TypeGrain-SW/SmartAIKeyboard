@@ -2771,7 +2771,7 @@ class AutocorrectSession(
         private fun isLatin(c: Char): Boolean = c.isLetter() && UnicodeScript.of(c.code) == UnicodeScript.LATIN
 
         /** Dashes typed where a word's hyphen belongs: figure, en and em dash, horizontal bar, minus. */
-        private const val WRONG_DASHES = "‒–—―−"
+        internal const val WRONG_DASHES = "‒–—―−"
         /** Words kept for the late check (#641): the seconds a dictionary loads, and few enough to check at once. */
         private const val MAX_WAITING = 20
         /** Characters read for the marks and spaces after each of them. */
@@ -2788,7 +2788,7 @@ class AutocorrectSession(
         /** At most this many tokens are joined into one word. */
         private const val MAX_MERGED = 3
         /** The typewriter apostrophe and the typographic one. */
-        private const val APOSTROPHES = "'’"
+        internal const val APOSTROPHES = "'’"
         private val HEBREW_LETTERS = 'א'..'ת'
         private const val PERIOD = "."
         private const val SLASH = "/"

@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import com.github.dm17ryk.smartaikeyboard.AppSources
+import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,7 +54,7 @@ class UnseenTextTest {
         assertEquals("*******", shown("word", word("secrets", null), began = "secret")["typed"])
         assertEquals("******", shown("cursor_word", listOf("word" to "secret", "context" to null, "shown" to listOf("secret")))["word"])
         // Nor is it taken for a typed one after that.
-        unseen.finished("secrets", "secrets", began = "secret")
+        unseen.finished("secrets", "secrets")
         assertEquals("*******", shown("word", word("dog", "secrets"))["context"])
     }
 
@@ -104,7 +106,7 @@ class UnseenTextTest {
     @Test
     fun `text pasted into a field opened empty is stars, also where the field is logged`() {
         unseen.fieldStarted(watches = true) { false }
-        unseen.finished("My", "My", began = null)
+        shown("word", word("My", null))
         assertEquals("My ******, My do", unseen.text("My secret, My do", "do", null))
         assertEquals("nor one joined with it", "My *********", unseen.text("My secretdog", "secretdog", "secret"))
         assertEquals("******", shown("cursor_word", listOf("word" to "secret", "context" to "My"))["word"])
@@ -118,16 +120,106 @@ class UnseenTextTest {
     @Test
     fun `two words typed here and joined are typed`() {
         unseen.fieldStarted(watches = true) { false }
-        unseen.finished("foot", "foot", began = null)
-        unseen.finished("foot ball", "football", began = null)
+        shown("word", word("foot", null))
+        shown("merge", listOf("parts" to listOf("foot", "ball"), "merged" to "football"))
+        unseen.finished("foot ball", "football")
         assertEquals("football", unseen.text("football", "", null))
+    }
+
+    /** An event that holds [OLD], a word that was in the field before, as [typing] says also [NEW], the word being typed, or just finished. */
+    private class Told(val event: String, vararg val fields: Pair<String, Any?>, val typing: Boolean = false)
+
+    private val ofOlderWords = listOf(
+        Told("word", "typed" to OLD, "context" to OLD, "committed" to "$OLD-x", "late" to "fixed"),
+        Told("pick_up", "word" to OLD, "undone" to false),
+        Told("cursor_word", "word" to OLD, "context" to OLD, "shown" to listOf("${OLD}s", OLD)),
+        Told("cursor_pick", "typed" to OLD, "picked" to "${OLD}s"),
+        Told("recheck", "typed" to OLD, "committed" to "${OLD}s", "next" to NEW, "context" to OLD, "made" to true),
+        Told("recheck", "typed" to OLD, "committed" to "${OLD}s", "made" to false),
+        Told("split_back", "typed" to OLD, "split" to "sec ret", "next" to NEW, "context" to OLD, "made" to true),
+        Told("split_back", "typed" to OLD, "split" to "sec ret", "next" to NEW, "context" to null, "made" to false),
+        Told("undo", "committed" to "${OLD}s", "restored" to OLD, "learnsIfKept" to OLD),
+        Told("undo", "committed" to "sec ret $NEW", "restored" to "$NEW $OLD", "learnsIfKept" to OLD),
+        Told("undo_kept", "restored" to OLD, "learned" to OLD),
+        Told("learn_undo", "restored" to OLD, "learned" to OLD),
+        Told("learn_revert", "typed" to OLD, "corrected" to "${OLD}s"),
+        Told("learn_fix", "typed" to OLD, "committed" to "${OLD}s", "final" to OLD),
+        Told("learn_word", "word" to OLD),
+        Told("learn_capital", "word" to OLD),
+        Told("merge", "parts" to listOf(OLD, NEW), "merged" to "$OLD$NEW", "context" to OLD, typing = true),
+        Told("merge", "parts" to listOf(OLD, "12"), "merged" to "${OLD}12", typing = true),
+        Told("dash_join", "typed" to "$OLD\u2013$NEW", "joined" to "$OLD-$NEW", typing = true),
+        Told("dash_join", "typed" to "$OLD\u201312", "joined" to "$OLD-12", typing = true),
+        Told("contraction", "typed" to "$OLD'$NEW", "committed" to "$OLD'$NEW", typing = true),
+        Told("contraction", "typed" to "$OLD'", "committed" to "${OLD}s'", typing = true),
+        Told("an event to come", "typed" to OLD, "committed" to OLD),
+    )
+
+    private val ofTheWordTyped = listOf(
+        Told("word", "typed" to OLD, "unmixed" to OLD, "committed" to OLD, "candidates" to listOf(listOf(OLD, "KNOWN", 1.0))),
+        Told("suggest", "word" to OLD, "shown" to listOf(OLD), "auto" to OLD, "phrase" to OLD),
+        Told("pick", "typed" to OLD, "picked" to OLD),
+        Told("phrase", "typed" to OLD, "phrase" to OLD),
+        Told("emoji", "typed" to OLD, "emoji" to "x"),
+        Told("emoji_code", "typed" to OLD, "emoji" to "x"),
+    )
+
+    /** Where the log would tell the word that was not typed: in [told] itself, or in the text after it. */
+    private fun leaks(told: Told, began: String?): List<String> {
+        val log = unseen.shown(told.event, told.fields.toList(), began).toString()
+        // The learner's journal tells of the change as well.
+        unseen.finished(OLD, "sec ret")
+        val text = unseen.text("$OLD sec ret ${OLD}s $OLD$NEW", "", null).toString()
+        if (told.fields.any { it.first == "next" }) assertTrue("${told.event}: $log", "(next, $NEW)" in log)
+        return listOfNotNull("${told.event} $log".takeIf { "sec" in log }, "text after ${told.event}: $text".takeIf { "sec" in text })
+    }
+
+    @Test
+    fun `a pasted word is in no event, and in no text after it`() {
+        val leaks = (ofOlderWords + ofTheWordTyped).flatMap { told ->
+            unseen.fieldStarted(watches = true) { false }
+            unseen.fieldStarted(watches = true) { false } // what was typed before is forgotten
+            if (!told.typing) shown("word", word(NEW, null))
+            leaks(told, began = OLD.takeIf { told in ofTheWordTyped })
+        }
+        assertEquals("", leaks.joinToString("\n"))
+    }
+
+    @Test
+    fun `a word typed by hand is in every event`() {
+        for (told in ofOlderWords) {
+            unseen.fieldStarted(watches = true) { false }
+            shown("word", word(OLD, null))
+            if (!told.typing) shown("word", word(NEW, null))
+            assertEquals(told.event, told.fields.toList(), unseen.shown(told.event, told.fields.toList(), null))
+        }
+        for (told in ofTheWordTyped) {
+            unseen.fieldStarted(watches = true) { false }
+            unseen.fieldStarted(watches = true) { false }
+            assertEquals(told.event, told.fields.toList(), unseen.shown(told.event, told.fields.toList(), null))
+        }
+    }
+
+    /** A new event belongs into one of the lists above, or here when it holds no word. */
+    @Test
+    fun `every event of the keyboard is looked at`() {
+        val wordless = setOf(
+            "address_dropped", "colon_unglue", "corrector_ready", "emoticon", "learn_pick_skipped", "punct_glue", "space_after_punct", "word_deferred",
+            "name_lowered", "address_kept",
+        )
+        val call = Regex("""\b(?:trace|logEvent|unseen\.shown)\(\s*(?:if \(\w+\) "(\w+)" else )?"(\w+)"""")
+        val events = AppSources.files().filter { it.name in setOf("AutocorrectSession.kt", "FinalEditLearner.kt", "LlmKeyboardService.kt") }
+            .flatMap { file -> call.findAll(file.readText()).flatMap { it.groupValues.drop(1) } }.filter { it != "" }.toSet()
+        assertEquals((ofOlderWords + ofTheWordTyped).map { it.event }.toSet() - "an event to come" + wordless, events)
+        val told = (ofOlderWords + ofTheWordTyped).flatMap { it.fields.toList() }.map { it.first }.toSet()
+        assertEquals("every field with words", emptySet<String>(), DebugLog.WORD_FIELDS + DebugLog.CONTEXT_FIELDS - told)
     }
 
     /** They go by another way than letters, and the log has stars for every digit anyway. */
     @Test
     fun `numbers do not stop the log of a field`() {
         unseen.fieldStarted(watches = true) { false }
-        unseen.finished("room", "room", began = null)
+        shown("word", word("room", null))
         unseen.goesOn { "room 12 " }
         assertFalse(unseen.holds)
         unseen.goesOn { "room 12b" }
@@ -148,5 +240,10 @@ class UnseenTextTest {
         val one = VoiceSpot("one", "", "")
         assertFalse(VoiceSpot.differ(null, one) || VoiceSpot.differ(one, null) || VoiceSpot.differ(one, one.copy()))
         assertTrue(VoiceSpot.differ(one, VoiceSpot("two", "", "")))
+    }
+
+    private companion object {
+        const val OLD = "secret"
+        const val NEW = "zeal"
     }
 }

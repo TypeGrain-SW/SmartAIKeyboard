@@ -653,6 +653,84 @@ class DictationServiceTest {
         }
     }
 
+    /** The sentence meant for one field never goes into the next, whose text could not be read at the restart. */
+    @Test
+    fun `another field whose text comes late ends the dictation at the next report`() {
+        dictate()
+        words("One.")
+        phone.listener.onReady()
+        isSilent = true
+        moveToAlike("Other", 1)
+        assertGoesOn()
+        isSilent = false
+        val listener = phone.listener
+        note()
+        pause(1000)
+        assertEquals(VoiceTyping.State.Off, voice().state)
+        listener.onFinal("Two.")
+        pause(1000)
+        assertEquals("Other", text())
+    }
+
+    @Test
+    fun `without a report it ends before the next words, also when the text is not read by then`() {
+        for ((id, isRead) in listOf(8 to true, 9 to false)) {
+            open(TEXT, id)
+            dictate()
+            words("One.")
+            phone.listener.onReady()
+            isSilent = true
+            moveToAlike("Other", id)
+            assertGoesOn()
+            isSilent = !isRead
+            phone.listener.onFinal("Two.")
+            idle()
+            isSilent = false
+            assertEquals("read: $isRead", "Other", text())
+            assertEquals(VoiceTyping.State.Off, voice().state)
+            assertTrue("read: $isRead", saysMissing())
+            pause(5000)
+            closePanelIfOpen()
+        }
+    }
+
+    @Test
+    fun `closing the panel after Stop does not take the other field for the one dictated into`() {
+        dictate()
+        words("One.")
+        phone.listener.onReady()
+        isSilent = true
+        moveToAlike("Other", 1)
+        isSilent = false
+        voice().stop()
+        closePanel()
+        words("Two.")
+        assertEquals("Other", text())
+        assertTrue(saysMissing())
+    }
+
+    @Test
+    fun `the same field whose text comes late goes on, by a report or by the next words`() {
+        for ((id, isReported) in listOf(8 to true, 9 to false)) {
+            open(TEXT, id)
+            dictate()
+            words("One.")
+            phone.listener.onReady()
+            isSilent = true
+            open(TEXT, id, restarting = true)
+            isSilent = false
+            if (isReported) select(0, 0)
+            assertGoesOn()
+            phone.listener.onFinal("Two.")
+            pause(1000)
+            assertEquals("reported: $isReported", if (isReported) "Two. One." else "One. Two.", text())
+            phone.listener.onReady()
+            assertGoesOn()
+            voice().cancel()
+            closePanelIfOpen()
+        }
+    }
+
     @Test
     fun `an app that restarts its field after each text put in does not stop the dictation`() {
         prefill("Well, then", 5)

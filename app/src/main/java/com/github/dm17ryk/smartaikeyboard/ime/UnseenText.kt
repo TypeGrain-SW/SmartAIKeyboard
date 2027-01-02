@@ -50,12 +50,12 @@ internal class UnseenText {
         holds = false
     }
 
-    /** A word finished by hand, [committed] for [typed]; [began]: the word of the field it was made from. */
-    fun finished(typed: String, committed: String, began: String?) {
-        if (!watches || !isTyped(began)) return
-        // Joined with a word before it, which may be the field's own: that one is known already if it was typed here.
-        val isOwn = !all(parts(typed.substringBeforeLast(' ', "")), this.typed)
-        note(if (isOwn) listOf(typed.substringAfterLast(' ')) else listOf(typed, committed))
+    /**
+     * [committed] is in the text for [typed]. Of a word just typed the `word` event told before this, so one that is not known by
+     * now was in the field already, corrected or joined only later.
+     */
+    fun finished(typed: String, committed: String) {
+        if (watches && all(parts(typed), this.typed)) note(listOf(committed))
     }
 
     /** [fields] of [event] as the log may have them. [began]: the word of the field that the word being typed was made from, null for a new one. */
@@ -68,9 +68,8 @@ internal class UnseenText {
             isLearned -> all(source, typed + typedBefore)
             // Checked late, long after another word began.
             event in OF_THE_WORD && "late" !in texts -> source.isEmpty() || isTyped(began)
-            event in OF_THE_FIELD -> all(source, typed)
-            // Made of the words before and the one being typed, which comes last.
-            else -> all(if (isTyped(began)) source.dropLast(1) else source, typed)
+            // Any other tells of words that are in the field already, a new one too until it is said otherwise here.
+            else -> all(if (isTyped(began)) before(event, texts) ?: source else source, typed)
         }
         // Not what was only offered.
         if (isShown && !isLearned && event != "suggest") {
@@ -79,7 +78,6 @@ internal class UnseenText {
         return fields.map { (name, value) ->
             val isHidden = when (name) {
                 in DebugLog.WORD_FIELDS -> !isShown
-                "next" -> !isShown && !all(parts(value), typed)
                 in DebugLog.CONTEXT_FIELDS -> value != BigramModel.START && !all(parts(value), typed)
                 else -> false
             }
@@ -98,6 +96,20 @@ internal class UnseenText {
             if ('@' in chunk.value && !all(parts(chunk.value), known)) stars(chunk.value).toString()
             else PART.replace(chunk.value) { if (all(parts(it.value), known)) it.value else stars(it.value).toString() }
         }
+    }
+
+    /** The words before the one being typed in an [event] made of both, where that one comes last; null for any other event. */
+    private fun before(event: String, texts: Map<String, Any?>): List<String>? = when (event) {
+        "merge" -> (texts["parts"] as? List<*>)?.dropLast(1)?.let(::parts)
+        "dash_join" -> beforeLast(AutocorrectSession.WRONG_DASHES, texts["typed"])
+        // What was typed after the apostrophe may be nothing: "dogs'".
+        "contraction" -> beforeLast(AutocorrectSession.APOSTROPHES, texts["typed"])
+        else -> null
+    }
+
+    private fun beforeLast(marks: String, value: Any?): List<String>? {
+        val at = (value as? String)?.indexOfLast { it in marks } ?: -1
+        return if (at < 0) null else parts((value as String).take(at))
     }
 
     private fun isTyped(began: String?) = began == null || all(parts(began), typed)
@@ -132,8 +144,5 @@ internal class UnseenText {
 
         /** Events about the word being typed alone. */
         val OF_THE_WORD = setOf("word", "suggest", "pick", "phrase", "emoji", "emoji_code")
-
-        /** Events about a word that is in the field already. */
-        val OF_THE_FIELD = setOf("pick_up", "cursor_word", "cursor_pick", "word")
     }
 }

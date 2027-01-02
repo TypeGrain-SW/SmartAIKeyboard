@@ -735,7 +735,7 @@ class LlmKeyboardService : InputMethodService() {
         // A word the log hides as a part of an address, also where the session could not read the text before it (an editor that
         // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
         session.onCommitted = {
-            unseen.finished(it.typed, it.committed, it.pickedUp)
+            unseen.finished(it.typed, it.committed)
             learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true))
         }
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after, session.undoneInName) }
@@ -2509,7 +2509,7 @@ class LlmKeyboardService : InputMethodService() {
         readLimit.reportArrived()
         readLimit.during(REPORT_KIND) {
             selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-            if (voiceWrites) voiceAt = voiceSpot()
+            if (voiceWrites && voicePlace.reported()) voiceFieldGone()
             pasteAnswered()
         }
     }
@@ -5570,7 +5570,7 @@ class LlmKeyboardService : InputMethodService() {
         voiceOpen = false
         when {
             voice.state !is VoiceTyping.State.Finishing -> voice.cancel()
-            writesOn == null -> writesOn = WritesOn(voiceSpot())
+            writesOn == null -> writesOn = WritesOn(if (voicePlace.mayWrite()) voiceSpot() else null)
         }
     }
 
@@ -5588,8 +5588,7 @@ class LlmKeyboardService : InputMethodService() {
         it == VoiceTyping.State.Starting || it is VoiceTyping.State.Listening || it is VoiceTyping.State.Finishing
     }
 
-    /** What the field held when voice typing began, after it last wrote, or when the cursor was last reported. */
-    private var voiceAt: VoiceSpot? = null
+    private val voicePlace = VoicePlace(::voiceSpot)
 
     /**
      * The field restarted while voice typing goes on holds another text than before: it is another field that looks the
@@ -5598,7 +5597,7 @@ class LlmKeyboardService : InputMethodService() {
      * tells no text) cannot be told apart, and the dictation goes on in the other one: apps restart a field in which nothing
      * was typed very often (Telegram many times, seconds after it opened), so ending there would cut the dictation in the same field.
      */
-    private fun voiceTextChanged(): Boolean = voiceWrites && VoiceSpot.differ(voiceAt, readLimit.duringTap(VOICE_KIND) { voiceSpot() })
+    private fun voiceTextChanged(): Boolean = voiceWrites && readLimit.duringTap(VOICE_KIND) { voicePlace.restarted() }
 
     /**
      * The field's imeOptions: for voice typing a restart with others is another field, as the Next and the Done field of a form
@@ -5713,7 +5712,8 @@ class LlmKeyboardService : InputMethodService() {
                 if (state is VoiceTyping.State.Failed && !voiceOpen) sayWordsMissing()
             }
             watchScreen(state == VoiceTyping.State.Starting || state is VoiceTyping.State.Listening)
-            if (state == VoiceTyping.State.Starting) voiceAt = voiceSpot()
+            if (state == VoiceTyping.State.Starting) voicePlace.began()
+            else if (state !is VoiceTyping.State.Listening && state !is VoiceTyping.State.Finishing) voicePlace.ended()
             showVoice(state)
         }
     }
@@ -5730,6 +5730,11 @@ class LlmKeyboardService : InputMethodService() {
         if (info == null || ic == null || !FieldPrivacy.of(info).voice) return@duringTap false
         // With the panel closed the user may have typed or moved on: never into the middle of that.
         if (writesOn?.let { it.spot == null || it.spot != voiceSpot() } == true) {
+            return@duringTap false
+        }
+        // The field restarted, and whether it is another one could not be told until now, or still cannot.
+        if (writesOn == null && !voicePlace.mayWrite()) {
+            sayWordsMissing()
             return@duringTap false
         }
         // Before the text is in: what an edit of it logs reads the words around the cursor.
@@ -5753,8 +5758,8 @@ class LlmKeyboardService : InputMethodService() {
         noteAddressText(text)
         learner.onDictated(text)
         ic.commitText(text, 1)
-        voiceAt = voiceSpot()
-        if (writesOn != null) writesOn = WritesOn(voiceAt)
+        voicePlace.wrote()
+        if (writesOn != null) writesOn = WritesOn(voicePlace.at)
         updateAutoCaps()
         showSuggestions("")
         true
