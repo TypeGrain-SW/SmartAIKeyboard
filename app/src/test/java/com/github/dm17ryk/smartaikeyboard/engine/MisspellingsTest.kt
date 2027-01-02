@@ -264,10 +264,29 @@ class MisspellingsTest {
         assertEquals("искусство", ru.correct("исскуство").autoCorrection)
         assertEquals("девчонками", ru.correct("девченками").autoCorrection)
         val ruTable = TestData.misspellings("ru")
-        for (w in listOf("маленька", "небольша", "хорошея", "плахой", "лимузен", "ванилли")) assertNull(w, ruTable.fixOf(w))
+        for (w in listOf("маленька", "небольша", "хорошея", "плахой", "лимузен", "ванилли", "мошина", "бабушко", "проблемо")) assertNull(w, ruTable.fixOf(w))
         val enTable = TestData.misspellings("en")
-        for (w in listOf("widnes", "hendred", "stoping", "stoped")) assertNull(w, enTable.fixOf(w))
+        for (w in listOf("widnes", "hendred", "stoping", "stoped", "nealy", "sergent", "sherriff", "brillant")) assertNull(w, enTable.fixOf(w))
         assertNull(en.correct("Widnes").autoCorrection)
+        assertNull(en.correct("Nealy", "craig").autoCorrection)
+        // "מעיינים" (springs) is "מעיין" with its plural, no "מ" before "עיינים".
+        for (w in listOf("מעיינים", "ומעיינים", "שמעיינים", "המעיינים")) assertNull(w, he.correct(w).autoCorrection)
+    }
+
+    /** Every misspelling that the change note of #1236 names. */
+    @Test
+    fun `the examples of the note of 1236 are put right`() {
+        for ((wrong, right) in listOf(
+            "исскуство" to "искусство", "девченка" to "девчонка", "ингридиент" to "ингредиент", "вообщем" to "в общем",
+            "врядли" to "вряд ли", "харашо" to "хорошо",
+        )) assertEquals(right, ru.correct(wrong).autoCorrection)
+        for ((wrong, right) in listOf(
+            "beatiful" to "beautiful", "completly" to "completely", "comission" to "commission", "definately" to "definitely",
+            "theif" to "thief", "goodmorning" to "good morning",
+        )) assertEquals(right, en.correct(wrong).autoCorrection)
+        for ((wrong, right) in listOf("מכייון" to "מכיוון", "סליכה" to "סליחה", "תשובא" to "תשובה")) {
+            assertEquals(right, he.correct(wrong).autoCorrection)
+        }
     }
 
     /** A misspelling typed with a neighbouring key on top reaches the table's right form (#404). */
@@ -782,8 +801,8 @@ class MisspellingsTest {
         val NEVER_WRITTEN_WITH_ENDING = setOf(
             "כלכך", "מגוכך", "כלמיני", "מהשלומך", "מהשלומכם", "בעמת", "כושבת", "כושבים", "באזרת", "לכחת", "לוכחת", "לפאמים", "כודם", "מטוקה",
             "אמיטית", "מוכדם", "ברסינות", "מטחת", "מעתיים", "שוקולת", "להטחתן", "להשטנות",
-            // #1236: the verbs "עיין" and "הבנתי" take no "ים"; "בעייני" is "בעיני" misspelled, and takes no "ם".
-            "עיינים", "העיינים", "בעיינים", "בנתיים",
+            // #1236: the verb "הבנתי" takes no "ים".
+            "בנתיים",
         )
 
         /**

@@ -53,9 +53,6 @@
 ביינתים	בינתיים
 בנתיים	בינתיים
 לבנתיים	לבינתיים
-עיינים	עיניים
-העיינים	העיניים
-בעיינים	בעיניים
 חיביים	חייבים
 
 #not in the word list: misspellings typed by people; the letter model learns nothing from them

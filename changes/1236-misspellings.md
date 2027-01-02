@@ -2,7 +2,7 @@ title: Many more well-known misspellings are put right
 issue: 1236
 ---
 Common mistakes the word lists took for words are now corrected: Russian "исскуство", "девченка", "ингридиент",
-English "beatiful", "stoped", "comission", Hebrew "מכייון", and several hundred more.
+English "beatiful", "completly", "comission", Hebrew "מכייון", and several hundred more.
 
 Test:
 - In Russian, type "исскуство", "ингридиент", "вообщем", "врядли" and "харашо", each with a space: each becomes the right form.

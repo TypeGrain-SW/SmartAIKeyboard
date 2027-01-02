@@ -216,7 +216,7 @@ cant	can't	<s> i you we he she they it who why that and but still just really pr
 wont	won't	<s> i you we he she they it who why that and but there still just probably definitely certainly
 lets	let's	<s> so now
 
-# More of the same (#1236). Left out: noone, surley and docter (surnames), widnes and hendred (places), heros, miniscule and scarey (variants), nucular, probly, bizness and
+# More of the same (#1236). Left out: noone, surley, docter, nealy, sergent, sherriff and brillant (surnames), widnes and hendred (places), heros, miniscule and scarey (variants), nucular, probly, bizness and
 # liberry (written on purpose), personel, tought, throught and wheather (more than one reading); words or
 # names: stoping and stoped (mining). A word of another language may be listed ("succes"): it stays where the user types that
 # language ([SharedLetters]).
@@ -224,12 +224,10 @@ beatiful	beautiful
 wonderfull	wonderful
 completly	completely
 coffe	coffee
-sherriff	sheriff
 sherrif	sheriff
 heared	heard
 shoud	should
 histoy	history
-nealy	nearly
 necessay	necessary
 absolutly	absolutely
 medecine	medicine
@@ -418,14 +416,12 @@ puting	putting
 soliders	soldiers
 goodmorning	good morning
 upto	up to
-sergent	sergeant
 responsable	responsible
 confortable	comfortable
 profesor	professor
 mariage	marriage
 imposible	impossible
 milion	million
-brillant	brilliant
 posible	possible
 excelent	excellent
 succes	success
