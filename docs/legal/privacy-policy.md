@@ -1,6 +1,6 @@
 # Typegrain Privacy Policy
 
-**Version 1.1 · 1 January 2027**
+**Version 1.2 · 2 January 2027**
 
 ## Typegrain in one paragraph
 
@@ -250,13 +250,15 @@ Typegrain is a general keyboard for people aged **13 or older**. It is not made 
 
 The site has no analytics, no advertising and no trackers, and sets no cookies of its own. If you choose the light or dark look, that choice is saved in your browser and is not sent to us. The site is delivered by Cloudflare, which processes your IP address and the technical details of the request to deliver the page and to protect it.
 
-**Sign-up for the test.** If you write your e-mail address into the form and press the button, you ask us to add it to our group of testers and to write to you about the test. The legal basis is your consent.
+**Sign-up for the test.** If you write your e-mail address into the form and press the button, you ask us to add it to our list of testers in Google Play and to write to you about the test. The legal basis is your consent.
 
-- **What we store, and where:** your address and the language of the page, in a database of Cloudflare (D1). Our AI agent, Claude Code by Anthropic, takes them from there and adds the address to the group; where it sees the address in doing so, Anthropic processes it under its own terms.
-- **For how long:** the address is deleted as soon as the last mail about your request is sent and nothing else is to be done, and after 14 days if it could not be added. One sign-up brings at most two mails.
+- **What we store, and where:** your address and the language of the page, in a database of Cloudflare (D1). Our AI agent, Claude Code by Anthropic, takes them from there and adds the address to the list; where it sees the address in doing so, Anthropic processes it under its own terms.
+- **For how long:** the address is deleted as soon as the last mail about your request is sent and nothing else is to be done, and after 14 days if it could not be added. If Google has no account with your address, we tell you so and delete it then. One sign-up brings at most two mails.
+- **While the page waits:** it asks our server with a random number whether your address is on the list. We keep a code of that number, next to the code of the address, and delete both after an hour. Nothing of this is saved in your browser.
 - **What stays:** a code made from the address with a secret key (HMAC-SHA-256) and which mails went to it, so that nobody can flood an address with mail. It is deleted after 30 days.
-- **The testers' group** is a service of Google (Google Groups). Your address is in it until the test ends or you take yourself out. The owner of the group can see the addresses in it.
-- **Taking yourself out:** the link in the mail, or "Unsubscribe" in your mail program, carries your address encrypted. Using it stores the address again until it is out of the group, and stops mail about the test for 30 days.
+- **The list of testers** is kept by Google, in Google Play. Your address is in it until the test ends or you take yourself out. Google and we can see it.
+- **The testers' group** is only for people who join by themselves, without the form. It is a service of Google (Google Groups). Your address is in it until the test ends or you leave it. The owner of the group can see the addresses in it.
+- **Taking yourself out:** the link in the mail, or "Unsubscribe" in your mail program, carries your address encrypted. Using it stores the address again until it is out of the list, and stops mail about the test for 30 days.
 - **From your IP address** we make a code, to limit the number of requests from one network. It is deleted after at most two days.
 - **Cloudflare Turnstile** checks that you are not a robot. It loads when you start to fill in the form, and processes your IP address and technical details of your browser under [Cloudflare's Turnstile privacy addendum](https://www.cloudflare.com/turnstile-privacy-policy/).
 - **Cloudflare Email Service** delivers the mail. It handles your address for that, keeps delivery logs for up to 31 days, and keeps an address to which mail could not be delivered on a list of blocked addresses.
@@ -273,7 +275,7 @@ The site has no analytics, no advertising and no trackers, and sets no cookies o
 
 ## Who processes data for us, and why we may
 
-When something is sent to us, these companies process it for us: **Cloudflare** (the crash relay and its storage; the storage that language packs and speech models are downloaded from; our website, its sign-up database, the Turnstile check and our mail) and **GitHub** (issues made from crash reports, the private repository that holds feedback, and the spare copies of the downloads). **Google** holds our mailbox (Gmail) and the testers' group. **Anthropic** processes, under its own terms, what our AI agent looks at: typing-log entries around a mistake, mail to us and testers' addresses. These companies may process data in countries other than yours, including the United States.
+When something is sent to us, these companies process it for us: **Cloudflare** (the crash relay and its storage; the storage that language packs and speech models are downloaded from; our website, its sign-up database, the Turnstile check and our mail) and **GitHub** (issues made from crash reports, the private repository that holds feedback, and the spare copies of the downloads). **Google** holds our mailbox (Gmail), the list of testers and the testers' group. **Anthropic** processes, under its own terms, what our AI agent looks at: typing-log entries around a mistake, mail to us and testers' addresses. These companies may process data in countries other than yours, including the United States.
 
 We send or keep data on our side only because you asked: you agreed in the app (crash reports and typing logs, which you can withdraw at any time with the same switches), you tapped **Send** (the feedback form), you signed up on our website, or you wrote to us. Where the law asks for a legal basis, it is your consent; for mail to us it is the one named under [Our website](#our-website-typegrain-swcom). You are not obliged to give us any data: the keyboard works the same without it.
 
