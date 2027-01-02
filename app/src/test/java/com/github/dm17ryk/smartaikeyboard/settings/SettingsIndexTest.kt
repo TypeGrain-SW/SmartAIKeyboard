@@ -200,14 +200,16 @@ class SettingsIndexTest {
             null -> named(R.string.home_tip_show_me, R.string.help_feedback_section) || News.entries.any { named(it.action) }
             // Under Try it.
             SettingsPage.VIBRATION -> under(R.string.sound_try_it)
+            // The buttons of the microphone's section and of the models' cards, which have results.
+            SettingsPage.VOICE -> named(R.string.voice_allow, R.string.voice_microphone_stop, R.string.packs_download, R.string.language_packs_remove)
             // The languages themselves.
             SettingsPage.LANGUAGES -> control.kind == "row"
             // Try it's own buttons, and a language pack's.
             SettingsPage.AI -> named(R.string.ai_run, R.string.ai_stop) || named(R.string.packs_download, R.string.packs_delete)
             // The question about the age, asked where it matters.
             SettingsPage.HELP -> named(R.string.age_answer, R.string.age_change)
-            // The samples of the vibration test, and the token guide, a page of its own.
-            SettingsPage.DEBUG -> control.heading == "Vibration test" || control.name == "How to get a token"
+            // The samples of the vibration test, the token guide, a page of its own, and the refresh of own recognition's row.
+            SettingsPage.DEBUG -> control.heading == "Vibration test" || control.name == "How to get a token" || control.name == "Look again"
             // The wizard and the tutorial are pages; the two texts are found on Help & feedback.
             SettingsPage.ABOUT -> named(R.string.tutorial_again, R.string.help_us_privacy, R.string.help_terms)
             // How its list is sorted, and which language of it is shown.
@@ -226,7 +228,7 @@ class SettingsIndexTest {
         /** Pages that explain, or show one thing at hand: they have nothing to set. */
         val NO_SETTINGS = setOf(
             SettingsPage.WHATS_NEW, SettingsPage.TEST_GUIDE, SettingsPage.TUTORIAL, SettingsPage.HELP_US, SettingsPage.TOKEN_GUIDE,
-            SettingsPage.FEEDBACK, SettingsPage.EMOTICONS, SettingsPage.OPEN_SOURCE, SettingsPage.MODEL,
+            SettingsPage.FEEDBACK, SettingsPage.EMOTICONS, SettingsPage.OPEN_SOURCE, SettingsPage.MODEL, SettingsPage.VOICE_CONSENT,
         )
     }
 }

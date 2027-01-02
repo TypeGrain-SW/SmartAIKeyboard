@@ -81,7 +81,7 @@ data class ToolbarState(
      * the check runs between words, and a word being typed has the row for its suggestions.
      */
     fun items(pinned: List<Tool>, aiVisible: Boolean): List<BarItem> {
-        val pins = pinned.filter { !it.ai || aiVisible }.map { BarItem.Pin(it) }
+        val pins = pinned.filter { !it.notForPasswords || aiVisible }.map { BarItem.Pin(it) }
         val clip = listOf(if (notice) BarItem.Notice else BarItem.Clip) + if (check) listOf(BarItem.Check) else emptyList()
         val suggestions = if (notice) listOf(BarItem.Notice, BarItem.Suggestions) else listOf(BarItem.Suggestions)
         return when {

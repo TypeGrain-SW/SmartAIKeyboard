@@ -1,0 +1,272 @@
+package com.github.dm17ryk.smartaikeyboard.voice.own
+
+/** From sound to events for one time of listening, on the worker's thread. */
+internal interface Hearing {
+    fun add(samples: FloatArray)
+
+    /** No more sound comes: tells what is left. */
+    fun finish()
+
+    fun close()
+}
+
+/**
+ * Counts the sound without speech, and the sound without a new text, and tells [SpeechEvent.Silence] once when
+ * either is too long; not while more sound [isWaiting], which may be speech.
+ */
+private class Quiet(private val isWaiting: () -> Boolean, private val tell: (SpeechEvent) -> Unit) {
+    private var silent = 0L
+    private var textless = 0L
+    private var isTold = false
+
+    /** [count] more samples are heard. */
+    fun add(count: Int, isSpeech: Boolean) {
+        silent = if (isSpeech) 0 else silent + count
+        textless += count
+    }
+
+    /** There is a new text. */
+    fun text() {
+        textless = 0
+    }
+
+    /** [canEnd]: no piece is being collected whose text may still come. [last] is told before. */
+    fun check(canEnd: Boolean, last: () -> Unit = {}) {
+        val isDue = silent >= SILENCE || canEnd && textless >= NO_TEXT
+        if (!isDue) {
+            if (silent < SILENCE && textless < NO_TEXT) isTold = false
+            return
+        }
+        if (isTold || isWaiting()) return
+        isTold = true
+        last()
+        tell(SpeechEvent.Silence)
+    }
+
+    private companion object {
+        const val SILENCE = OwnSpeech.SILENCE_MS * SAMPLE_RATE / 1000
+        const val NO_TEXT = OwnSpeech.NO_TEXT_MS * SAMPLE_RATE / 1000
+    }
+}
+
+/** Hears speech that no text stands for yet, as a live model needs a second or two of it before its first words (#1222). */
+private class Ear(private val detector: SpeechDetector) {
+    private val blocks = Blocks(SpeechDetector.WINDOW)
+    private var inRow = 0
+
+    init {
+        detector.reset()
+    }
+
+    /** Whether there is speech in [sound], or what may be the begin of it; the same certainty as for [Pieces]. */
+    fun hears(sound: FloatArray): Boolean {
+        var heard = false
+        blocks.add(sound) {
+            inRow = if (detector.speech(it) >= Pieces.SPEECH) inRow + 1 else 0
+            if (inRow >= Pieces.BEGIN) heard = true
+        }
+        return heard || inRow > 0
+    }
+}
+
+/**
+ * Whether the phone is fast enough for live text with a model: the work it took per second of speech, over each
+ * [SPAN_MS] of it, in one listening or several. Two such spans in a row above [MOST] are too slow; one alone may be
+ * another app that had just begun. After [REST_MS] it is tried again, as the phone may have been busy or hot. It is
+ * kept in memory only.
+ */
+internal class Pace(private val nanos: () -> Long) {
+    private var samples = 0L
+    private var work = 0L
+    private var slowSpans = 0
+    private var slowSince: Long? = null
+
+    val isTooSlow get() = slowSince?.let { nanos() - it < REST_MS * 1_000_000 } ?: false
+
+    fun <T> measure(count: Int, task: () -> T): T {
+        val since = nanos()
+        val done = task()
+        add(count, nanos() - since)
+        return done
+    }
+
+    private fun add(count: Int, took: Long) {
+        samples += count
+        work += took
+        if (samples < SPAN_MS * SAMPLE_RATE / 1000) return
+        slowSpans = if (work > MOST * samples * 1_000_000_000 / SAMPLE_RATE) slowSpans + 1 else 0
+        samples = 0
+        work = 0
+        if (slowSpans < 2) return
+        slowSpans = 0
+        slowSince = nanos()
+    }
+
+    companion object {
+        const val SPAN_MS = 5_000L
+        const val REST_MS = 30 * 60_000L
+
+        /** Above this, the text falls behind with the least other work. Measured on a fast phone: 0.35 to 0.57. */
+        const val MOST = 0.9
+    }
+}
+
+/**
+ * Live text. On a phone that is too slow for it, [slow] makes the hearing that goes on after the next pause, with text
+ * after each pause; when so much sound waits that the text is far [isBehind], the piece is cut there instead.
+ */
+internal class LiveHearing(
+    private val hints: Hints,
+    private val open: () -> LiveStream,
+    /** Whether nobody waits for the text any more. */
+    private val isOver: () -> Boolean,
+    private val pace: Pace,
+    private val isBehind: () -> Boolean,
+    private val slow: () -> Hearing,
+    private val detector: SpeechDetector,
+    isWaiting: () -> Boolean,
+    private val tell: (SpeechEvent) -> Unit,
+) : Hearing {
+    private val own = SoundAlikes(hints)
+
+    /** The user's words that [stream] was opened with. */
+    private var words = hints.words
+    private var stream = open()
+
+    /** [stream] gave its last text, and takes no more sound. */
+    private var isFinished = false
+    private var instead: Hearing? = null
+    private val blocks = Blocks(STEP)
+    private val level = RunningLevel()
+    private val quiet = Quiet(isWaiting, tell)
+    private var ear = Ear(detector)
+
+    /** The last sound was speech, or the begin of it. */
+    private var isSpeech = false
+    private var text = ""
+
+    override fun add(samples: FloatArray) = blocks.add(samples, ::hear)
+
+    private fun hear(block: FloatArray) {
+        if (isOver()) return
+        instead?.let { return it.add(block) }
+        // A stream cannot forget a word that the user blocked: another takes over between two pieces (#1222).
+        if (isFinished || text.isEmpty() && !isSpeech && hints.words !== words) renew()
+        val sound = level.next(block)
+        // Silence is little work, and would hide how much speech takes.
+        show(if (text.isEmpty()) stream.accept(sound) else pace.measure(block.size) { stream.accept(sound) })
+        // Only while there is no text: the detector is a little more work.
+        isSpeech = text.isNotEmpty() || ear.hears(sound)
+        quiet.add(block.size, isSpeech)
+        // The words shown so far are a text before the listening ends. Sound may still come: Stop can be faster.
+        quiet.check(canEnd = true) {
+            if (text.isNotEmpty()) {
+                show(stream.finish())
+                end()
+                isFinished = true
+            }
+        }
+        if (isFinished) return
+        if (stream.isPause()) {
+            end()
+            if (pace.isTooSlow) goOnSlowly()
+        } else if (pace.isTooSlow && isBehind()) {
+            show(stream.finish())
+            end()
+            goOnSlowly()
+        }
+    }
+
+    private fun renew() {
+        val now = hints.words
+        val old = stream
+        stream = open()
+        words = now
+        isFinished = false
+        old.release()
+    }
+
+    private fun goOnSlowly() {
+        if (isOver()) return
+        stream.release()
+        instead = slow()
+    }
+
+    private fun show(now: String) {
+        // A model may take its words back for a moment: those shown stay until it has others.
+        if (now.isBlank() || now == text) return
+        if (text.isEmpty()) tell(SpeechEvent.Began)
+        text = now
+        quiet.text()
+        tell(SpeechEvent.Live(now))
+    }
+
+    private fun end() {
+        val said = text
+        text = ""
+        stream.next()
+        ear = Ear(detector) // it heard nothing of the piece
+        if (said.isNotEmpty()) tell(SpeechEvent.Final(own.fix(said)))
+    }
+
+    override fun finish() {
+        blocks.rest(::hear)
+        instead?.let { return it.finish() }
+        if (isOver() || isFinished) return
+        show(stream.finish())
+        end()
+    }
+
+    override fun close() = instead?.close() ?: stream.release()
+
+    private companion object {
+        /** 0.1 s, as measured. */
+        const val STEP = SAMPLE_RATE / 10
+    }
+}
+
+internal class PauseHearing(
+    private val model: PauseModel,
+    private val language: String,
+    private val hints: Hints,
+    /** Whether nobody waits for the text any more: a piece takes a second or more to recognize. */
+    private val isOver: () -> Boolean,
+    isWaiting: () -> Boolean,
+    private val tell: (SpeechEvent) -> Unit,
+) : Hearing {
+    private val blocks = Blocks(SpeechDetector.WINDOW)
+    private val own = SoundAlikes(hints)
+    private val quiet = Quiet(isWaiting, tell)
+    /** The piece just recognized gave no text. */
+    private var isBlank = false
+    private val pieces = Pieces(model.detector, began = { tell(SpeechEvent.Began) }, piece = ::recognize)
+
+    init {
+        model.detector.reset()
+    }
+
+    override fun add(samples: FloatArray) = blocks.add(samples, ::hear)
+
+    private fun hear(window: FloatArray) {
+        if (isOver()) return
+        isBlank = false
+        pieces.add(window)
+        quiet.add(window.size, pieces.speaking)
+        // A piece being collected may be long speech whose text comes at its end.
+        quiet.check(canEnd = !pieces.speaking || isBlank)
+    }
+
+    private fun recognize(piece: FloatArray) {
+        if (isOver()) return
+        val text = own.fix(model.recognize(Level.whole(piece), language, hints).trim())
+        if (text.isEmpty()) isBlank = true else quiet.text()
+        tell(SpeechEvent.Final(text))
+    }
+
+    override fun finish() {
+        blocks.rest(::hear)
+        pieces.finish()
+    }
+
+    override fun close() = Unit
+}

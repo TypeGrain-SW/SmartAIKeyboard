@@ -607,6 +607,20 @@ class CodeTokenLearningTest {
         assertFalse("zorbex" in l.corrector.learnedWords())
     }
 
+    /** The recognizer chose it, not the user's fingers (#947). */
+    @Test
+    fun `a piece taken back when the keyboard hid is not given back by the same word dictated`() {
+        for (isDictated in listOf(true, false)) {
+            val l = Lang("en", "zorbex", "hello")
+            assertTrue(l.corrector.addUserWord("zorbex", WordSource.PICKED))
+            l.learner.wordAdded(l.corrector, "zorbex")
+            l.learner.finish("hello zorbex.com", stays = true)
+            if (isDictated) l.learner.onDictated("Zorbex hello.")
+            l.learner.finish("hello zorbex.com Zorbex hello.")
+            assertEquals("dictated: $isDictated", !isDictated, "zorbex" in l.corrector.learnedWords())
+        }
+    }
+
     /** Learning switched off before the field ends: nothing is read then, and the word is not the user's. */
     @Test
     fun `a piece taken back when the keyboard hid stays taken with Incognito on`() {

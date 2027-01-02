@@ -8,7 +8,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * A bare " in a text resource is not shown: Android reads it as "keep the spaces in here" and takes it away (#1222). It
- * has to be written as \". A text that stands in such marks as a whole keeps its spaces on purpose.
+ * has to be written as \". Only a text in such marks as a whole, with a space just inside them, has them on purpose.
  */
 class StringQuotesTest {
     @Test
@@ -32,13 +32,14 @@ class StringQuotesTest {
 
     @Test
     fun `what is found and what is not`() {
-        for (text in listOf("\"a\" b", "a \"b\" c", "a\"b", "\"a\" and \"b\"", "\"", "\\\\\"a")) assertTrue(text, losesMarks(text))
-        for (text in listOf("a", "\\\"a\\\" b", "\" or \"", "a\\nb")) assertTrue(text, !losesMarks(text))
+        for (text in listOf("\"a\" b", "a \"b\" c", "a\"b", "\"a\" and \"b\"", "\"Typegrain\"", "\"a b\"", "\"", "\\\\\"a")) assertTrue(text, losesMarks(text))
+        for (text in listOf("a", "\\\"a\\\" b", "\" or \"", "\"a \"", "\" a\"", "a\\nb")) assertTrue(text, !losesMarks(text))
     }
 
     private fun losesMarks(text: String): Boolean {
         val plain = text.trim().replace(Regex("""\\.""", RegexOption.DOT_MATCHES_ALL), "")
         val inside = if (plain.length > 1 && plain.startsWith('"') && plain.endsWith('"')) plain.substring(1, plain.length - 1) else plain
-        return '"' in inside
+        val keepsSpace = inside.length < plain.length && (inside.startsWith(' ') || inside.endsWith(' '))
+        return '"' in (if (keepsSpace) inside else plain)
     }
 }

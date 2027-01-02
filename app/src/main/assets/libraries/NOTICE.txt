@@ -128,7 +128,7 @@ By: The k2-fsa project (Next-gen Kaldi) and the sherpa-onnx contributors
 License: Apache License 2.0
 License link: https://github.com/k2-fsa/sherpa-onnx/blob/v2.0.4/LICENSE
 Link: https://github.com/k2-fsa/sherpa-onnx
-Note: For Typegrain's own speech recognition, which is not in use yet. The file has the licenses of the parts built into it: Eigen, OpenFst, KISS FFT, utf8proc and others.
+Note: Runs the larger model of Typegrain's own speech recognition. Unchanged. The file has the licenses of the parts built into it, which follow here.
 
 Name: ONNX Runtime
 Artifacts: com.k2fsa.sherpa.onnx:*
@@ -137,7 +137,101 @@ By: Microsoft Corporation
 License: MIT License
 License link: https://github.com/microsoft/onnxruntime/blob/v1.28.2/LICENSE
 Link: https://github.com/microsoft/onnxruntime
-Note: Built into sherpa-onnx; it runs the speech models. The file also has the notices for the software of others in it.
+Note: Built into sherpa-onnx; it runs the speech models. Unchanged. The file also has the notices for the software of others in it.
+
+Name: Kaldi libraries in sherpa-onnx (kaldi-native-fbank, kaldi-native-io, kaldi-hmm-gmm, kaldifst, kaldi-decoder)
+By: Fangjun Kuang and the k2-fsa project (Next-gen Kaldi)
+License: Apache License 2.0
+License link: https://www.apache.org/licenses/LICENSE-2.0
+Link: https://github.com/k2-fsa
+Note: Built into sherpa-onnx, as it ships them.
+
+Name: OpenFst
+By: Google LLC and the OpenFst authors
+License: Apache License 2.0
+License link: https://www.apache.org/licenses/LICENSE-2.0
+Link: https://www.openfst.org/
+Note: Built into sherpa-onnx, from the copy at https://github.com/csukuangfj/openfst.
+
+Name: simple-sentencepiece
+By: pkufool and the contributors
+License: Apache License 2.0
+License link: https://www.apache.org/licenses/LICENSE-2.0
+Link: https://github.com/pkufool/simple-sentencepiece
+Note: Built into sherpa-onnx, as it ships it.
+
+Name: Eigen
+By: The Eigen authors
+License: Mozilla Public License 2.0
+License link: https://www.mozilla.org/MPL/2.0/
+Link: https://gitlab.com/libeigen/eigen
+Note: Built into sherpa-onnx. Version 5.0.1, unchanged; its source code: https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz
+
+Name: KISS FFT
+By: Mark Borgerding
+License: BSD 3-Clause License
+Link: https://github.com/mborgerding/kissfft
+Note: Built into sherpa-onnx, as it ships it.
+
+Name: utf8proc
+By: Jan Behrens, the Public Software Group and the Julia-language developers
+License: MIT License, and the Unicode data license
+Link: https://github.com/JuliaStrings/utf8proc
+Note: Built into sherpa-onnx, as it ships it.
+
+Name: JSON for Modern C++
+By: Niels Lohmann
+License: MIT License
+Link: https://github.com/nlohmann/json
+Note: Built into sherpa-onnx, as it ships it.
+
+Name: hclust-cpp (fastcluster)
+By: Daniel Müllner and Christoph Dalitz
+License: BSD 2-Clause License
+Link: https://github.com/csukuangfj/hclust-cpp
+Note: Built into sherpa-onnx, as it ships it.
+
+Name: TinyASR
+Artifacts: native:tinyasr
+Files: tinyasr-licenses.txt
+By: dkaraush and the TinyASR contributors
+License: Apache License 2.0
+License link: https://github.com/dkaraush/tinyasr/blob/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/LICENSE
+Link: https://github.com/dkaraush/tinyasr
+Note: Runs the smaller models of Typegrain's own speech recognition. Unchanged. Built from native/tinyasr, with the Rust standard library in it.
+
+Name: The Rust standard library
+By: The Rust Project contributors
+License: Apache License 2.0 or MIT License, used under the first
+License link: https://github.com/rust-lang/rust/blob/master/LICENSE-APACHE
+Link: https://github.com/rust-lang/rust
+Note: Built into the TinyASR library. Unchanged.
+
+Name: GigaAM v4 speech model for Russian and English (not in the app; downloaded when you tap Download)
+Artifacts: model:gigaam-v4
+Files: gigaam-license.txt
+By: SberDevices, the GigaAM team
+License: MIT License
+License link: https://github.com/salute-developers/GigaAM/blob/main/LICENSE
+Link: https://github.com/salute-developers/GigaAM
+Note: Changes: converted to ONNX and made smaller (quantized to int8) by the sherpa-onnx project.
+
+Name: Silero VAD speech detector (not in the app; comes with each speech model)
+Artifacts: model:silero-vad
+Files: silero-vad-license.txt
+By: The Silero Team
+License: MIT License
+License link: https://github.com/snakers4/silero-vad/blob/master/LICENSE
+Link: https://github.com/snakers4/silero-vad
+Note: Finds where speech begins and ends. Changes: the one that comes with GigaAM was made smaller (quantized to int8) by the sherpa-onnx project; the one with the TinyASR models is as they ship it.
+
+Name: TinyASR speech models for Hebrew, Russian, Ukrainian and English (not in the app; downloaded when you tap Download)
+Artifacts: model:tinyasr-en-ru-uk model:tinyasr-he
+By: The TinyASR authors
+License: Apache License 2.0
+License link: https://github.com/dkaraush/tinyasr/blob/388ffb2eb7d3ba39d9c6b39272f2d6a47b1dc454/LICENSE
+Link: https://huggingface.co/TelegramMessenger/TinyASR
+Note: Changes: unpacked from their gzip form, otherwise as published. Trained mainly on YODAS v3 by ESPnet (https://huggingface.co/datasets/espnet/yodas3), made of recordings under CC BY 3.0.
 
 Name: Gemma 4 E4B language model (not in the app; downloaded when you tap Download)
 By: Google DeepMind; GGUF conversion by Unsloth

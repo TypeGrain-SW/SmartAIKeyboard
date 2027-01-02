@@ -14,8 +14,8 @@
         "keyboard"
     ],
     "description": {
-        "en": "Typegrain is an Android keyboard for all languages that corrects and learns on the phone. Typing, autocorrect and learning run offline on the device, with no account. English, Russian and Hebrew are the first languages with their own keys and dictionaries; more are on the way.",
-        "ru": "Typegrain - клавиатура для Android для всех языков, которая исправляет опечатки и учится прямо на телефоне. Набор, автокоррекция и обучение работают офлайн на устройстве, без учётной записи. Английский, русский и иврит - первые языки со своими клавишами и словарями; другие на подходе.",
-        "he": "Typegrain היא מקלדת Android לכל השפות, שמתקנת ולומדת בטלפון עצמו. ההקלדה, התיקון האוטומטי והלמידה פועלים במכשיר בלי אינטרנט ובלי חשבון. אנגלית, רוסית ועברית הן השפות הראשונות עם מקשים ומילונים משלהן, ושפות נוספות בדרך."
+        "en": "Typegrain is an Android keyboard for all languages that corrects and learns on the phone. Typing, autocorrect and learning run offline on the device, with no account. English, Russian and Hebrew are built in; 37 more languages download in the app.",
+        "ru": "Typegrain - клавиатура для Android для всех языков, которая исправляет опечатки и учится прямо на телефоне. Набор, автокоррекция и обучение работают офлайн на устройстве, без учётной записи. Английский, русский и иврит уже внутри, ещё 37 языков скачиваются в приложении.",
+        "he": "Typegrain היא מקלדת Android לכל השפות, שמתקנת ולומדת בטלפון עצמו. ההקלדה, התיקון האוטומטי והלמידה פועלים במכשיר בלי אינטרנט ובלי חשבון. אנגלית, רוסית ועברית כבר בפנים, ועוד 37 שפות מורידים באפליקציה."
     }
 }

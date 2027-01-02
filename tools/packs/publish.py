@@ -3,7 +3,8 @@
   python tools/packs/publish.py FOLDER                        (dry run: shows what would go up, changes nothing)
   python tools/packs/publish.py FOLDER --key KEY.pem --publish
 
-FOLDER holds every pack the catalogue shall list, as lang-<id>-<version>.zip. The packs go to the
+FOLDER holds every pack the catalogue shall list, as lang-<id>-<version>.zip, and every speech model
+(#997), as speech-<id>-<version>.zip (speech_zip.py makes them). The packs go to the
 Cloudflare R2 bucket behind MAIN and to a GitHub Release, the spare address: first the zips, which are
 then downloaded again and compared, then the catalogue with its signature, GitHub first and R2 last.
 Nothing published is overwritten or deleted but catalog.json and catalog.json.sig.
@@ -54,10 +55,15 @@ CATALOG_CACHE = 'no-store'
 
 TRIES, PAUSE = 5, 4  # a file just uploaded may take some seconds to be there
 MAX_KEY_BYTES = 64 * 1024
+MAX_R2_BYTES = 300 * 1024 * 1024  # the most `wrangler r2 object put` takes
 
 
 class Unreachable(Refused):
     """An address gave no answer that says whether the file is there."""
+
+
+def limit_of(name):
+    return catalog.MAX_SPEECH_BYTES if catalog.is_speech_zip(name) else catalog.MAX_PACK_BYTES
 
 
 # --- reading what is published ---
@@ -196,13 +202,14 @@ def next_serial(found, asked, first, sure):
 
 def check_changes(old, new, take_back):
     """Refuses a pack that is gone, older or other than the published one, unless its language is in [take_back]."""
-    before = {p['id']: p for p in old['packs']} if old else {}
-    after = {p['id']: p for p in new['packs']}
+    before = {(p['kind'], p['id']): p for p in old['packs']} if old else {}
+    after = {(p['kind'], p['id']): p for p in new['packs']}
     for lang in take_back:  # not refused: a run cut short may have taken it back at one address already
-        if lang not in before or lang in after and after[lang]['version'] >= before[lang]['version']:
+        was = [key for key in before if key[1] == lang]
+        if not was or all(key in after and after[key]['version'] >= before[key]['version'] for key in was):
             print(f'note: --take-back {lang} changes nothing in the newest published catalogue')
-    for lang, pack in before.items():
-        now = after.get(lang)
+    for (kind, lang), pack in before.items():
+        now = after.get((kind, lang))
         if now and now['version'] == pack['version'] and now['sha256'] != pack['sha256']:
             raise Refused(f'{lang} {pack["version"]} is published with other content: give the pack a higher version')
         if (now is None or now['version'] < pack['version']) and lang not in take_back:
@@ -213,7 +220,7 @@ def check_changes(old, new, take_back):
 def missing_zips(base, zips):
     """The names of [zips] that are not at [base] yet. Refuses when another file has one of the names."""
     def there(name):
-        answer = look(base, name, catalog.MAX_PACK_BYTES)
+        answer = look(base, name, limit_of(name))
         if answer and answer.data != zips[name]:
             raise Refused(f'{base}/{name} is another file already: give the pack a higher version')
         return answer is not None
@@ -256,7 +263,7 @@ def has_release(stage):
 
 def create_release(stage):
     # Never the "latest" one: that is the app's.
-    command('the GitHub Release', 'gh', 'release', 'create', TAG, '--repo', REPO, '--title', 'Language packs',
+    command('the GitHub Release', 'gh', 'release', 'create', TAG, '--repo', REPO, '--title', 'Language packs and speech models',
             '--notes', 'The language packs of Typegrain. The app downloads them by itself; there is nothing to install here.',
             '--prerelease', '--latest=false', cwd=stage)
     print(f'  made: the GitHub Release {TAG}')
@@ -278,7 +285,7 @@ def compare(files):
             if attempt:
                 time.sleep(PAUSE)
             try:
-                answer = download(f'{base}/{name}', catalog.MAX_PACK_BYTES)
+                answer = download(f'{base}/{name}', limit_of(name))
             except Unreachable as e:
                 wrong = str(e)
                 continue
@@ -330,7 +337,10 @@ def run(args):
             shutil.copyfile(os.path.join(args.folder, name), os.path.join(stage, name))
         paths = [os.path.join(stage, name) for name in names]
         catalog.build(paths, 1, [MAIN, SPARE])  # a bad pack is refused before anything is asked of the network
-        zips = {name: catalog.read_file(path, catalog.MAX_PACK_BYTES) for name, path in zip(names, paths)}
+        zips = {name: catalog.read_file(path, limit_of(name)) for name, path in zip(names, paths)}
+        for name, content in zips.items():
+            if len(content) > MAX_R2_BYTES:
+                raise Refused(f'{name}: over {MAX_R2_BYTES} bytes, more than wrangler can put into R2')
 
         found, missing, sure = [], {}, True
         for base in (MAIN, SPARE):
@@ -353,7 +363,7 @@ def run(args):
 
         print(f'the new catalogue: serial {serial}{"" if sure else " (a guess: not every address answered)"}, {len(new["packs"])} packs')
         for pack in new['packs']:
-            print(f'  {pack["id"]} {pack["version"]}  {pack["englishName"]}, {pack["size"]} bytes, sha256 {pack["sha256"]}')
+            print(f'  {pack["id"]} {pack["version"]}  {pack.get("englishName", pack["name"])}, {pack["size"]} bytes, sha256 {pack["sha256"]}')
         for base in (MAIN, SPARE):
             print(f'to {base}: {", ".join([*missing[base], CATALOG, SIGNATURE])}')
         if not args.publish:
@@ -375,7 +385,7 @@ def run(args):
 
 def main(argv):
     parser = argparse.ArgumentParser(description='Publishes the language packs. Without --publish it only shows what it would do.', allow_abbrev=False)
-    parser.add_argument('folder', help='every pack the catalogue shall list, as lang-<id>-<version>.zip')
+    parser.add_argument('folder', help='every pack and model the catalogue shall list, as lang-<id>-<version>.zip and speech-<id>-<version>.zip')
     parser.add_argument('--key', help='the private key, a PEM file with a password')
     parser.add_argument('--publish', action='store_true', help='really sign and upload')
     parser.add_argument('--first', action='store_true', help='no catalogue was ever published')

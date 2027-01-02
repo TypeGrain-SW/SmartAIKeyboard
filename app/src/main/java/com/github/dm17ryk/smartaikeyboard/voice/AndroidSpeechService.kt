@@ -1,13 +1,18 @@
 package com.github.dm17ryk.smartaikeyboard.voice
 
+import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.icu.util.ULocale
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
+import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
 import android.speech.RecognitionSupport
 import android.speech.RecognitionSupportCallback
@@ -52,6 +57,29 @@ class AndroidSpeechService(context: Context) : SpeechService {
         null // gone since it was asked for
     }
 
+    override fun recognizer(source: SpeechSource, language: String): Recognizer {
+        val app = ComponentName.unflattenFromString(serviceOf(source).orEmpty())?.packageName ?: return Recognizer.Phone()
+        val label = try {
+            val apps = context.packageManager
+            apps.getApplicationLabel(apps.getApplicationInfo(app, 0)).toString().trim()
+        } catch (e: PackageManager.NameNotFoundException) {
+            ""
+        }
+        return Recognizer.Phone(app, label.ifEmpty { null })
+    }
+
+    /** The service behind [source], from where Android's SpeechRecognizer has it; there is no API for it, so null is a usual answer. */
+    @SuppressLint("DiscouragedApi") // the name of the phone's on-device service is in no public resource
+    private fun serviceOf(source: SpeechSource): String? = when (source) {
+        SpeechSource.DEFAULT -> try {
+            Settings.Secure.getString(context.contentResolver, DEFAULT_SERVICE)
+        } catch (e: SecurityException) {
+            null // an Android that no longer shows it to apps
+        }
+        SpeechSource.ON_DEVICE ->
+            context.resources.getIdentifier(ON_DEVICE_SERVICE, "string", "android").takeIf { it != 0 }?.let(context::getString)
+    }
+
     override fun askSupport(source: SpeechSource, language: String, answer: (SupportAnswer) -> Unit): (() -> Unit)? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
         val recognizer = create(source) ?: return null
@@ -93,6 +121,52 @@ class AndroidSpeechService(context: Context) : SpeechService {
 
     override fun open(source: SpeechSource): SpeechRecognition? = create(source)?.let { Recognition(it) { create(source) } }
 
+    override fun download(source: SpeechSource, language: String, report: (DownloadReport) -> Unit): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val recognizer = create(source) ?: return false
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val relay = DownloadRelay(recognizer, report)
+                recognizer.triggerModelDownload(intent(language), { main.post(it) }, relay)
+                // Kept to hear of the download; one that never ends must not keep it for good.
+                main.postDelayed(relay::close, DOWNLOAD_WATCH_MS)
+                return true
+            }
+            recognizer.triggerModelDownload(intent(language))
+            // The wish is on its way to the service: letting go at once could overtake it.
+            main.postDelayed({ recognizer.destroy() }, DOWNLOAD_HOLD_MS)
+            true
+        } catch (e: SecurityException) {
+            recognizer.destroy()
+            false
+        }
+    }
+
+    /** Hands on how a download goes, and lets its [recognizer] go at the end. Only scheduled is not running: it may wait for a network. */
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+    private class DownloadRelay(private val recognizer: SpeechRecognizer, private val report: (DownloadReport) -> Unit) : ModelDownloadListener {
+        private var open = true
+
+        /** Nothing has come yet at 0: Android may still be asking, or waiting. */
+        override fun onProgress(completedPercent: Int) {
+            if (completedPercent > 0) report(DownloadReport.RUNNING)
+        }
+
+        override fun onScheduled() = Unit
+        override fun onSuccess() = end(DownloadReport.DONE)
+        override fun onError(error: Int) = end(DownloadReport.FAILED)
+
+        fun close() {
+            if (open) recognizer.destroy()
+            open = false
+        }
+
+        private fun end(how: DownloadReport) {
+            close()
+            report(how)
+        }
+    }
+
     /**
      * A recognizer of its own for each utterance, [again] after the [first]: Android's hands an answer still on its
      * way to the listener set last, so a late one of the utterance before would pass for the next one's.
@@ -131,10 +205,10 @@ class AndroidSpeechService(context: Context) : SpeechService {
     }
 
     /** Hands on what matters of an utterance; the audio ([onBufferReceived]) is not looked at. */
-    private class Relay(private val to: SpeechRecognition.Listener) : RecognitionListener {
+    internal class Relay(private val to: SpeechRecognition.Listener) : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) = to.onReady()
-        override fun onBeginningOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        override fun onBeginningOfSpeech() = to.onSpeechBegan()
+        override fun onRmsChanged(rmsdB: Float) = to.onLevel(rmsdB)
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
@@ -144,6 +218,12 @@ class AndroidSpeechService(context: Context) : SpeechService {
     }
 
     companion object {
+        /** Settings.Secure.VOICE_RECOGNITION_SERVICE, which is hidden. */
+        internal const val DEFAULT_SERVICE = "voice_recognition_service"
+        private const val ON_DEVICE_SERVICE = "config_defaultOnDeviceSpeechRecognitionService"
+        private const val DOWNLOAD_HOLD_MS = 10_000L
+        private const val DOWNLOAD_WATCH_MS = 10 * 60_000L
+
         /** The first of [results] with a text in it, which is the likeliest one, formatted where the service can. */
         internal fun bestText(results: Bundle?): String =
             results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty()

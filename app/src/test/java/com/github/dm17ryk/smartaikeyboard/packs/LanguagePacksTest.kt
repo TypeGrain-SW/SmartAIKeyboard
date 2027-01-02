@@ -13,8 +13,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
+import java.io.IOException
 
-/** The app's own pack store (#945): the keyboard's languages come from it, and it asks no server. */
+/** The app's own pack store (#945): the keyboard's languages come from it, and it asks no server by itself. */
 @RunWith(RobolectricTestRunner::class)
 class LanguagePacksTest {
 
@@ -46,8 +47,16 @@ class LanguagePacksTest {
     }
 
     @Test
-    fun `the app's store is off`() {
-        assertEquals(CatalogAnswer.Off, LanguagePacks.store(ctx).fetchCatalog())
+    fun `the app's store asks nothing by itself, then the main address and, without an answer, the spare one`() {
+        val asked = ArrayList<String>()
+        val store = LanguagePacks.newStore(ctx) { request ->
+            asked += request.url
+            throw IOException("no answer")
+        }
+        store.installed()
+        assertEquals(emptyList<String>(), asked)
+        assertEquals(CatalogAnswer.Failed(PackFailure.NETWORK), store.fetchCatalog())
+        assertEquals(listOf(LanguagePacks.CATALOG_ADDRESS, LanguagePacks.SPARE_CATALOG_ADDRESS).map { "$it.sig" }, asked)
         assertTrue(!File(ctx.noBackupFilesDir, "langpacks").exists())
     }
 }

@@ -12,6 +12,18 @@ For the owner. `publish.py` puts the packs at two addresses and signs the list t
 2. Sign in: `npx wrangler login` and `gh auth login`.
 3. Python and Git for Windows must be there (Git brings `openssl`).
 
+## Speech models
+
+`speech_zip.py` makes the zips of the models the debug builds use, from their files on this PC (checked against
+`ModelFiles.kt`), each with `model.json` (the catalogue entry) and `LICENSE.txt` (author and licence texts):
+
+```powershell
+python tools/packs/speech_zip.py D:\packs --source D:\Temp\asr53
+```
+
+Put them beside the language packs. A new model of a known engine needs no new app: a zip with its `model.json`.
+A changed model needs a higher `version`. Wrangler puts at most 300 MB a file into R2, GitHub takes 2 GB.
+
 ## Publish
 
 Put **every** pack that shall be on the list into one folder, also those that did not change:

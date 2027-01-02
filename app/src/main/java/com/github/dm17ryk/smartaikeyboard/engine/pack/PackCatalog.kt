@@ -37,6 +37,8 @@ data class PackCatalog(
     /** Goes up with every catalogue: an older one than the last one read is refused. */
     val serial: Long,
     val languages: List<CatalogEntry>,
+    /** The speech models (#997) that this app can run. */
+    val speech: List<SpeechEntry> = emptyList(),
 ) {
     companion object {
         /** The newest catalogue schema this app reads. */
@@ -91,16 +93,23 @@ data class PackCatalog(
             root.finish()
             if (packs.size > MAX_PACKS) root.fail("packs", "more than $MAX_PACKS entries")
             val languages = ArrayList<CatalogEntry>()
+            val speech = ArrayList<SpeechEntry>()
             packs.forEachIndexed { i, item ->
                 val map = item as? Map<*, *> ?: root.fail("packs[$i]", "not an object")
                 @Suppress("UNCHECKED_CAST")
                 val fields = StrictFields("catalog.packs[$i]", map as Map<String, Any?>)
-                if (fields.string("kind", 32) != LanguageManifest.KIND) return@forEachIndexed
+                val kind = fields.string("kind", 32)
+                if (kind == SpeechEntry.KIND) {
+                    val model = SpeechEntry.read(fields, map, ::isHttps) ?: return@forEachIndexed
+                    if (speech.any { it.id == model.id }) fields.fail("id", "'${model.id}' is listed twice")
+                    speech += model
+                }
+                if (kind != LanguageManifest.KIND) return@forEachIndexed
                 val entry = language(fields)
                 if (languages.any { it.id == entry.id }) fields.fail("id", "'${entry.id}' is listed twice")
                 languages += entry
             }
-            return CatalogResult.Ok(PackCatalog(serial, languages))
+            return CatalogResult.Ok(PackCatalog(serial, languages, speech))
         }
 
         private fun language(fields: StrictFields): CatalogEntry {

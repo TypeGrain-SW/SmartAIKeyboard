@@ -112,7 +112,9 @@ internal class LanguageOffers(private val ctx: Context, private val work: Langua
                 })
             }
             else -> {
-                val problem = work.problem(entry.id)?.also { addView(ctx.note(it)) }
+                val problem = work.problem(entry.id)
+                val missing = work.missing(entry.id)
+                if (missing > 0) addView(ctx.note(ctx.noRoom(missing))) else problem?.let { addView(ctx.note(it)) }
                 addView(ctx.button(if (problem == null) action else R.string.downloads_retry) { work.download(entry) }.apply {
                     contentDescription = ctx.getString(R.string.language_packs_named, "$text, $size", label)
                     isEnabled = !work.removing(entry.id)
@@ -141,7 +143,8 @@ internal fun LinearLayout.addPack(work: LanguagePackWork, id: String, last: Bool
     val bundled = id in KeyboardLanguage.BUNDLED_IDS
     addView(ctx.section(R.string.language_packs_downloaded))
     addView(ctx.note(ctx.getString(R.string.language_packs_takes, ctx.packSize(bytes))))
-    work.problem(id)?.let { addView(ctx.note(it)) }
+    val missing = work.missing(id)
+    if (missing > 0) addView(ctx.note(ctx.noRoom(missing))) else work.problem(id)?.let { addView(ctx.note(it)) }
     addView(ctx.button(R.string.language_packs_remove) {
         MaterialAlertDialogBuilder(ctx)
             .setTitle(ctx.getString(R.string.language_packs_remove_title, ctx.languageInText(id)))

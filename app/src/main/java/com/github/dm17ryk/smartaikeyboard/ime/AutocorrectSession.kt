@@ -195,6 +195,9 @@ class AutocorrectSession(
      */
     var onCommitted: (CommittedWord) -> Unit = {}
 
+    /** A word typed by hand ends, however it does, before anything else is told of it; [began]: the word of the field it was made from. */
+    var onTyped: (typed: String, began: String?) -> Unit = { _, _ -> }
+
     /** Where a word typed now counts for My typing (#1179); null where nothing is counted. Asked once a word, as it begins. */
     var countsIn: () -> TypingCounts.Mark? = { null }
 
@@ -472,6 +475,10 @@ class AutocorrectSession(
      * ([CommittedWord.pickedUp]); null when the word being typed is a new one.
      */
     private var pickedUp: String? = null
+
+    /** As [pickedUp], of the word begun last, also once it is finished: what the log tells of it asks for this ([UnseenText]). */
+    var began: String? = null
+        private set
 
     /**
      * The first letter of the word being typed got its capital from auto caps, not from the user's
@@ -1195,6 +1202,7 @@ class AutocorrectSession(
         inAddress = head != null && isAddressHead(head)
         inEmail = head != null && AddressToken.isAddress(head)
         pickedUp = existing
+        began = existing
         // A Backspace that picks up no word begins none.
         if (typing || existing != null) typedAgain.begins(existing) { placeBefore(existing?.length ?: 0) }
         if (existing == null) return 0
@@ -1766,6 +1774,7 @@ class AutocorrectSession(
             val code = typingCode || typingSmiley
             target.finishComposing()
             val typed = currentWord
+            onTyped(typed, pickedUp)
             // Letters typed onto the start of a word ([beforeLetters]) are part of it, not a word of their own (#475).
             if (correctionEnabled && !attached && !beforeLetters && !hasUncheckedMark(typed) && !code) {
                 onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress, dropped = dropped, pickedUp = pickedUp,
@@ -1851,6 +1860,7 @@ class AutocorrectSession(
             return
         }
         val asTyped = currentWord
+        onTyped(asTyped, madeFrom)
         val behind = elided?.takeIf { corrector() != null }
         if (pending != null && attached && finishContraction(pending, asTyped, trailing, inLink)) return
         // Acronyms and transliterations ("צה״ל", "צ׳רלי") and letters chosen with a stress mark or
@@ -2799,7 +2809,7 @@ class AutocorrectSession(
         private fun isLatin(c: Char): Boolean = c.isLetter() && UnicodeScript.of(c.code) == UnicodeScript.LATIN
 
         /** Dashes typed where a word's hyphen belongs: figure, en and em dash, horizontal bar, minus. */
-        private const val WRONG_DASHES = "‒–—―−"
+        internal const val WRONG_DASHES = "‒–—―−"
         /** Words kept for the late check (#641): the seconds a dictionary loads, and few enough to check at once. */
         private const val MAX_WAITING = 20
         /** Characters read for the marks and spaces after each of them. */
@@ -2816,7 +2826,7 @@ class AutocorrectSession(
         /** At most this many tokens are joined into one word. */
         private const val MAX_MERGED = 3
         /** The typewriter apostrophe and the typographic one. */
-        private const val APOSTROPHES = "'’"
+        internal const val APOSTROPHES = "'’"
         private val HEBREW_LETTERS = 'א'..'ת'
         private const val PERIOD = "."
         private const val SLASH = "/"

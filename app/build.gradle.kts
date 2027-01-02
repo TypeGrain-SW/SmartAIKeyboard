@@ -16,6 +16,7 @@ val releaseKeystore: String? = System.getenv("SIGNING_KEYSTORE_FILE")
 val devKeystore: String? = System.getenv("DEV_KEYSTORE_FILE")
 
 val llmNativeDir = layout.buildDirectory.dir("llm-native")
+val tinyAsrNativeDir = layout.buildDirectory.dir("tinyasr-native")
 
 // Build info for About (#223): when it was built, where (CI or a local PC; never which PC or who),
 // and from which commit. git runs through providers.exec, so a missing git only gives "unknown".
@@ -172,6 +173,9 @@ android {
         }
         sourceSets.getByName("test${type.replaceFirstChar(Char::uppercase)}").kotlin.directories += "src/testFull/java"
     }
+    // Own speech recognition can be tried in debug builds only (#998): src/debug has the choice and what uses the
+    // engine, src/notDebug an empty stand-in for the two builds that are published.
+    listOf("release", "play").forEach { type -> sourceSets.getByName(type).kotlin.directories += "src/notDebug/java" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -207,6 +211,7 @@ android {
         ignoreTestSources = true
     }
     sourceSets["main"].jniLibs.srcDir(llmNativeDir.get().dir("jniLibs").asFile)
+    sourceSets["main"].jniLibs.srcDir(tinyAsrNativeDir.get().dir("jniLibs").asFile)
 }
 
 // The on-device model's native libraries (native/llm, #131): built by native/llm/build.sh in Qualcomm's
@@ -254,6 +259,59 @@ val fetchLlmNative by tasks.registering {
     }
 }
 tasks.named("preBuild") { dependsOn(fetchLlmNative) }
+
+// The speech library for light models (native/tinyasr, #1198), built by native/tinyasr/build.py and published as a
+// release asset in the same way. -PtinyAsrNativeZip=<path> with -PtinyAsrNativeSha256=<its hash> uses a local build.
+// Until native/tinyasr/release.sha256 is there, nothing is published: then what build.py left in native/tinyasr/out is
+// used, and without that the app has no such library and says that these models do not run. Gradle needs no Rust.
+val tinyAsrVersion = rootProject.file("native/tinyasr/VERSION").readText().trim()
+val tinyAsrZipName = "typegrain-tinyasr-$tinyAsrVersion.zip"
+val tinyAsrRelease = rootProject.file("native/tinyasr/release.sha256")
+val tinyAsrBuilt = rootProject.file("native/tinyasr/out/$tinyAsrZipName").takeIf { it.isFile && !tinyAsrRelease.isFile }
+val tinyAsrLocalZip = findProperty("tinyAsrNativeZip") as String? ?: tinyAsrBuilt?.path
+val tinyAsrSha256 = (findProperty("tinyAsrNativeSha256") as String?)
+    ?: (tinyAsrBuilt?.let { File("${it.path}.sha256") } ?: tinyAsrRelease).takeIf { it.isFile }?.readText()?.trim()?.substringBefore(' ')
+
+val fetchTinyAsrNative by tasks.registering {
+    description = "Downloads and unpacks the speech library for light models."
+    val outDir = tinyAsrNativeDir
+    val name = tinyAsrZipName
+    val sha256 = tinyAsrSha256
+    val local = tinyAsrLocalZip
+    val url = "https://github.com/TypeGrain-SW/SmartAIKeyboard/releases/download/native-tinyasr-$tinyAsrVersion/$tinyAsrZipName"
+    inputs.property("sha256", sha256.orEmpty())
+    inputs.property("source", local ?: url)
+    outputs.dir(outDir)
+    doLast {
+        val dir = outDir.get().asFile
+        val jniLibs = File(dir, "jniLibs")
+        jniLibs.deleteRecursively()
+        if (sha256 == null) {
+            if (local != null) throw GradleException("-PtinyAsrNativeZip needs -PtinyAsrNativeSha256 as well")
+            logger.warn("The speech library for light models is not published yet: this build is without it (native/tinyasr).")
+            return@doLast
+        }
+        val zip = File(dir, name)
+        dir.mkdirs()
+        if (local != null) {
+            File(local).copyTo(zip, overwrite = true)
+        } else {
+            uri(url).toURL().openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
+        }
+        val actual = MessageDigest.getInstance("SHA-256").digest(zip.readBytes()).joinToString("") { "%02x".format(it) }
+        if (actual != sha256) {
+            zip.delete()
+            throw GradleException("$name has SHA-256 $actual, expected $sha256")
+        }
+        copy {
+            from(zipTree(zip))
+            into(jniLibs)
+            eachFile { path = path.removePrefix("lib/") }
+            includeEmptyDirs = false
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(fetchTinyAsrNative) }
 
 // The PC typing simulator (#250): tools in the unit tests (sim/SimTools.kt), run on their own with
 // their settings passed as system properties; the normal test run skips them.

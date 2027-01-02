@@ -159,6 +159,9 @@ class DynamicKeyboardView(
     /** The order of the long-press options (#120); null keeps every key's own order and counts nothing (the settings' preview). */
     var longPressOrder: LongPressOrder? = null
 
+    /** Opens voice typing, first on the comma's long press (#948); null where it is not offered, and the comma is as it was. */
+    var onVoice: (() -> Unit)? = null
+
     /** The page shown: its layout's name, else its label; what [LongPressOrder] counts picks under. */
     private var pageName = ""
 
@@ -1290,6 +1293,7 @@ class DynamicKeyboardView(
         singlePreviewDurationMs: Long,
         given: KeyPalette = style.theme.letter,
         cornerIcon: Int? = null,
+        voice: Boolean = false,
         legendSp: Float = LETTER_LEGEND_SP,
         large: LargeLegend? = null,
         /** Which letter of its row it is (see [keycap]). */
@@ -1438,6 +1442,8 @@ class DynamicKeyboardView(
         // The key's own options in the order shown, as written (before Shift); empty for a key without any.
         var ordered: List<String> = emptyList()
         val page = pageName
+        // The microphone stands before the key's options and is none of them: not typed, counted or moved (#948).
+        var mic: (() -> Unit)? = null
         val longPressRunnable = Runnable {
             val raw = optionsFrom(k)
             longTriggered = true
@@ -1445,7 +1451,8 @@ class DynamicKeyboardView(
             ordered = if (raw.isEmpty()) emptyList() else longPressOrder?.order(page, k.label, raw) ?: raw
             options = if (raw.isEmpty()) listOf(outputFor(k.label)) else ordered.map { displayAlt(it) }
             doHapticLong(buttonBg)
-            popup.showMulti(cell, options)
+            mic = onVoice?.takeIf { voice }
+            popup.showMulti(cell, if (mic != null) listOf("") + options else options, icon = R.drawable.ic_mic_24.takeIf { mic != null })
         }
         val labelForTap = { outputFor(k.label) }
         // Picked with the lens (#401): typed as a tap on its centre, with no hold or landing to log, as the
@@ -1466,11 +1473,14 @@ class DynamicKeyboardView(
                 val raw = optionsFrom(k)
                 lensOrdered = if (raw.isEmpty()) emptyList() else longPressOrder?.order(page, k.label, raw) ?: raw
                 lensShown = lensOrdered.map { displayAlt(it) }
-                lensShown
+                mic = onVoice?.takeIf { voice }
+                if (mic != null) listOf(VOICE_SIGN) + lensShown else lensShown
             },
-            typeExtra = { i ->
+            typeExtra = { at ->
+                val i = at - if (mic != null) 1 else 0
                 val option = lensOrdered.getOrNull(i)
                 val shown = lensShown.getOrNull(i)
+                if (i < 0) mic?.invoke()
                 if (option != null && shown != null) {
                     longPressOrder?.picked(page, k.label, option)
                     val auto = isAutoShifted()
@@ -1503,7 +1513,9 @@ class DynamicKeyboardView(
                     longAfter = style.longPressMs.toLong()
                     handler.postDelayed(longPressRunnable, longAfter)
                 }
-                MotionEvent.ACTION_MOVE -> { if (longTriggered && options.isNotEmpty()) popup.selectByTouch(ev.rawX, ev.rawY) }
+                MotionEvent.ACTION_MOVE -> {
+                    if (longTriggered && options.isNotEmpty() && popup.isOpenFor(cell)) popup.selectByTouch(ev.rawX, ev.rawY)
+                }
                 MotionEvent.ACTION_UP -> {
                     buttonBg.isPressed = false
                     handler.removeCallbacks(longPressRunnable)
@@ -1513,9 +1525,17 @@ class DynamicKeyboardView(
                         popup.hideAll()
                     }
                     if (longTriggered && options.isNotEmpty()) {
+                        // Another finger's key closed this grid: there is nothing to pick from any more (#1222).
+                        if (!popup.isOpenFor(cell)) return@setOnTouchListener true
+                        val open = mic
+                        val at = popup.pickedIndex() - if (open != null) 1 else 0
                         val picked = popup.getSelected()
-                        ordered.getOrNull(popup.pickedIndex())?.let { longPressOrder?.picked(page, k.label, it) }
+                        if (at >= 0) ordered.getOrNull(at)?.let { longPressOrder?.picked(page, k.label, it) }
                         popup.hideAll()
+                        if (open != null && at < 0) {
+                            open()
+                            return@setOnTouchListener true
+                        }
                         // Shift is used up before the key goes out, so the editor's reply
                         // (auto-capitalization) can turn it on again for the next letter.
                         val auto = isAutoShifted()
@@ -1859,6 +1879,7 @@ class DynamicKeyboardView(
         val cell = makeKeyCell(
             key, defaultSinglePreviewDurationMs,
             cornerIcon = R.drawable.ic_mic_24.takeIf { SHOW_VOICE_MARK },
+            voice = true,
             mark = true,
         )
         parent.addView(cell.root, fixedLp(fixedDp, leftM, rightM))
@@ -3291,6 +3312,8 @@ class DynamicKeyboardView(
          * key must not promise what the app cannot do. #53 turns it on again; the icon and its layout stay.
          */
         const val SHOW_VOICE_MARK = false
+        /** The microphone among the lens's extra characters, which are texts (#948). */
+        private const val VOICE_SIGN = "🎤"
 
         /** One action id for each long-press character a screen reader can pick (#1214). */
         private val OPTION_ACTIONS = intArrayOf(
