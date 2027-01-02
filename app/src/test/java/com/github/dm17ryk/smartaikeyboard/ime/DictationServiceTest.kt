@@ -594,23 +594,24 @@ class DictationServiceTest {
     // ------------------------------------------------------------------ the review of #1242
 
     /** The app moves the input to another of its fields, which looks the same: a restart, as Compose does it. */
-    private fun moveToAlike(text: String) {
+    private fun moveToAlike(text: String, id: Int) {
         field.setText(text)
         Selection.setSelection(field.text, text.length)
-        open(TEXT, restarting = true)
+        open(TEXT, id, restarting = true)
     }
 
     @Test
     fun `another field that looks the same, with other text, ends the dictation`() {
         for (isStopped in listOf(false, true)) {
-            open(TEXT, id = if (isStopped) 8 else 9)
+            val id = if (isStopped) 8 else 9
+            open(TEXT, id)
             dictate()
             words("One.")
             phone.listener.onReady()
             phone.listener.onPartial("two")
             if (isStopped) voice().stop()
             val listener = phone.listener
-            moveToAlike("Other")
+            moveToAlike("Other", id)
             assertEquals("stopped: $isStopped", VoiceTyping.State.Off, voice().state)
             assertEquals("the last words were to come: $isStopped", isStopped, saysMissing())
             listener.onFinal("Two.")
