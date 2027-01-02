@@ -275,6 +275,9 @@ internal class PauseHearing(
     private var heard = 0
     private var kept = 0
 
+    /** The question at the end was asked and not believed, and no text came since: that end asks no more. */
+    private var isEndRefused = false
+
     /** The piece being recognized is the rest at the end of a listening, cut before its time. */
     private var isRest = false
     private val pieces = Pieces(model.detector, began = { tell(SpeechEvent.Began) }, piece = ::recognize)
@@ -309,7 +312,7 @@ internal class PauseHearing(
         // The sound of a blank one is kept: a knock, or a bit of speech that the detector is not sure of.
         if (!isBlank) {
             if (thin == null) unheard?.drop()
-            quiet.text()
+            written()
         }
         tell(SpeechEvent.Final(text))
     }
@@ -328,13 +331,20 @@ internal class PauseHearing(
         } else {
             for (at in 0 until before step Pieces.MAX) {
                 val part = textOf(thin.sound(at, minOf(Pieces.MAX, before - at)))
-                if (Unheard.isBelieved(part)) tell(SpeechEvent.Final(part))
+                if (!Unheard.isBelieved(part)) continue
+                written()
+                tell(SpeechEvent.Final(part))
             }
             thin.forget(before)
             textOf(piece)
         }
         if (text.isNotEmpty()) thin.forget((heard - pieces.waiting - kept + thin.size).coerceIn(0, thin.size))
         return text
+    }
+
+    private fun written() {
+        isEndRefused = false
+        quiet.text()
     }
 
     private fun textOf(sound: FloatArray) = own.fix(model.recognize(Level.whole(sound), language, hints).trim())
@@ -350,20 +360,24 @@ internal class PauseHearing(
             isRest = false
             if (!isBlank) return true
         }
-        return askAgain()
+        // What came while the model took its time over that question is no reason for the next one.
+        return !isEndRefused && askAgain(isEnd = true)
     }
 
     /**
      * Nothing was heard: the model may understand what the detector was not sure of (#1276). Whether it did: then this
      * thin voice is a voice, and what it says from now on is kept for another question.
      */
-    private fun askAgain(): Boolean {
+    private fun askAgain(isEnd: Boolean = false): Boolean {
         if (isOver()) return false
         val text = textOf(unheard?.take() ?: return false)
-        if (!Unheard.isBelieved(text)) return false
+        if (!Unheard.isBelieved(text)) {
+            isEndRefused = isEnd
+            return false
+        }
         unheard = Unheard(isThinVoice = true)
         pieces.forget()
-        quiet.text()
+        written()
         tell(SpeechEvent.Began)
         tell(SpeechEvent.Final(text))
         return true

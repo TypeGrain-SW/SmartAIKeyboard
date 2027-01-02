@@ -5,7 +5,8 @@ import kotlin.math.log10
 /**
  * The sound that gave no text yet, the last [Pieces.MAX] windows of it, as long as no piece of speech gave one. The
  * detector is not sure of speech in thin, noisy sound that the model understands (#1276), so the model is asked about it
- * once, after [PauseHearing.ASK] without speech or at the end. After a text that is believed a new one of these begins.
+ * after [PauseHearing.ASK] without speech or at the end, about each part of it once. After a text that is believed a new
+ * one of these begins; after another answer this one goes on with what comes.
  *
  * A word nobody said is worse than that, and the model writes one or two into most noise. So it is asked only when the
  * detector was in doubt and the sound was clearly louder than its quietest part, and believed from [WORDS] words on.
@@ -53,16 +54,12 @@ internal class Unheard(
         chances.removeFirst()
     }
 
-    /** The sound, if it may be speech: then no more is kept. Otherwise it is let go of, and what comes is kept. */
+    /** The sound, if it may be speech. It is let go of in any case, and what comes is kept. */
     fun take(): FloatArray? {
         if (windows.size > Pieces.MAX) forget(windows.size - Pieces.MAX)
-        if (!isDoubtful || !isUneven()) {
-            windows.clear()
-            chances.clear()
-            return null
-        }
-        val sound = sound(0, windows.size)
-        drop()
+        val sound = if (isDoubtful && isUneven()) sound(0, windows.size) else null
+        windows.clear()
+        chances.clear()
         return sound
     }
 

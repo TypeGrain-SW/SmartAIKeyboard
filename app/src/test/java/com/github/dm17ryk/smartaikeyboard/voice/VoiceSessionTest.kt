@@ -129,7 +129,7 @@ class VoiceSessionTest {
     }
 
     @Test
-    fun `Stop and another error during an opening after silence end it as ever, and each opening is one line in the log`() {
+    fun `each opening after silence is one line in the log, and Stop in it ends as ever`() {
         listening()
         silentFor5s()
         phone.listener.onReady()
@@ -140,6 +140,96 @@ class VoiceSessionTest {
         timer.advance(60_000)
         assertEquals(listOf("end null"), toldNow())
         assertEquals(2, phone.listeners.size)
+    }
+
+    @Test
+    fun `Stop during an opening after silence ends at once`() {
+        listening()
+        silentFor5s()
+        toldNow()
+        session.stop()
+        assertEquals(listOf("end null"), toldNow())
+        timer.advance(60_000)
+        assertEquals(emptyList<String>(), toldNow())
+        assertEquals(2, phone.listeners.size)
+    }
+
+    /** A session of its own, silent for 5 s, with a text before or none: what it tells from then on. */
+    private fun afterSilence(some: Boolean, then: () -> Unit): List<String> {
+        val told = mutableListOf<String>()
+        val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
+            override fun onListening() { told += "listening" }
+            override fun onReopening() { told += "reopening" }
+            override fun onPartial(text: String) = Unit
+            override fun onSegment(text: String) { told += text }
+            override fun onEnd(error: SpeechError?) { told += "end $error" }
+        })
+        session.start()
+        phone.listener.onReady()
+        if (some) {
+            phone.listener.onFinal("One.")
+            timer.advance(0)
+            phone.listener.onReady()
+        }
+        silentFor5s()
+        told.clear()
+        then()
+        session.cancel()
+        return told
+    }
+
+    @Test
+    fun `an opening after silence that fails ends as the silence would have`() {
+        val busy = { repeat(VoiceSession.BUSY_TRIES + 1) { phone.listener.onError(SpeechErrors.RECOGNIZER_BUSY); timer.advance(VoiceSession.BUSY_MS) } }
+        val goneTwice = { repeat(2) { phone.listener.onError(gone); timer.advance(VoiceSession.REOPEN_MS) } }
+        val failures = mapOf(
+            "too many requests" to { phone.listener.onError(10) },
+            "client" to { phone.listener.onError(SpeechErrors.CLIENT) },
+            "busy" to busy,
+            "gone twice" to goneTwice,
+            "no answer" to { timer.advance(VoiceSession.READY_MS) },
+        )
+        for ((name, fail) in failures) for (some in listOf(false, true)) {
+            val end = afterSilence(some, fail).filter { it.startsWith("end") }
+            assertEquals("$name $some", listOf("end ${if (some) null else SpeechError.NOTHING_HEARD}"), end)
+        }
+    }
+
+    @Test
+    fun `a service that goes away after every utterance, the silent ones too, still hears the sentence after the pause`() {
+        val told = afterSilence(some = false) {
+            phone.listener.onReady()
+            phone.listener.onFinal("One.")
+            timer.advance(0)
+            repeat(3) {
+                phone.listener.onError(gone)
+                timer.advance(VoiceSession.REOPEN_MS)
+                phone.listener.onReady()
+                if (it < 2) silentFor5s()
+            }
+            phone.listener.onFinal("Two.")
+        }
+        assertEquals(listOf("One.", "Two."), told.filter { it.endsWith(".") })
+        assertFalse("$told", told.any { it.startsWith("end") })
+    }
+
+    @Test
+    fun `an error in an opening after a text is told as ever`() {
+        listening()
+        silentFor5s()
+        phone.listener.onReady()
+        phone.listener.onFinal("One.")
+        timer.advance(0)
+        toldNow()
+        phone.listener.onError(SpeechErrors.CLIENT)
+        assertEquals(listOf("end SERVICE"), toldNow())
+    }
+
+    @Test
+    fun `an opening after silence that takes long is told, a short one is not`() {
+        assertEquals(listOf("listening"), afterSilence(some = true) { timer.advance(400); phone.listener.onReady(); timer.advance(1_000) })
+        assertEquals(listOf("reopening", "listening"), afterSilence(some = true) { timer.advance(600); phone.listener.onReady(); timer.advance(1_000) })
+        assertEquals(listOf("reopening"), afterSilence(some = true) { phone.listener.onError(gone); timer.advance(VoiceSession.REOPEN_MS + 400) })
     }
 
     @Test
