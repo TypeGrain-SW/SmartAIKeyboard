@@ -5,6 +5,7 @@ import android.content.Intent
 import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.ime.Tool
@@ -53,6 +54,16 @@ class SmallScreenPagesTest {
         }
     }
 
+    private fun titleOf(activity: SettingsActivity, page: SettingsPage) =
+        labels(activity).single { it.text.toString() == activity.getString(page.titleRes) }
+
+    /** The titles of [pages] that cannot be read in full in the heading of the open page. */
+    private fun cutTitles(activity: SettingsActivity, title: TextView, pages: List<SettingsPage>) = pages.mapNotNull { page ->
+        title.text = activity.getString(page.titleRes)
+        idle()
+        problem(title)
+    }
+
     private fun everywhere(page: SettingsPage, check: (SettingsActivity, String) -> Unit) {
         for (language in listOf("en-rUS", "ru-rRU", "iw-rIL")) for (scale in listOf(1f, 2f)) {
             onPage(page, language, scale) { check(it, "$language at $scale") }
@@ -77,18 +88,28 @@ class SmallScreenPagesTest {
 
     @Test
     fun `every page's title is whole`() = everywhere(SettingsPage.AUTOCORRECT) { activity, at ->
-        val title = labels(activity).single { it.text.toString() == activity.getString(SettingsPage.AUTOCORRECT.titleRes) }
-        val problems = SettingsPage.entries.mapNotNull { page ->
-            title.text = activity.getString(page.titleRes)
-            idle()
-            problem(title)
-        }
-        assertEquals(at, emptyList<String>(), problems)
+        val title = titleOf(activity, SettingsPage.AUTOCORRECT)
+        assertEquals(at, emptyList<String>(), cutTitles(activity, title, SettingsPage.entries))
+    }
+
+    /** Models and the two pages of a sound have two buttons in the header, which leave the title less room. */
+    @Test
+    fun `the title beside two header buttons is whole`() = everywhere(SettingsPage.AUTOCORRECT) { activity, at ->
+        val title = titleOf(activity, SettingsPage.AUTOCORRECT)
+        val before = title.width
+        val header = title.parent as ViewGroup
+        val actions = header.getChildAt(header.childCount - 1) as LinearLayout
+        val height = (48 * activity.resources.displayMetrics.density).toInt()
+        repeat(2) { actions.addView(activity.headerAction("⟳", "button") {}, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, height)) }
+        idle()
+        assertTrue("$at: the buttons take no room", title.width <= before - 2 * height * 3 / 4)
+        val pages = listOf(SettingsPage.MODELS, SettingsPage.SOUND_CUT, SettingsPage.SOUND_PART)
+        assertEquals(at, emptyList<String>(), cutTitles(activity, title, pages))
     }
 
     @Test
     fun `a title that fits one line stays one line at its full size`() = onPage(SettingsPage.ABOUT, "en-rUS", 1f) { activity ->
-        val title = labels(activity).single { it.text.toString() == activity.getString(SettingsPage.ABOUT.titleRes) }
+        val title = titleOf(activity, SettingsPage.ABOUT)
         assertEquals(1, title.lineCount)
         assertEquals(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 22f, activity.resources.displayMetrics), title.textSize, 0.01f)
     }
