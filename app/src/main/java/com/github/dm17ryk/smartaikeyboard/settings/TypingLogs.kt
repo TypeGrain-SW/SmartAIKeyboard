@@ -23,11 +23,16 @@ internal fun Activity.withLogAccess(text: Int): String =
  * consent are asked for again once, when the page shows ([askWordsAgain], #437). Debug mode sends the full log
  * instead, with its own consent (not in the Play build, #180: there the note about it never shows).
  */
-internal fun Activity.typingLogsSettings(age: AgeCheckUi): View = column {
+internal fun SettingsHost.typingLogsSettings(age: AgeCheckUi): View = activity.typingLogsSettings(age, debugModeLink())
+
+private fun Activity.typingLogsSettings(age: AgeCheckUi, debugMode: PageLink?): View = column {
     val ctx = this@typingLogsSettings
     addView(section(getString(R.string.logs_section)))
     addView(note(getString(R.string.logs_intro)))
-    if (DebugPrefs(ctx).enabled) addView(note(getString(R.string.logs_debug_on)))
+    if (DebugPrefs(ctx).enabled) {
+        addView(note(getString(R.string.logs_debug_on)))
+        debugMode?.let(::addLink)
+    }
     val installId = note("")
     fun showInstallId() {
         val id = InstallId.of(ctx).current()

@@ -388,9 +388,14 @@
     <!-- מה עשה הכפתור Send logs now, מתחתיו בדף Debug (#368) -->
     <string name="logs_send_sending">בשליחה…</string>
     <string name="logs_send_nothing">אין מה לשלוח: אין יומנים חדשים</string>
+    <!-- Right after agreeing (#1304): the logs recorded before are never sent. -->
+    <string name="logs_send_agreed">הסכמתם. מעכשיו יומנים חדשים נשלחים, ומה שנרשם קודם נשאר בטלפון הזה</string>
     <string name="logs_send_no_relay">בגרסה הזו אין שירות דוחות קריסה: אי אפשר לשלוח יומנים, השתמשו ב-Share logs</string>
     <string name="logs_send_off">היומנים כבויים: הפעילו את מצב ניפוי באגים או סטטיסטיקת הקלדה אנונימית כדי לשלוח אותם</string>
     <string name="logs_send_no_consent">היומנים של מצב ניפוי באגים נשארים בטלפון עד שתסכימו לשלוח אותם, בדף ניפוי באגים</string>
+    <string name="logs_send_no_stats_consent">סטטיסטיקת ההקלדה נשארת בטלפון הזה עד שתסכימו שוב לשלוח אותה</string>
+    <!-- A link under a message, to the settings page where it is allowed (#1304). -->
+    <string name="open_page">פתיחת ״%1$s״</string>
     <string name="logs_send_error">היומנים לא נשלחו: %1$s</string>
     <plurals name="logs_sent">
         <item quantity="one">נשלח יומן אחד</item>

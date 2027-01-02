@@ -42,11 +42,12 @@ internal fun defaultDownloadNote(ctx: Context, state: ModelStore.State): String?
 /**
  * One model on the phone: its name, marks, details, date, tags and source; Use; Delete for every
  * model (the default too: it can be downloaded again), and Download for the default when it is not here
- * and not already downloading ([defaultState]: the default's download, read from the phone when null).
+ * and not already downloading ([defaultState]: the default's download, read from the phone when null);
+ * then [downloads] leads to its progress, from another page than that one.
  */
 internal fun installedCard(
     ctx: Context, registry: ModelRegistry, entry: ModelEntry, inUse: Boolean, onChange: () -> Unit, downloadDefault: () -> Unit,
-    defaultState: ModelStore.State? = null,
+    defaultState: ModelStore.State? = null, downloads: PageLink? = null,
 ): View {
     val ready = registry.ready(entry)
     val downloading = if (entry.builtIn && !ready) defaultDownloadNote(ctx, defaultState ?: ModelStore(ctx).state(LlmModel.GEMMA4_E4B)) else null
@@ -71,6 +72,7 @@ internal fun installedCard(
         }))
         if (downloading != null) {
             addView(ctx.note(downloading))
+            downloads?.let(::addLink)
             return@card
         }
         val use = ctx.button(if (inUse && ready) R.string.models_mark_in_use else R.string.models_use) {

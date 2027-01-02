@@ -1,6 +1,5 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
-import android.app.Activity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -8,7 +7,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
-import androidx.core.view.isVisible
 import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugPrefs
@@ -39,7 +37,7 @@ internal fun homePage(host: SettingsHost, search: SettingsSearch, open: (Setting
         addView(listHint)
         val tryField = EditText(ctx).typedText().apply { hint = ctx.getString(R.string.home_try_hint) }
         addView(tryField, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        if (DebugPrefs(ctx).enabled) addView(tryButtons(ctx, tryField), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        if (DebugPrefs(ctx).enabled) addView(tryButtons(host, tryField), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(cards.root, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(ctx.section(R.string.home_settings_section))
         SettingsPage.home.forEach { page ->
@@ -93,16 +91,13 @@ private fun helpRows(host: SettingsHost): List<View> {
  *
  * Send logs sends the logs at once, as Send logs now on the Debug page does, its result under the buttons.
  */
-private fun tryButtons(ctx: Activity, field: EditText): View {
-    val status = ctx.statusLine("").apply { isVisible = false }
-    fun show(message: String) {
-        status.text = message
-        status.isVisible = true
-    }
+private fun tryButtons(host: SettingsHost, field: EditText): View {
+    val ctx = host.activity
+    val status = LinkLine(ctx)
     return ctx.column {
         addView(ctx.row(
             ctx.button(ctx.getString(R.string.try_done)) { field.text.clear() },
-            ctx.button(ctx.getString(R.string.try_send_logs)) { ctx.sendLogsNow(::show) },
+            ctx.button(ctx.getString(R.string.try_send_logs)) { host.sendLogsNow(status) },
         ))
         addView(status)
         addView(ctx.note(ctx.getString(R.string.try_buttons_note)))

@@ -428,6 +428,11 @@ object DebugLog {
         logs?.finishAll().orEmpty()
     }.get()
 
+    /** Waits until what was handed to the writer so far is done, as a consent just given ([acceptFullConsent]); off the main thread. */
+    fun awaitWriter() {
+        writer.submit {}.get()
+    }
+
     /** [v] as JSON, every text in it with the [hidden] words, their starts and completions as stars ([line]). */
     private fun toJson(v: Any?, hidden: BlockedWords): Any = when (v) {
         null -> JSONObject.NULL

@@ -25,7 +25,8 @@ import java.util.Locale
  * Download and Remove. Own recognition can be chosen once a model that this phone can run is here or can be
  * downloaded. The list of what can be downloaded comes on a tap (#997), and is kept for the next time.
  */
-internal class VoiceEngineSection(private val ctx: Context, private val prefs: VoicePrefs, private val changed: () -> Unit) {
+internal class VoiceEngineSection(private val host: SettingsHost, private val prefs: VoicePrefs, private val changed: () -> Unit) {
+    private val ctx: Context = host.activity
     private val models = OwnVoice.models(ctx)
     private val phone = engine(R.string.voice_engine_phone) { choose(own = false) }
     private val own = engine(R.string.voice_engine_own) { choose(own = true) }
@@ -102,7 +103,7 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
             list.addView(progressBar(ctx, -1, running = true))
             return
         }
-        models.listProblem?.let { list.addView(ctx.note(text(it))) }
+        models.listProblem?.let { list.addProblem(host, text(it)) }
         list.addView(ctx.note(R.string.language_packs_ask_note))
         list.addView(ctx.button(if (models.listProblem == null) R.string.voice_models_ask else R.string.downloads_retry) { models.check() })
     }
@@ -148,7 +149,7 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
                 when {
                     unfit != null -> addView(ctx.note(unfit))
                     offer != null -> {
-                        if (state.missing > 0) addView(ctx.note(ctx.noRoom(state.missing))) else state.problem?.let { addView(ctx.note(text(it))) }
+                        if (state.missing > 0) addView(ctx.note(ctx.noRoom(state.missing))) else state.problem?.let { addProblem(host, text(it)) }
                         if (state.partial > 0) addView(ctx.note(figures(State.Downloading(state.partial, offer))))
                         val label = when {
                             state.problem != null -> ctx.getString(R.string.downloads_retry)
@@ -176,7 +177,7 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
             }
             is State.Installed -> {
                 addView(ctx.note(unfit ?: ctx.getString(R.string.voice_model_here)))
-                if (state.missing > 0) addView(ctx.note(ctx.noRoom(state.missing))) else state.problem?.let { addView(ctx.note(text(it))) }
+                if (state.missing > 0) addView(ctx.note(ctx.noRoom(state.missing))) else state.problem?.let { addProblem(host, text(it)) }
                 models.update(model)?.let { bytes ->
                     addView(action("${ctx.getString(R.string.language_packs_update)} · ${ctx.voiceSize(bytes)}", name) { models.download(model) })
                 }

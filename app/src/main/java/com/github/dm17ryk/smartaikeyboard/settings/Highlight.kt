@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import android.content.Context
+import android.content.Intent
 import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 
@@ -11,9 +13,17 @@ import com.github.dm17ryk.smartaikeyboard.R
  */
 enum class Highlight(val key: String, val page: SettingsPage, @StringRes val label: Int, val needsRelay: Boolean) {
     /** "Send crash reports automatically" on the crash card (#248), only in a build with a crash relay. */
-    CRASH_AUTO_SEND("crash_auto_send", SettingsPage.HELP, R.string.crash_relay_auto_switch, needsRelay = true);
+    CRASH_AUTO_SEND("crash_auto_send", SettingsPage.HELP, R.string.crash_relay_auto_switch, needsRelay = true),
+
+    /** The clipboard history, from the keyboard's panel while it is off (#1304). */
+    CLIPBOARD_HISTORY("clipboard_history", SettingsPage.TYPING, R.string.typing_clipboard_history, needsRelay = false);
 
     // TODO(#103): TYPING_STATS, the anonymous typing statistics switch, once it exists.
+
+    /** Opens Settings here from the keyboard: anew, as a screen left open elsewhere would come back on its own page. */
+    fun intent(context: Context): Intent = Intent(context, SettingsActivity::class.java)
+        .putExtra(SettingsActivity.EXTRA_HIGHLIGHT, key)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 
     /** Whether this build has the setting at all. */
     fun available(relayAvailable: Boolean): Boolean = !needsRelay || relayAvailable

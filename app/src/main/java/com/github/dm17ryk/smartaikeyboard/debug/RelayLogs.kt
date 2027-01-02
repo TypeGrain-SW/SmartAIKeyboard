@@ -178,10 +178,13 @@ object RelayLogs {
         work.execute { run(app, automatic = true) }
     }
 
-    /** Send logs on the Debug page: at once, on any network; [done] gets a short status on the sending thread. */
-    fun uploadNow(context: Context, done: (String) -> Unit) {
+    /**
+     * Send logs on the Debug page: at once, on any network; [done] gets the answer on the sending thread.
+     * [agreed]: Debug mode's consent was given right before ([acceptFullConsent]), so there may be nothing to send yet.
+     */
+    fun uploadNow(context: Context, agreed: Boolean = false, done: (LogSendAnswer) -> Unit) {
         val app = context.applicationContext
-        work.execute { done(run(app, automatic = false)) }
+        work.execute { done(run(app, automatic = false, agreed)) }
     }
 
     /**
@@ -191,18 +194,28 @@ object RelayLogs {
      * turned off meanwhile is not sent, and an [automatic] run stops, keeping the rest, once the network
      * is metered (Wi-Fi gone mid-run). Returns a short status ([LogSendStatus]), also kept for the Debug page.
      */
-    private fun run(context: Context, automatic: Boolean): String {
+    private fun run(context: Context, automatic: Boolean, agreed: Boolean = false): LogSendAnswer {
+        if (agreed) DebugLog.awaitWriter() // the consent is saved there, once the earlier logs are held back
+        val refusal = when {
+            !available -> LogSendRefusal.NO_RELAY
+            keptLevels(context).isEmpty() -> LogSendRefusal.OFF
+            needsFullConsent(context) && (agreed || sentLevels(context).isEmpty()) -> LogSendRefusal.NO_CONSENT
+            sentLevels(context).isEmpty() -> LogSendRefusal.NO_STATS_CONSENT
+            else -> return LogSendAnswer(send(context, automatic, agreed))
+        }
+        return LogSendAnswer(report(DebugPrefs(context), context.getString(refusal.text)), refusal)
+    }
+
+    /** [run], once nothing refuses it. */
+    private fun send(context: Context, automatic: Boolean, agreed: Boolean): String {
         val prefs = DebugPrefs(context)
         val res = context.resources
-        if (!available) return report(prefs, res.getString(R.string.logs_send_no_relay))
-        if (keptLevels(context).isEmpty()) return report(prefs, res.getString(R.string.logs_send_off))
-        if (sentLevels(context).isEmpty()) return report(prefs, res.getString(R.string.logs_send_no_consent))
         return try {
             DebugLog.ensureInit(context)
-            val files = DebugLog.closeAndList()
+            val files = DebugLog.closeAndList().filterNot(PendingLogs::isHeld) // those never go (#336)
             if (files.isEmpty()) {
                 RelayPrefs(context).logsNextUploadAt = System.currentTimeMillis() + LogSchedule.DAY_MS
-                return report(prefs, res.getString(R.string.logs_send_nothing))
+                return report(prefs, res.getString(if (agreed) R.string.logs_send_agreed else R.string.logs_send_nothing))
             }
             val install = InstallId.of(context).getOrCreate()
             val transport = HttpsRelayTransport()

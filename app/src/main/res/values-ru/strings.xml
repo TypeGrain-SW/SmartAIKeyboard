@@ -387,9 +387,14 @@
     <!-- Что сделала кнопка Send logs now, под ней на странице «Отладка» (#368) -->
     <string name="logs_send_sending">Отправляю…</string>
     <string name="logs_send_nothing">Отправлять нечего: новых логов нет</string>
+    <!-- Right after agreeing (#1304): the logs recorded before are never sent. -->
+    <string name="logs_send_agreed">Согласие получено. Новые логи теперь отправляются, а записанное раньше остаётся на этом телефоне</string>
     <string name="logs_send_no_relay">В этой сборке нет сервиса отчётов о сбоях: логи нельзя отправить, используйте Share logs</string>
     <string name="logs_send_off">Логи выключены: включите режим отладки или анонимную статистику набора, чтобы их отправлять</string>
     <string name="logs_send_no_consent">Логи режима отладки остаются на этом телефоне, пока вы не согласитесь их отправлять на странице «Отладка»</string>
+    <string name="logs_send_no_stats_consent">Статистика набора остаётся на этом телефоне, пока вы снова не согласитесь её отправлять</string>
+    <!-- A link under a message, to the settings page where it is allowed (#1304). -->
+    <string name="open_page">Открыть «%1$s»</string>
     <string name="logs_send_error">Логи не отправлены: %1$s</string>
     <plurals name="logs_sent">
         <item quantity="one">Отправлен %d лог</item>

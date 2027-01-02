@@ -2,10 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -45,17 +42,14 @@ internal fun voiceConsentPage(host: SettingsHost): PageContent {
     val refused = ctx.column {
         visibility = View.GONE
         addView(ctx.statusLine(R.string.voice_consent_refused))
-        addView(ctx.button(R.string.voice_consent_app_settings) {
-            ctx.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)),
-            )
-        })
+        ctx.permissionsLink().let { addView(ctx.button(it.label, it.open)) }
     }
     val root = ReadableColumn(ctx, ctx.resources.getDimensionPixelSize(R.dimen.help_step_max_width)).apply {
         for (text in listOf(
             R.string.voice_consent_what, if (own) R.string.voice_consent_own else R.string.voice_consent_phone, R.string.voice_consent_keep,
             if (ctx.androidAllowsMicrophone()) R.string.voice_consent_change else R.string.voice_consent_after,
         )) addView(ctx.note(text).apply { setPadding(0, ctx.dp(6), 0, ctx.dp(6)) })
+        if (ctx.androidAllowsMicrophone()) addLink(host.linkTo(SettingsPage.VOICE, R.string.voice_microphone_section))
         addView(ctx.button(R.string.voice_consent_agree) {
             if (own) prefs.ownDisclosureAccepted = true else prefs.disclosureAccepted = true
             host.askForMicrophone { allowed ->

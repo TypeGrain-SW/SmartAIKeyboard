@@ -65,7 +65,10 @@ fun downloadsPage(host: SettingsHost): PageContent {
         defaultDownloadRow(ctx, defaultState, cancel = { store.delete(LlmModel.GEMMA4_E4B) }, retry = ::downloadDefault.takeIf { NativeLlm.obstacle() == null })
             ?.let { runningBox.addView(it, navRowParams(ctx)) }
         items.filter { it.state != DownloadItem.State.DONE }.forEach { runningBox.addView(downloadRow(ctx, it), navRowParams(ctx)) }
-        if (runningBox.childCount == 0) runningBox.addView(ctx.note(R.string.downloads_nothing))
+        if (runningBox.childCount == 0) {
+            runningBox.addView(ctx.note(R.string.downloads_nothing))
+            runningBox.addLink(host.linkTo(SettingsPage.MODELS))
+        }
         finishedBox.removeAllViews()
         val done = items.filter { it.state == DownloadItem.State.DONE }.sortedByDescending { it.finishedAt }
         done.forEach { finishedBox.addView(finishedRow(ctx, it), navRowParams(ctx)) }

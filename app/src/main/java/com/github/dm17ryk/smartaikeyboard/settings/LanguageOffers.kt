@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.text.BidiFormatter
+import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.engine.pack.CatalogEntry
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
@@ -33,7 +34,8 @@ internal fun LanguagePackWork.listenWhile(view: View, listener: (LanguagePackWor
 }
 
 /** The updates and the languages to download, under the lists of [languagesPage]; [changed] draws that page again. */
-internal class LanguageOffers(private val ctx: Context, private val work: LanguagePackWork, changed: () -> Unit) {
+internal class LanguageOffers(private val host: SettingsHost, private val work: LanguagePackWork, changed: () -> Unit) {
+    private val ctx: Context = host.activity
     val root: LinearLayout = ctx.column()
 
     /** How many packs the last [render] showed. */
@@ -79,7 +81,7 @@ internal class LanguageOffers(private val ctx: Context, private val work: Langua
             root.addView(ctx.statusLine(R.string.packs_reading))
             return
         }
-        work.catalogProblem?.let { root.addView(ctx.note(it)) }
+        work.catalogProblem?.let { root.addProblem(host, it) }
         root.addView(ctx.note(R.string.language_packs_ask_note))
         root.addView(ctx.button(if (work.catalogProblem == null) R.string.language_packs_ask else R.string.downloads_retry) { work.check() })
     }
@@ -114,7 +116,7 @@ internal class LanguageOffers(private val ctx: Context, private val work: Langua
             else -> {
                 val problem = work.problem(entry.id)
                 val missing = work.missing(entry.id)
-                if (missing > 0) addView(ctx.note(ctx.noRoom(missing))) else problem?.let { addView(ctx.note(it)) }
+                if (missing > 0) addView(ctx.note(ctx.noRoom(missing))) else problem?.let { addProblem(host, it) }
                 addView(ctx.button(if (problem == null) action else R.string.downloads_retry) { work.download(entry) }.apply {
                     contentDescription = ctx.getString(R.string.language_packs_named, "$text, $size", label)
                     isEnabled = !work.removing(entry.id)
@@ -135,8 +137,14 @@ private fun Context.packSize(bytes: Long): String = BidiFormatter.getInstance(re
     if (bytes >= MB) size(bytes) else getString(R.string.language_packs_kb, (bytes + KB - 1) / KB),
 )
 
+/** Why a download did not go; the wait for Wi-Fi leads to the mobile data switch (#1304). */
+internal fun LinearLayout.addProblem(host: SettingsHost, @StringRes problem: Int) {
+    addView(context.note(problem))
+    if (problem == R.string.language_packs_wifi) addLink(host.linkTo(SettingsPage.DOWNLOADS, R.string.downloads_mobile_data))
+}
+
 /** The downloaded pack of the language [id] on its page: its size and Remove; nothing when it has none. */
-internal fun LinearLayout.addPack(work: LanguagePackWork, id: String, last: Boolean) {
+internal fun LinearLayout.addPack(host: SettingsHost, work: LanguagePackWork, id: String, last: Boolean) {
     if (!work.on) return
     val (_, bytes) = work.installed(id) ?: return
     val ctx = context
@@ -144,7 +152,7 @@ internal fun LinearLayout.addPack(work: LanguagePackWork, id: String, last: Bool
     addView(ctx.section(R.string.language_packs_downloaded))
     addView(ctx.note(ctx.getString(R.string.language_packs_takes, ctx.packSize(bytes))))
     val missing = work.missing(id)
-    if (missing > 0) addView(ctx.note(ctx.noRoom(missing))) else work.problem(id)?.let { addView(ctx.note(it)) }
+    if (missing > 0) addView(ctx.note(ctx.noRoom(missing))) else work.problem(id)?.let { addProblem(host, it) }
     addView(ctx.button(R.string.language_packs_remove) {
         MaterialAlertDialogBuilder(ctx)
             .setTitle(ctx.getString(R.string.language_packs_remove_title, ctx.languageInText(id)))

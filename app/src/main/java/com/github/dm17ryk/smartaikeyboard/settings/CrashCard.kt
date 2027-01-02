@@ -295,7 +295,7 @@ internal fun crashSettings(host: SettingsHost, changed: () -> Unit = {}): View {
             addView(age.view)
             if (CrashRelay.available) addView(ctx.autoSendSwitch(age))
             // Typing logs go through the same relay (#336).
-            if (RelayLogs.available) addView(ctx.typingLogsSettings(age))
+            if (RelayLogs.available) addView(host.typingLogsSettings(age))
             // An install with a switch on from before the age check is asked once, as the page shows.
             if (!RelayLogs.available) post { ctx.askAgeIfPending(age::refresh) }
         }

@@ -60,7 +60,7 @@ internal fun voicePage(host: SettingsHost): PageContent {
         )
     }
 
-    val engine = VoiceEngineSection(ctx, prefs) {
+    val engine = VoiceEngineSection(host, prefs) {
         languages.ask()
         showMicrophone() // each engine has a yes of its own
     }

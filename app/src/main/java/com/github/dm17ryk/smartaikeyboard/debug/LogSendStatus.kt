@@ -1,7 +1,25 @@
 package com.github.dm17ryk.smartaikeyboard.debug
 
 import android.content.res.Resources
+import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
+
+/** Why Send logs sends nothing at all, until the user allows it (#1304). */
+enum class LogSendRefusal(@StringRes val text: Int) {
+    NO_RELAY(R.string.logs_send_no_relay),
+
+    /** Neither Debug mode nor the typing stats is on. */
+    OFF(R.string.logs_send_off),
+
+    /** Debug mode is on, its consent of this version was not given. */
+    NO_CONSENT(R.string.logs_send_no_consent),
+
+    /** Only the typing stats are on, and their consent waits to be asked again. */
+    NO_STATS_CONSENT(R.string.logs_send_no_stats_consent),
+}
+
+/** What Send logs says: the line's [text], and the [refusal] when the run did not begin. */
+data class LogSendAnswer(val text: String, val refusal: LogSendRefusal? = null)
 
 /**
  * What a run of Send logs now (or the daily send) did, in words for the Debug page (#368): each count

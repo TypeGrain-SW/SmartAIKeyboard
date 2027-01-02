@@ -494,9 +494,14 @@
     <!-- What Send logs now did, under its button on the Debug page (#368); values-ru and values-iw have them too -->
     <string name="logs_send_sending">Sending…</string>
     <string name="logs_send_nothing">Nothing to send: no new logs</string>
+    <!-- Right after agreeing (#1304): the logs recorded before are never sent. -->
+    <string name="logs_send_agreed">Agreed. New logs are sent from now on; what was recorded before stays on this phone</string>
     <string name="logs_send_no_relay">This build has no crash relay: logs cannot be sent, use Share logs</string>
     <string name="logs_send_off">Logs are off: turn on Debug mode or Anonymous typing stats to send them</string>
     <string name="logs_send_no_consent">Debug mode\'s logs stay on this phone until you agree to send them, on the Debug page</string>
+    <string name="logs_send_no_stats_consent">Typing stats stay on this phone until you agree again to send them</string>
+    <!-- A link under a message, to the settings page where it is allowed (#1304). -->
+    <string name="open_page">Open %1$s</string>
     <string name="logs_send_error">Logs not sent: %1$s</string>
     <plurals name="logs_sent">
         <item quantity="one">Sent %d log</item>
