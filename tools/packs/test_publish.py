@@ -21,6 +21,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import catalog  # noqa: E402
 import publish  # noqa: E402
+import speech_zip  # noqa: E402
 
 PASSWORD = 'throw-away pass wörd'
 REAL_RUN = subprocess.run
@@ -179,6 +180,18 @@ class PublishTest(unittest.TestCase):
             self.speech(**bad)
             self.refused('refused', self.publish('--first'))
             self.assertEqual([], self.world.log)
+
+    def test_the_licence_file_of_each_model_names_author_source_licence_and_changes(self):
+        gigaam = os.path.join(self.dir, 'ru_giga4', 'x', 'model')
+        os.makedirs(gigaam)
+        with open(os.path.join(gigaam, 'LICENSE'), 'w', encoding='utf-8') as f:
+            f.write('MIT License of GigaAM')
+        for spec in speech_zip.MODELS:
+            with self.subTest(spec['model']['id']):
+                text = speech_zip.licence(spec, self.dir)
+                for part in ('Author: ', 'https://', 'License: ', 'Changes: ', 'Copyright (c) 2020-present Silero Team', 'Permission is hereby granted'):
+                    self.assertIn(part, text)
+                self.assertIn('MIT License of GigaAM' if spec['constant'] == 'GIGAAM' else 'TERMS AND CONDITIONS FOR USE', text)
 
     def test_the_first_publication_and_the_next(self):
         self.pack('de'), self.pack('es')

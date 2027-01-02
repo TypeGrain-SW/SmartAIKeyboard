@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, '..', '..')
 MODEL_FILES = os.path.join(ROOT, 'app', 'src', 'main', 'java', 'com', 'github', 'dm17ryk', 'smartaikeyboard', 'voice', 'own', 'ModelFiles.kt')
 TINY_LICENSE = os.path.join(ROOT, 'app', 'src', 'main', 'assets', 'libraries', 'tinyasr-licenses.txt')
-SILERO_LICENSE = os.path.join(HERE, 'licences', 'silero-vad.txt')
+SILERO_LICENSE = os.path.join(ROOT, 'app', 'src', 'main', 'assets', 'libraries', 'silero-vad-license.txt')
 SILERO = 'Speech detector: Silero VAD by the Silero Team, MIT License, https://github.com/snakers4/silero-vad'
 
 TINY_ABOUT = ('Author: The TinyASR authors\nSource: https://huggingface.co/TelegramMessenger/TinyASR\n'
