@@ -543,12 +543,10 @@
 занимаешся	занимаешься
 изчез	исчез
 елефон	телефон
-видить	видеть
 орошие	хорошие
 обажаю	обожаю
 ерковь	церковь
 возмите	возьмите
-страно	странно
 немедлено	немедленно
 енщины	женщины
 госспади	господи
@@ -816,16 +814,18 @@
 поделитьс	поделиться
 двигаетс	двигается
 
-# Misspellings where a slip of another common word is as likely after some words (#1236): "на колеги" is "на колени", "он заниматся" is "он
-# занимается". So they are put right only after the words of the third field; after any other, the usual correction tells. Those words are
-# the ones after which the pairs of dict/ru.bigrams.txt have the right form at least 4 times as likely as all near words together, and a
-# few like them; read by hand.
+# Misspellings where a slip of another common word is as likely after some words (#1236): "на колеги" is "на колени", "он заниматся" is
+# "он занимается", "мне страно" is "мне страшно". So they are put right only after the words of the third field; after any other, the usual
+# correction tells. Those words are the ones after which the pairs of dict/ru.bigrams.txt have the right form at least 4 times as likely as
+# all near words together, and a few like them; read by hand.
 колеги	коллеги	<s> мои твои наши ваши его её ее мы вы все эти дорогие уважаемые бывшие новые моего своего нашего вашего
 заниматся	заниматься	этим буду будешь будет будем будете будут надо нужно хочу хочешь хочет хотите хотел хочется чтобы нравится мне должен должны люблю любишь любит любят любите могу можешь может начал начать больше бы ерундой предпочитаю пытаюсь пора
 старатся	стараться	надо нужно буду будешь будет будем будете будут должен должна должны лучше рад рада обещаю
 ненавидить	ненавидеть	<s> буду будешь будет будем будут надо нужно могу можешь может можно мог могла начинаю начинает начал начала невозможно нельзя
 борятся	борются	они которые затем постоянно отчаянно женщины врачи меньшинства
 балон	баллон	газовый кислородный пропановый аэрозольный запасной пустой полный
+страно	странно	<s> это очень ни то себя так звучит звучат звучало немного действительно он она они ты вы том мере степени как выглядит выглядят сегодня бы довольно иногда чем стал несколько же чрезвычайно уж просто крайне пахнет говорит весьма
+видить	видеть	тебя вас меня его её ее нас их никого ничего хочу хочешь хочет хотим хотите хотят хотел хотела хотели хотелось могу можешь может можем можете могут мог могла могли можно рад рада рады приятно снова больше это этого надо нужно должен должна должны доводилось довелось приходилось грустно раньше лучше отсюда было был была будет будете счастлив желаю нравится
 компромиса	компромисса	без до для ради нет никакого этого такого достичь достигли поиск поиска
 
 #not in the word list (#984)
@@ -2071,12 +2071,14 @@
 хочетс
 вернутс
 
-# Other words with more than one right form (#1236): "его скорбить" is "его оскорбить". The last three have a line with the
+# Other words with more than one right form (#1236): "его скорбить" is "его оскорбить". The others have a line with the
 # words that ask for one form above; "Балон" is a name too.
 скорбить
 ненавидить
 борятся
 балон
+страно
+видить
 
 # Typed misspellings the dictionary never had (#1236)
 втечении	в течение
