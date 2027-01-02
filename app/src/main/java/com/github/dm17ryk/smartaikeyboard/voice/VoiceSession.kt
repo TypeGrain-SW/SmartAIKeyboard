@@ -167,7 +167,9 @@ class VoiceSession(
             }
 
             override fun onSpeechBegan() {
-                if (current()) soundCheck.speechBegan()
+                if (!current()) return
+                isForSilence = false // also from a recognizer that never says that it is ready
+                soundCheck.speechBegan()
             }
 
             override fun onPartial(text: String) {
