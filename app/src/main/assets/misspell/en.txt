@@ -264,7 +264,6 @@ governement	government
 offical	official
 officialy	officially
 mystey	mystery
-choise	choice
 stomache	stomach
 gentelmen	gentlemen
 industy	industry
@@ -344,7 +343,6 @@ farewel	farewell
 centuy	century
 familar	familiar
 suceed	succeed
-succeded	succeeded
 aparently	apparently
 destory	destroy
 theives	thieves
@@ -398,7 +396,6 @@ monstruous	monstrous
 possesed	possessed
 posessed	possessed
 irresistable	irresistible
-conquerer	conqueror
 vengence	vengeance
 dissapoint	disappoint
 preperations	preparations
@@ -438,26 +435,40 @@ apartement	apartment
 portugese	Portuguese
 highschool	high school
 
-# A word with more than one right form, so it only leaves the dictionary and the word before tells (#1236): "the committee", "have committed".
+# A word with more than one right form, so it only leaves the dictionary and the word before tells (#1236): "the committee", "have committed",
+# "he succeeded", "to succeed". The last two have a line below for the words that ask for one form.
 committe
+succeded
+choise
+conquerer
+
+# Misspellings where a slip of another common word is as likely after some words (#1236): "to choise" is "to choose", "the peice" may be "the
+# price", "at colleage" is "at college". So they are put right only after the words of the third field; after any other, the usual
+# correction tells. Those words are the ones after which the pairs of dict/en.bigrams.txt have the right form at least 4 times as likely
+# as all near words together, and a few like them; read by hand.
+choise	choice	a no the other right your much any of good his wrong my her first best their only bad by own one little difficult wise multiple free another what this that second better real poor our every third personal excellent easy tough hard great final natural obvious
+peice	piece	a this that one another every each last small little big large nice single first second favorite favourite beautiful tiny huge useful whole you chess art missing broken old separate different
+neice	niece	my your his her our their own a the old little young youngest oldest favorite favourite great grand dear
+colleage	colleague	my your his her our their a former new old dear senior junior fellow work trusted
+ninty	ninety	<s> and or of at is are was were be am to for about around almost nearly over under than least turning hundred nineteen until
+nineth	ninth	the his her my our your their
+sieze	seize	to <s> will they must would should could can might we you i not
+anual	annual	the an its his her their our my your first next average
+humerous	humorous	a is be very rather something
+conquerer	conqueror	the a great mighty roman spanish norman
 
 #not in the word list: misspellings typed by people; the letter model learns nothing from them
 
 # Typed misspellings the dictionary never had (#1236)
 altought	although
-neice	niece
-peice	piece
 achive	achieve
 concieve	conceive
 athiest	atheist
 changable	changeable
-colleage	colleague
 comited	committed
 exersise	exercise
 experiense	experience
 tomarrow	tomorrow
-ninty	ninety
-nineth	ninth
 twelth	twelfth
 guidence	guidance
 mispell	misspell
@@ -472,7 +483,6 @@ relevent	relevant
 repitition	repetition
 restaraunt	restaurant
 rythym	rhythm
-sieze	seize
 tendancy	tendency
 thier	their
 tyrany	tyranny
@@ -494,7 +504,6 @@ hundered	hundred
 lonley	lonely
 univercity	university
 vacume	vacuum
-humerous	humorous
 togather	together
 sandwitch	sandwich
 shouldof	should have
@@ -504,5 +513,4 @@ desicion	decision
 lisence	license
 maintainance	maintenance
 nessecary	necessary
-anual	annual
 technologie	technology
