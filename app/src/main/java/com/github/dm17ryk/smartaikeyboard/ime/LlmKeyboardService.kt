@@ -5598,6 +5598,7 @@ class LlmKeyboardService : InputMethodService() {
         mainHandler, ::insertDictated,
         lost = {
             voice.cancel()
+            voicePlace.ended() // also when it listened no more: the next dictation is another one
             sayWordsMissing()
         },
         done = { if (!voiceIsOn) voicePlace.ended() },

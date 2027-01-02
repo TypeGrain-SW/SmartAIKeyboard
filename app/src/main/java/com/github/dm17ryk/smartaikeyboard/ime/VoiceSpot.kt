@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import android.os.Handler
+import android.os.SystemClock
 import android.view.inputmethod.InputConnection
 
 /** What a field holds around the cursor, as voice typing looks at it (#947). */
@@ -145,7 +146,9 @@ internal class VoicePlace(private val refusing: () -> Boolean, private val read:
  */
 internal class VoiceWords(private val handler: Handler, private val write: (String) -> Boolean?, private val lost: () -> Unit, private val done: () -> Unit) {
     private val waiting = ArrayDeque<String>()
-    private var tries = 0
+
+    /** How long the first of them waits still. */
+    private var until = 0L
     private val next = Runnable { writeWaiting() }
 
     val isEmpty: Boolean get() = waiting.isEmpty()
@@ -154,7 +157,7 @@ internal class VoiceWords(private val handler: Handler, private val write: (Stri
     fun put(text: String): Boolean {
         if (isEmpty) {
             write(text)?.let { return it }
-            tries = 0
+            until = SystemClock.uptimeMillis() + MAX_WAIT_MS
             handler.postDelayed(next, STEP_MS)
         }
         waiting += text
@@ -177,7 +180,7 @@ internal class VoiceWords(private val handler: Handler, private val write: (Stri
     private fun writeWaiting() {
         while (!isEmpty) {
             val isIn = write(waiting.first())
-            if (isIn == null && ++tries < MAX_TRIES) {
+            if (isIn == null && SystemClock.uptimeMillis() < until) {
                 handler.postDelayed(next, STEP_MS)
                 return
             }
@@ -194,6 +197,6 @@ internal class VoiceWords(private val handler: Handler, private val write: (Stri
         const val STEP_MS = 500L
 
         /** Longer than the longest pause ([ReadLimit.MAX_PAUSE_MS]). */
-        const val MAX_TRIES = 10
+        const val MAX_WAIT_MS = 5000L
     }
 }

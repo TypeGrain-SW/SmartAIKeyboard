@@ -686,7 +686,7 @@ class DictationServiceTest {
             phone.listener.onFinal("Two.")
             idle()
             // It waits for the text, but not for ever.
-            if (!isRead) pause(VoiceWords.STEP_MS * VoiceWords.MAX_TRIES)
+            if (!isRead) pause(VoiceWords.MAX_WAIT_MS)
             isSilent = false
             assertEquals("read: $isRead", "Other", text())
             assertEquals(VoiceTyping.State.Off, voice().state)
@@ -743,6 +743,11 @@ class DictationServiceTest {
             val case = "stopped: $isStopped, other: $isOther"
             phone.listener.onFinal("Two.")
             idle()
+            // An app that reports its cursor often does not make the wait shorter.
+            repeat(20) {
+                service.onUpdateSelection(reported.first, reported.second, reported.first, reported.second, -1, -1)
+                idle()
+            }
             phone.listener.onReady()
             if (isStopped) voice().stop() else assertGoesOn()
             phone.listener.onFinal("Three.")
@@ -757,6 +762,34 @@ class DictationServiceTest {
             pause(5000)
             closePanelIfOpen()
         }
+    }
+
+    @Test
+    fun `sentences that waited in vain do not cost the next dictation its first one`() {
+        dictate()
+        words("One.")
+        phone.listener.onReady()
+        pauseReads(60_000)
+        open(TEXT, restarting = true)
+        phone.listener.onFinal("Two.")
+        idle()
+        phone.listener.onReady()
+        voice().stop()
+        phone.listener.onFinal("Three.")
+        idle()
+        assertEquals("nobody listens any more", VoiceTyping.State.Off, voice().state)
+        pause(VoiceWords.MAX_WAIT_MS)
+        assertTrue(saysMissing())
+        assertEquals("One.", text())
+        pauseReads(0)
+        closePanelIfOpen()
+        field.setText("Mine.")
+        Selection.setSelection(field.text, 5)
+        note()
+        pause(1000)
+        dictate()
+        words("Four.")
+        assertEquals("Mine. Four.", text())
     }
 
     @Test
