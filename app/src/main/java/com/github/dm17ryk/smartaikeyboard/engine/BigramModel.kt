@@ -89,6 +89,26 @@ class BigramModel private constructor(
     /** [Endings.logRatio] of [word] (lower case, perhaps no dictionary word) after [contextId]. */
     fun endingLogRatio(contextId: Int, word: String): Double = endings.logRatio(contextId, word)
 
+    /**
+     * The least count a pair has in the data (#1081): 1 in the app's own lists, but 5 to 57 in the language packs, which are
+     * cut to their most frequent pairs. All pairs are gone through once, when first asked for, as [frequentPairs] does.
+     */
+    private val leastKept: Int by lazy { pairs.leastCount() }
+
+    /** Whether the data was cut to its more frequent pairs ([leastKept]): a pair it lacks may have been seen. */
+    val isCut: Boolean get() = leastKept > 1
+
+    /**
+     * The most [logProb] may be for a pair the data lacks (#1081): it may have been seen up to once less than the least count
+     * kept ([leastKept]), though never more often than the word is anywhere. The same as [logProb] for a pair the data has,
+     * and for every pair where nothing was cut.
+     */
+    fun logProbAtMost(contextId: Int, id: Int): Double {
+        val seen = logProb(contextId, id)
+        if (!isCut || hasPair(contextId, id)) return seen
+        val cut = ln((leastKept - 1.0) / (pairs.total(contextId) + pairs.types(contextId)))
+        return maxOf(seen, minOf(cut, lexicon.logProb(id)))
+    }
     /** Whether the pair data has the word [id] right after the context [contextId] at least once. */
     fun hasPair(contextId: Int, id: Int): Boolean = pairs.count(contextId, id) > 0
 
@@ -156,6 +176,13 @@ class BigramModel private constructor(
             var total = 0L
             for (contextId in 0 until contexts - 1) total += total(contextId)
             return total
+        }
+
+        /** The least count a pair has; 0 without pairs. */
+        fun leastCount(): Int {
+            var least = Int.MAX_VALUE
+            map.forEach { _, count -> if (count in 1 until least) least = count }
+            return if (least == Int.MAX_VALUE) 0 else least
         }
 
         /**
