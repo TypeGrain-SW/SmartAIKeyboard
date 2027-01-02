@@ -373,6 +373,48 @@ class OwnSpeechTest {
     }
 
     @Test
+    fun `sound that is hardly like speech does not keep the microphone on`() {
+        loader.sure = 0.2f
+        loader.answers += List(3) { "Да." }
+        val listening = listen(afterPause)
+        var ms = 0
+        while ("Silence" !in told && ms < 60_000) {
+            listening.hear(Sound.speech(100) + Sound.room(900))
+            ms += 1000
+        }
+        assertTold("Silence")
+        assertTrue("$ms: fifteen seconds, and two more as the last sound has just begun", ms in 15_000..18_000)
+    }
+
+    @Test
+    fun `a voice of which the detector is hardly sure is heard to its end`() {
+        loader.sure = 0.2f
+        loader.answers += listOf("the first part of it", "the second part of it", "the third part of it")
+        val listening = listen(afterPause)
+        listening.hear(Sound.room(1000) + thin(39_000))
+        assertEquals(listOf("final the first part of it", "final the second part of it"), finals)
+        listening.hear(Sound.room(5100))
+        assertEquals("final the third part of it", finals.last())
+        assertAsked(44_800) // all of it, and five seconds after its last sound
+        assertFalse("Silence" in told)
+        listening.hear(Sound.room(10_000))
+        assertEquals("Silence", told.last())
+        assertEquals(3, loader.pieces.size)
+    }
+
+    @Test
+    fun `a sentence of which the detector is hardly sure is asked about when it has ended, also after a silence`() {
+        doubt()
+        loader.sure = 0.2f
+        val listening = listen(afterPause)
+        listening.hear(Sound.room(7000) + thin(3000) + Sound.room(4500))
+        assertTold()
+        listening.hear(Sound.room(400))
+        assertTold("Began", "final call me that again")
+        assertTrue("all of it: $asked", asked.single() >= 8000)
+    }
+
+    @Test
     fun `a thin sentence after a long silence is asked about too`() {
         doubt()
         val listening = listen(afterPause)
@@ -442,7 +484,7 @@ class OwnSpeechTest {
         doubt()
         val quiet = Sound.silence(3000)
         val even = Sound.speech(3000) // a fan: as loud as its quietest part
-        for ((sure, sound) in listOf(0.4f to quiet, 0.4f to even, 0.22f to Sound.silence(1000) + Sound.speech(2000))) {
+        for ((sure, sound) in listOf(0.4f to quiet, 0.4f to even, 0.09f to Sound.silence(1000) + Sound.speech(2000))) {
             loader.sure = sure
             val listening = listen(afterPause)
             listening.say(sound)
@@ -502,7 +544,7 @@ class OwnSpeechTest {
         listening.say(Sound.silence(500), Sound.speech(1000))
         loader.sure = 0.9f
         listening.say(Sound.speech(110))
-        loader.sure = 0.34f // in doubt, and under the end of a piece
+        loader.sure = 0.14f // in doubt, and under the end of a piece
         listening.say(Sound.speech(2000))
         assertTold("Began", "final ")
         listening.finishNow()

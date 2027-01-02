@@ -21,11 +21,19 @@ internal class Unheard(
 
     val size get() = windows.size
 
-    /** The last window may be speech, and nothing gave a text yet. */
-    val isInDoubt get() = !isOver && chances.last() >= DOUBT
+    /** Samples since the last sound that may be speech. */
+    var still = 0L
+        private set
+
+    /** The last window is likely speech, so the listening does not end, and nothing gave a text yet. */
+    val isLikely get() = !isOver && chances.last() >= LIKELY
+
+    /** Something in it may be speech that has ended: the model can be asked. */
+    val isDue get() = isDoubtful && still >= PauseHearing.ASK
 
     fun add(window: FloatArray, chance: Float) {
         if (isOver) return
+        still = if (chance >= DOUBT) 0 else still + window.size
         windows += window
         chances += chance
         if (windows.size <= if (!isDoubtful) LEAD else if (isThinVoice) 2 * Pieces.MAX else Pieces.MAX) return
@@ -71,6 +79,9 @@ internal class Unheard(
     companion object {
         /** Measured (#1293): with the model asked from here on, a third fewer wrong words in thin, noisy speech, and no word more in 622 recordings of noise. */
         private const val DOUBT = 0.1f
+
+        /** A quiet room is above [DOUBT] now and then, and would keep the microphone on; above this it is not. */
+        private const val LIKELY = 0.3f
         private const val LOUDER_DB = 10.0
 
         /** So much is kept before something may be speech, 5 s: more silence would hide that the speech is louder. */

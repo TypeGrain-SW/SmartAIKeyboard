@@ -17,8 +17,7 @@ internal interface Hearing {
  */
 private class Quiet(private val isWaiting: () -> Boolean, private val tell: (SpeechEvent) -> Unit) {
     /** Samples since the last speech. */
-    var silent = 0L
-        private set
+    private var silent = 0L
     private var textless = 0L
     private var zeros = 0L
     private var isTold = false
@@ -39,6 +38,11 @@ private class Quiet(private val isWaiting: () -> Boolean, private val tell: (Spe
     /** There is a new text. */
     fun text() {
         textless = 0
+    }
+
+    /** Somebody spoke until [ago] samples before now, though the detector was not sure of it. */
+    fun spoke(ago: Long) {
+        silent = minOf(silent, ago)
     }
 
     /**
@@ -294,10 +298,10 @@ internal class PauseHearing(
         pieces.add(window)
         unheard?.add(window, pieces.chance)
         kept = heard
-        // Sound in doubt does not end the listening as silence does: it may be in the middle of a sentence.
-        quiet.add(window, pieces.speaking || unheard?.isInDoubt == true)
+        // Sound that is likely speech does not end the listening as silence does: it may be in the middle of a sentence.
+        quiet.add(window, pieces.speaking || unheard?.isLikely == true)
         // The text of a thin sentence does not wait until the listening ends.
-        if (quiet.silent >= ASK && unheard?.isDoubtful == true && !isWaiting()) askAgain()
+        if (unheard?.isDue == true && !isWaiting()) askAgain()
         // A piece being collected may be long speech whose text comes at its end.
         quiet.check(canEnd = !pieces.speaking || isBlank, last = ::lastText)
         // While sound waits the listening cannot end: then it may as soon as that is heard.
@@ -370,6 +374,7 @@ internal class PauseHearing(
      */
     private fun askAgain(isEnd: Boolean = false): Boolean {
         if (isOver()) return false
+        val ago = unheard?.still ?: 0
         val text = textOf(unheard?.take() ?: return false)
         if (!Unheard.isBelieved(text)) {
             isEndRefused = isEnd
@@ -378,6 +383,7 @@ internal class PauseHearing(
         unheard = Unheard(isThinVoice = true)
         pieces.forget()
         written()
+        quiet.spoke(ago)
         tell(SpeechEvent.Began)
         tell(SpeechEvent.Final(text))
         return true
