@@ -209,6 +209,37 @@ class TypedAgainRestartTest {
         assertEquals("Davidk David ", field.text.toString())
     }
 
+    /** A finger puts the cursor at [cursor], and the editor reports it. */
+    private fun tapAt(cursor: Int) {
+        field.setSelection(cursor)
+        report()
+        pause()
+    }
+
+    @Test
+    fun `a tap elsewhere after the deletion ends the retyping`() {
+        start()
+        type("call mom Davidk ok ")
+        delete("David ok ".length)
+        assertEquals("David call mom ", field.text.toString())
+        tapAt("David call ".length)
+        type("Davidk ")
+        assertEquals("David call David mom ", field.text.toString())
+    }
+
+    @Test
+    fun `one Backspace too many in the emptied field keeps the choice`() {
+        for (restarts in listOf(false, true)) {
+            start()
+            type("ok ") // so that Backspace deletes, no undo
+            delete(field.text.length)
+            if (restarts) restart()
+            delete(1)
+            type("Davidk ")
+            assertEquals("restart $restarts", "Davidk ", field.text.toString())
+            if (!restarts) tearDown()
+        }
+    }
     private fun moveTo(info: EditorInfo) {
         service.onFinishInputView(true)
         service.onFinishInput()

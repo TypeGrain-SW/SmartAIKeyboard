@@ -30,7 +30,7 @@ internal class TypedAgain(private val clock: () -> Long) {
      * The word being typed as the app restarted the field: [typed] so far, made [over] a correction or new (null), so a
      * word put together again after the restart is not taken for one typed on to the end of another.
      */
-    private class Pending(val typed: String, val over: String?, val hadOtherText: Boolean)
+    private class Pending(val typed: String, val over: String?, val hadOtherText: Boolean, val at: String?)
 
     /** The field learns nothing: what is typed in it is forgotten as it is left. */
     var isPrivate = false
@@ -44,6 +44,8 @@ internal class TypedAgain(private val clock: () -> Long) {
     private var erased: String? = null
     /** Whether other text stood beside the [erased] word, so an emptied field later is the app's doing, not the deleting. */
     private var erasedBesideText = false
+    /** The text before the place of the [erased] word: a word begun elsewhere is not that word typed again. */
+    private var erasedAt: String? = null
     private var pending: Pending? = null
 
     /** The text a restarted field is told by: only then is it worth reading. */
@@ -70,21 +72,26 @@ internal class TypedAgain(private val clock: () -> Long) {
         into[typed.lowercase()] = Kept(auto.lowercase())
     }
 
-    /** A word begins: [existing] is the one before the cursor it is picked up from, null for a new word. */
-    fun begins(existing: String?) {
+    /**
+     * A word begins: [existing] is the one before the cursor it is picked up from, null for a new word; [at] reads the
+     * text before its place. The service does not tell of every cursor move, so the place itself is compared.
+     */
+    fun begins(existing: String?, at: () -> String? = { null }) {
         val carried = pending
-        over = if (existing == null) erased ?: carried?.takeIf { it.typed.isEmpty() }?.over
-        else if (carried?.typed == existing) carried.over else existing
+        val here = if (erased == null && carried == null) null else at()
+        fun same(place: String?) = place == null || here == null || place == here // unreadable tells nothing
+        over = if (existing == null) erased?.takeIf { same(erasedAt) } ?: carried?.takeIf { it.typed.isEmpty() && same(it.at) }?.over
+        else if (carried?.typed == existing && same(carried.at)) carried.over else existing
         erased = null
         pending = null
     }
 
-    /** Backspace took the last letter of the word being typed; [otherText] says whether anything else is in the field. */
-    fun erasedAll(otherText: () -> Boolean) {
+    /** Backspace took the last letter of the word being typed, [at] now before the cursor; [otherText] says whether anything else is in the field. */
+    fun erasedAll(at: String? = null, otherText: () -> Boolean) {
         erased = over
+        erasedAt = at
         erasedBesideText = over != null && otherText()
     }
-
     /** The word being typed is finished or left. What a restart carried over waits on. */
     fun wordEnded() {
         over = null
@@ -97,8 +104,8 @@ internal class TypedAgain(private val clock: () -> Long) {
      */
     fun restarted(typed: String, before: String?, after: String?) {
         when {
-            typed.isNotEmpty() -> pending = Pending(typed, over, false)
-            erased != null -> pending = Pending("", erased, erasedBesideText)
+            typed.isNotEmpty() -> pending = Pending(typed, over, false, before?.takeIf { it.endsWith(typed) }?.dropLast(typed.length)?.takeLast(PLACE))
+            erased != null -> pending = Pending("", erased, erasedBesideText, erasedAt)
         }
         val saved = pending ?: return
         if (before == null) return
@@ -157,5 +164,7 @@ internal class TypedAgain(private val clock: () -> Long) {
     companion object {
         /** How long a word typed again in place of its correction is left alone where it was carried to (#1230). */
         const val TYPED_AGAIN_MS = 5 * 60_000L
+        /** How much text before a word tells its place. */
+        const val PLACE = 32
     }
 }

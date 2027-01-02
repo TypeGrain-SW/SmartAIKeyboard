@@ -576,6 +576,9 @@ class AutocorrectSession(
     }
 
     /** The field holds something beside the cursor. */
+    /** The text before the place of a word [length] long that ends at the cursor ([TypedAgain.PLACE]). */
+    private fun placeBefore(length: Int): String? = target.textBefore(TypedAgain.PLACE + length)?.dropLast(length)?.toString()
+
     private fun otherText(): Boolean = target.textBefore(1)?.isNotEmpty() == true || target.textAfter(1)?.isNotEmpty() == true
 
     /** Something typed again may still be carried over, so an emptied field is worth telling of ([fieldEmptied]). */
@@ -1160,7 +1163,7 @@ class AutocorrectSession(
      * (Backspace into a word), so this also sets [inIdentifier] and [inAddress] from the text before it.
      * [checkSelection]: none is picked up when the editor shows text selected ([TextTarget.selectedNow]).
      */
-    private fun pickUpWord(checkSelection: Boolean = false): Int {
+    private fun pickUpWord(checkSelection: Boolean = false, typing: Boolean = true): Int {
         if (typedIn != null) {
             // A new word, in the keys' language: it is not joined with the words before the switch (#964).
             typedIn = null
@@ -1183,7 +1186,8 @@ class AutocorrectSession(
         inAddress = head != null && isAddressHead(head)
         inEmail = head != null && AddressToken.isAddress(head)
         pickedUp = existing
-        typedAgain.begins(existing)
+        // A Backspace that picks up no word begins none.
+        if (typing || existing != null) typedAgain.begins(existing) { placeBefore(existing?.length ?: 0) }
         if (existing == null) return 0
         // Typed again: it waits anew once finished (#641).
         if (waiting.lastOrNull()?.word?.committed == existing) waiting = waiting.dropLast(1)
@@ -1423,7 +1427,7 @@ class AutocorrectSession(
             // The letters after a period that made the word before it an address are all gone (#774).
             if (word.isEmpty()) {
                 correctionBack()
-                typedAgain.erasedAll { otherText() }
+                typedAgain.erasedAll(placeBefore(0)) { otherText() }
             }
             noteWordKind()
             onWordChanged(currentWord)
@@ -1531,14 +1535,14 @@ class AutocorrectSession(
      */
     private fun backspaceIntoWord(selected: Boolean?): Boolean {
         if (selected ?: target.hasSelection()) return false
-        val picked = pickUpWord(checkSelection = selected == false)
+        val picked = pickUpWord(checkSelection = selected == false, typing = false)
         if (picked == 0) return false
         typedAt = null
         word.setLength(word.length - 1)
         touches.removeAt(touches.lastIndex)
         target.composeBefore(picked, word)
         wordStart = target.cursorKept()?.minus(word.length)
-        if (word.isEmpty()) typedAgain.erasedAll { otherText() }
+        if (word.isEmpty()) typedAgain.erasedAll(placeBefore(0)) { otherText() }
         noteWordKind()
         onWordChanged(currentWord)
         return true
