@@ -1226,9 +1226,9 @@ class AutocorrectSession(
         val entered = r.journaled.isNotEmpty()
         val teaches = learningEnabled && !r.inName && !(entered && undoneWasDictated(r.journaled, r.entriesAfter ?: 0))
         val learned = r.learnWord?.takeIf { teaches && learnConfirmed(it, WordSource.UNDO) }
-        // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753). Not for a
-        // piece of a name: the word alone is another one (#1266). In this field the undo holds all the same ([rejectedHere]).
-        if (!teaches && !r.inName) r.learnWord?.let { corrector()?.keepWhileHere(it) }
+        // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753). For a piece
+        // of a name only in this field ([onTakenBack]): the word alone, in another one, is put right as ever (#1266).
+        if (!teaches) r.learnWord?.let { if (r.inName) onTakenBack(it) else corrector()?.keepWhileHere(it) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
         if (entered) {
             undoneInName = r.inName

@@ -12,7 +12,8 @@ import org.junit.Test
  *
  * - SURNAMES (#1261): a held-out word the dictionary lacks, with a capital, after another one (a first name nobody
  *   knows) and after an ordinary word: how many are changed. TYPOS there: a dictionary word with one slip and a capital.
- * - CAPITALS (#1262): held-out sentences in capitals. One slip in a word after another: put right, made wrong, left. And
+ * - CAPITALS (#1262): held-out sentences in capitals. One slip in a word after another: put right, made wrong, left; after
+ *   a word of one letter, which tells nothing of capitals and so always leaves the typo, on a line of its own. And
  *   words typed right: the sentences' own, held-out ones and the names and brands, which must stay.
  */
 class CapitalsEvalTest {
@@ -71,6 +72,7 @@ class CapitalsEvalTest {
         val slipAfterName = Tally("typo after an unknown name")
         val slipAfterWord = Tally("typo after an ordinary word")
         val slipInCapitals = Tally(SLIP_IN_CAPITALS)
+        val slipAfterLetter = Tally(SLIP_AFTER_LETTER)
         val rightInCapitals = Tally(RIGHT_IN_CAPITALS)
         for (words in sentences) {
             for (i in 1 until words.size) {
@@ -79,7 +81,7 @@ class CapitalsEvalTest {
             }
             val i = (1 until words.size).filter { meant(words[it]) }.randomOrNull(rnd) ?: continue
             val typed = typo(words[i]) ?: continue
-            slipInCapitals.add(words[i - 1].uppercase(), typed.uppercase(), corrector.correct(typed.uppercase(), words[i - 1].uppercase()).autoCorrection, words[i].uppercase())
+            (if (words[i - 1].length == 1) slipAfterLetter else slipInCapitals).add(words[i - 1].uppercase(), typed.uppercase(), corrector.correct(typed.uppercase(), words[i - 1].uppercase()).autoCorrection, words[i].uppercase())
             val first = capital(rare.random(rnd))
             slipAfterName.add(first, capital(typed), corrector.correct(capital(typed), first).autoCorrection, capital(words[i]))
             slipAfterWord.add(words[i - 1], capital(typed), corrector.correct(capital(typed), words[i - 1]).autoCorrection, capital(words[i]))
@@ -98,7 +100,7 @@ class CapitalsEvalTest {
             val before = ordinaryWord().uppercase()
             listed.add(before, name, corrector.correct(name, before).autoCorrection, name)
         }
-        return listOf(surname, control, slipAfterName, slipAfterWord, slipInCapitals, rightInCapitals, listed, rareInCapitals) + byLength.values
+        return listOf(surname, control, slipAfterName, slipAfterWord, slipInCapitals, slipAfterLetter, rightInCapitals, listed, rareInCapitals) + byLength.values
     }
 
     private companion object {
@@ -106,6 +108,7 @@ class CapitalsEvalTest {
         val WORD = Regex("\\p{L}+")
         const val SURNAME = "surname after an unknown name"
         const val SLIP_IN_CAPITALS = "typo in a sentence in capitals"
+        const val SLIP_AFTER_LETTER = "the same after a word of one letter"
         const val RIGHT_IN_CAPITALS = "right word in capitals"
         const val RARE_IN_CAPITALS = "unknown word in capitals"
         const val LISTED_IN_CAPITALS = "names and brands in capitals"

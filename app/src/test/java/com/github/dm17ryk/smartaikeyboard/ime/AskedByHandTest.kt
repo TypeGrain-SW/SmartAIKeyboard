@@ -174,6 +174,35 @@ class AskedByHandTest {
         assertEquals(null, words.get(WORD))
     }
 
+    /** #1266: the piece of a user name is off the list while the keyboard is hidden, and comes back as it was. */
+    @Test
+    fun `a word taken back when the keyboard hid is given back with its count, source and times`() {
+        start()
+        corrector.personal!!.learnWord(null, WORD)
+        assertTrue(corrector.addUserWord(WORD, WordSource.PICKED, inUse = true))
+        learner.wordAdded(corrector, WORD)
+        val before = words.get(WORD)!!
+        assertEquals(WordSource.PICKED to 2, before.source to before.count)
+        Thread.sleep(CLOCK_STEP_MS)
+        learner.finish("вот $WORD.com", stays = true)
+        assertEquals(null, words.get(WORD))
+        learner.finish("вот $WORD")
+        assertEquals(before, words.get(WORD))
+        assertTrue(corrector.isOwnWord(WORD))
+    }
+
+    @Test
+    fun `a word removed by hand while it was taken back is not given back`() {
+        start()
+        assertTrue(corrector.addUserWord(WORD, WordSource.PICKED))
+        learner.wordAdded(corrector, WORD)
+        learner.finish("вот $WORD.com", stays = true)
+        assertTrue(words.removeName(WORD, System.currentTimeMillis()))
+        learner.finish("вот $WORD")
+        assertEquals(null, words.get(WORD))
+        assertTrue(!corrector.isOwnWord(WORD))
+    }
+
     private companion object {
         const val WORD = "клавиаткрв"
         const val FIXED = "клавиатура"

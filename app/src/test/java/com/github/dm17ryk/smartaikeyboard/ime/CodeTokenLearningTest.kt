@@ -479,7 +479,7 @@ class CodeTokenLearningTest {
             c.onWordTakenBack = { store.drop(it) }
             c.mayLearn = { !store.isRemoved(it) }
             assertTrue(c.addUserWord("zorbex", WordSource.UNDO))
-            assertTrue(if (takenBack) c.takeBackUserWord("zorbex") else c.removeUserWord("zorbex"))
+            assertTrue(if (takenBack) c.takeBackUserWord("zorbex") != null else c.removeUserWord("zorbex"))
             assertEquals(takenBack, c.addUserWord("zorbex", WordSource.UNDO))
         }
     }
@@ -493,6 +493,17 @@ class CodeTokenLearningTest {
             assertEquals(l.code, 1, l.capitals.row(l.word)!!.capitalUses)
             l.send("${l.known} $name ${l.known}")
             assertEquals("${l.code}: another word before it", 2, l.capitals.row(l.word)!!.capitalUses)
+        }
+    }
+
+    /** Another name before it is another phrase, also one that shares a piece. */
+    @Test
+    fun `different names before the same capital count a use each`() {
+        for (other in listOf("abc_def", "abc_vim", "qrnt_def")) {
+            val l = Lang("en", "zorbex", "hello")
+            l.send("hello qrnt_vim Zorbex hello")
+            l.send("hello $other Zorbex hello")
+            assertEquals(other, 2, l.capitals.row("zorbex")!!.capitalUses)
         }
     }
 
@@ -510,6 +521,35 @@ class CodeTokenLearningTest {
         k.send(readable = true)
         k.type("сдесь ")
         assertEquals("здесь ", k.editor.text.toString())
+    }
+
+    /** Where nothing may be learned the undo holds in its field too, and no longer. */
+    @Test
+    fun `with learning off an undo inside a name holds in its field only`() {
+        val l = Lang("ru", "куздра", "привет")
+        assertTrue(l.corrector.addUserWord("сдесь", WordSource.UNKNOWN))
+        val k = Keys(l)
+        k.session.learningEnabled = false
+        l.learner.enabled = false
+        k.type("юзер_сдесь ")
+        k.session.onBackspace { k.editor.deleteBefore(1) }
+        k.type(" юзер_сдесь ")
+        assertEquals("юзер_сдесь юзер_сдесь ", k.editor.text.toString())
+        k.send(readable = true)
+        k.type("сдесь ")
+        assertEquals("здесь ", k.editor.text.toString())
+    }
+
+    /** The app restarts the field: learning is set off once more, which is no change. */
+    @Test
+    fun `an undo with learning off outlives a restart of its field`() {
+        val l = Lang("en", "zorbex", "hello")
+        l.learner.enabled = false
+        l.learner.takenBack("teh")
+        l.learner.enabled = false
+        assertTrue(l.learner.rejectedHere("teh", "the"))
+        l.learner.newField()
+        assertFalse(l.learner.rejectedHere("teh", "the"))
     }
 
     /** #1266, 2: each word put back is judged with what stands beside it. */
@@ -554,6 +594,7 @@ class CodeTokenLearningTest {
             assertTrue(l.corrector.addUserWord("zorbex", WordSource.PICKED))
             l.learner.wordAdded(l.corrector, "zorbex")
             l.learner.finish("hello zorbex.com", stays = true)
+            assertFalse("what is saved is right while it is hidden", "zorbex" in l.corrector.learnedWords())
             l.learner.finish(end)
             assertEquals("$end", stays, "zorbex" in l.corrector.learnedWords())
         }
@@ -563,6 +604,18 @@ class CodeTokenLearningTest {
         l.learner.wordAdded(l.corrector, "zorbex")
         l.learner.finish("hello zorbex", stays = true)
         l.learner.finish("hello zorbex.com")
+        assertFalse("zorbex" in l.corrector.learnedWords())
+    }
+
+    /** Learning switched off before the field ends: nothing is read then, and the word is not the user's. */
+    @Test
+    fun `a piece taken back when the keyboard hid stays taken with Incognito on`() {
+        val l = Lang("en", "zorbex", "hello")
+        assertTrue(l.corrector.addUserWord("zorbex", WordSource.PICKED))
+        l.learner.wordAdded(l.corrector, "zorbex")
+        l.learner.finish("hello zorbex.com", stays = true)
+        l.learner.enabled = false
+        l.learner.finish("hello zorbex")
         assertFalse("zorbex" in l.corrector.learnedWords())
     }
 }

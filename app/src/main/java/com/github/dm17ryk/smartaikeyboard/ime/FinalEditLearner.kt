@@ -141,7 +141,15 @@ class FinalEditLearner(private val current: () -> Corrector?) {
 
     /** False in private fields: nothing is journaled or learned. */
     var enabled: Boolean = true
-        set(value) { field = value; if (!value) { journal.clear(); held.clear(); hidden = emptyList(); forgetRejected() } }
+        set(value) {
+            val was = field
+            field = value
+            if (!value) {
+                journal.clear(); held.clear(); hidden = emptyList()
+                // Off already and set again, as when the app restarts the field: what was undone here still stands (#1266).
+                if (was) forgetRejected()
+            }
+        }
 
     /**
      * The language of a word at the cursor when it is another one than that of the keys, null when it is that or not
@@ -277,12 +285,12 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     /** The words an undo or a pick of this message added to the user's words, which had them not (#1229). */
     private val addedHere = ArrayList<Pair<String, String>>()
 
-    /** Those of [addedHere] that the text read last had only inside names ([judgePieces]). */
-    private val piecesHere = HashSet<Pair<String, String>>()
+    /** Those of [addedHere] taken back while the text was still in the field ([takeBackPieces]); in memory only. */
+    private val takenHere = HashMap<Pair<String, String>, Corrector.TakenBack>()
 
     private fun forgetAdded() {
         addedHere.clear()
-        piecesHere.clear()
+        takenHere.clear()
     }
 
     /** [word] was just added to [c]'s words; it was none of them before. */
@@ -295,25 +303,15 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      * An undo or a pick learns at once, before what follows the word is typed. A word of [addedHere] that the finished
      * [text] holds only inside user names, addresses and the like ([CodeToken]) is taken back; not found, it stays.
      * Only the added word is: a fix, a rejected correction and a count of the word kept over its correction, saved
-     * before the rest of the name was typed, stay. A text that [stays] in the field may go on, and the rest of the name be
-     * deleted again: the word is only marked then, and taken back when the field ends (#1266). With no [text] to read the
-     * last mark decides.
+     * before the rest of the name was typed, stay. A text that [stays] in the field may go on: the word is taken back at
+     * once all the same, so that what is saved is right at every moment, and given back as it was when the field ends with
+     * the word standing alone (#1266). Where that is never read (learning switched off, no text, the process gone) it stays taken.
      */
-    private fun takeBackPieces(text: String?, stays: Boolean) {
-        if (addedHere.isEmpty()) return
-        if (text != null) judgePieces(text)
-        if (stays) return
-        // Its dictionary not loaded now: the word stays.
-        for ((lang, word) in piecesHere) correctorNow(lang)?.takeBackUserWord(word)
-    }
-
-    private fun correctorNow(lang: String): Corrector? = corrector()?.takeIf { it.personal?.lang == lang } ?: correctorOf(lang)
-
-    /** Brings [piecesHere] up to [text]: a word of [addedHere] that is not in it is left as it was judged last. */
-    private fun judgePieces(text: String) {
-        for (added in addedHere) {
+    private fun takeBackPieces(text: String, stays: Boolean) {
+        for (added in addedHere.distinct()) {
             val (lang, word) = added
-            val c = correctorNow(lang) ?: continue
+            // Not loaded now: the word stays as it is.
+            val c = corrector()?.takeIf { it.personal?.lang == lang } ?: correctorOf(lang) ?: continue
             // The whole word wherever it stands, also a hyphenated one, whose parts are words of their own.
             val lower = c.casing.lower(text)
             val found = generateSequence(lower.indexOf(word)) { lower.indexOf(word, it + 1) }.takeWhile { it >= 0 }
@@ -321,7 +319,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
                 .filter { at -> listOfNotNull(lower.getOrNull(at.first - 1), lower.getOrNull(at.last + 1)).none(AutocorrectSession::isWordChar) }
                 .toList()
             if (found.isEmpty()) continue
-            if (found.all { CodeToken.holds(lower, it) }) piecesHere += added else piecesHere -= added
+            if (found.all { CodeToken.holds(lower, it) }) c.takeBackUserWord(word)?.let { takenHere[added] = it }
+            else if (!stays) takenHere.remove(added)?.let(c::giveBackUserWord)
         }
     }
 
@@ -889,7 +888,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         } finally {
             finishing = null
             tellStayed(now, finalText, stays)
-            if (enabled) takeBackPieces(finalText, stays)
+            // With no text to read the words stay as they are.
+            if (finalText != null && enabled) takeBackPieces(finalText, stays)
             if (!stays) forgetAdded()
             if (!stays) dictated.leave()
             // Sending a message can leave the same editor open, including after a cursor-only pick.

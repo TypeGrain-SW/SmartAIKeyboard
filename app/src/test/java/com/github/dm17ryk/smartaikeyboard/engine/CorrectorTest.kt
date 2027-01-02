@@ -1609,6 +1609,11 @@ class CorrectorTest {
         for (before in listOf("и", "Всем", "зорблат", "ЗОРБЛАТ", "Zorblat", BigramModel.START, null)) {
             assertEquals("$before", "Привет", ruNames.correct("Привкт", before).autoCorrection)
         }
+        // Nor is a name that the list keeps only for a capital typed by hand ("Вове ^", #743): it is known.
+        for (before in listOf("Вове", "Васе")) {
+            assertEquals(before, false, ruNames.isKnown(before))
+            assertEquals(before, "Привет", ruNames.correct("Привкт", before).autoCorrection)
+        }
         // A word in lower case after the name is an ordinary one.
         assertEquals("привет", ruNames.correct("привкт", "Зорблат").autoCorrection)
     }
@@ -1622,6 +1627,9 @@ class CorrectorTest {
         // A word in capitals between ordinary ones, at a sentence start, or after an unknown one in capitals stays.
         for (before in listOf("всем", "Всем", "ЗРКВ", BigramModel.START, null)) assertNull("$before", ru.correct("ПРИВКТ", before).autoCorrection)
         for (before in listOf("say", "Say", "NVDQ", BigramModel.START, null)) assertNull("$before", en.correct("HRLLO", before).autoCorrection)
+        // A word of one letter tells nothing of capitals: "I" always has one, "Я" at the start of a sentence.
+        for (before in listOf("Я", "И")) assertNull(before, ru.correct("ПРИВКТ", before).autoCorrection)
+        for (before in listOf("I", "A")) assertNull(before, en.correct("HRLLO", before).autoCorrection)
         // Abbreviations stay, known and short unknown ones, also inside such a text and two in a row.
         for ((before, typed) in listOf("НАШ" to "СНИЛС", "НАШ" to "ГРКЗ", "НАШ" to "ЗРКВ", "ЗРКВ" to "ГРКЗ")) assertNull(typed, ru.correct(typed, before).autoCorrection)
         for ((before, typed) in listOf("THE" to "GOP", "THE" to "NRAA", "THE" to "NASDAQ", "NRA" to "NVDA")) assertNull(typed, en.correct(typed, before).autoCorrection)

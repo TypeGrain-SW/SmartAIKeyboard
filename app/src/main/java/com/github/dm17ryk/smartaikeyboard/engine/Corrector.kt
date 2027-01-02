@@ -1252,24 +1252,43 @@ class Corrector(
         return removed
     }
 
-    /** Told about every word taken back with [takeBackUserWord], to drop it from the saved dictionary. */
-    @Volatile var onWordTakenBack: (String) -> Unit = {}
+    /** Told about every word taken back with [takeBackUserWord], to drop it from the saved dictionary; returns what that had of it. */
+    @Volatile var onWordTakenBack: (String) -> LearnedWord? = { null }
+
+    /** Told about every word given back with [giveBackUserWord], to save it as it was. */
+    @Volatile var onWordGivenBack: (LearnedWord) -> Unit = {}
+
+    /** A [word] taken back, and its row of the saved dictionary ([saved]; null when that had none). */
+    class TakenBack internal constructor(internal val word: String, internal val saved: LearnedWord?)
 
     /**
      * Undoes an [addUserWord] that added [word], which turned out to be a piece of a user name or an address (#1229).
-     * Unlike [removeUserWord] it is no deletion: the word can be learned again. Returns true when it was there.
+     * Unlike [removeUserWord] it is no deletion: the word can be learned again, or given back as it was
+     * ([giveBackUserWord]). Returns what was taken, null when the word was not there.
      */
-    fun takeBackUserWord(word: String): Boolean {
+    fun takeBackUserWord(word: String): TakenBack? {
         val w = word.lower()
-        if (!mayForget(w)) return false // one the user marked to keep stays
+        if (!mayForget(w)) return null // one the user marked to keep stays
         val removed = userWords.dropBoth(w) or keptWords.dropBoth(w)
         if (removed) {
             typedOften.dropBoth(w)
             learnedEarlier.dropBoth(w)
             changes.incrementAndGet()
-            onWordTakenBack(w)
+            return TakenBack(w, onWordTakenBack(w))
         }
-        return removed
+        return null
+    }
+
+    /**
+     * The word [takeBackUserWord] took was one of the user's own after all (#1266): theirs again, its saved row as it was. It was
+     * added by an undo or a pick, so it is none learned only by use. Not when it is there again, or removed or blocked since.
+     */
+    fun giveBackUserWord(taken: TakenBack) {
+        val w = taken.word
+        if (isOwnWord(w) || !mayLearn(w) || blocked.contains(w, casing)) return
+        if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
+        changes.incrementAndGet()
+        taken.saved?.let(onWordGivenBack)
     }
 
     /** Everything a result of [correct] depends on; equal requests have equal results. */
@@ -2970,17 +2989,19 @@ class Corrector(
 
     /**
      * Whether [previous], the word before [typed] in its sentence, is a name nobody knows, a first name say (#1261): an
-     * unknown word with a capital, in the letters of [typed]. Where it stands in the sentence does not matter: a capital
+     * unknown word with a capital, in no list of names either ("Вове ^"), in the letters of [typed]. Where it stands in the sentence does not matter: a capital
      * at its start tells nothing, but "Привет" is a known word, and an unknown one still stands there as it was typed.
      */
     private fun isUnknownName(previous: String?, typed: String): Boolean =
         previous != null && previous != BigramModel.START && previous.count(Char::isLetter) >= 2 && previous.first().isUpperCase() &&
             !isAcronym(previous) && Character.UnicodeScript.of(previous.first().code) == Character.UnicodeScript.of(typed.first(Char::isLetter).code) &&
-            !isKnown(previous)
+            !isKnown(previous) && properNouns.lookup(previous) == null && !properNouns.isCapitalOnly(previous)
 
     /**
      * Whether [typed], a word in capitals, is one of a text written in capitals and not an acronym (#1262): the word before
-     * is in capitals too and an ordinary word, and [typed] has at least [Config.minLettersInCapitals] letters.
+     * is in capitals too, an ordinary word of two letters or more, and [typed] has at least [Config.minLettersInCapitals]
+     * letters. A word of one letter tells nothing: "I" always has its capital, and "Я" has it at the start of a sentence. So a
+     * typo right after one stays ("Я ПРИВКТ"), as does one in the first word of the text.
      */
     private fun isInCapitals(typed: String, previous: String?): Boolean =
         typed.count(Char::isLetter) >= config.minLettersInCapitals && previous != null && previous != BigramModel.START &&
