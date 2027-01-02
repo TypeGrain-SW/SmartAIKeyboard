@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.feedback.GithubLinks
+import com.github.dm17ryk.smartaikeyboard.ui.OldPhoneIcons
 
 /** The tutorial's main tricks, each with its picture. */
 private val TRICKS = listOf(
@@ -39,7 +40,7 @@ fun tutorialPage(host: SettingsHost): PageContent {
         ))
         addView(hint)
         addView(ctx.section(R.string.tutorial_tricks_section))
-        TRICKS.forEach { (picture, text) -> addView(ctx.bodyText("$picture  ${ctx.getString(text)}")) }
+        TRICKS.forEach { (picture, text) -> addView(ctx.bodyText("${OldPhoneIcons.shown(picture)}  ${ctx.getString(text)}")) }
         addView(ctx.section(R.string.tutorial_privacy_section))
         addView(ctx.bodyText(ctx.getString(R.string.tutorial_privacy_text)))
         addView(ctx.navRow("🔒", ctx.getString(R.string.help_us_privacy), ctx.getString(R.string.help_us_privacy_desc), IN_FULL) {

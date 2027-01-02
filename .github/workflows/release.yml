@@ -16,39 +16,72 @@ env:
   OBTAINIUM_FILTER: '^typegrain-[0-9][0-9A-Za-z.-]*\.apk$'
 
 jobs:
-  # The unit tests of the full and the Play build (#180), each on a machine of its own, as in ci.yml: both in
-  # one Gradle run compile at once and run out of memory (#902). No environment here: they never see the
-  # signing key. Without the relay address: some tests check a build without one (FeedbackSenderTest).
-  tests:
-    name: Unit tests (${{ matrix.build }})
+  # The unit tests of the full and the Play build (#180), each in parts on machines of their own, as in ci.yml:
+  # a build in one job took 72 minutes of its 90 (#1247). No environment here: they never see the signing key.
+  # Without the relay address: some tests check a build without one (FeedbackSenderTest). Part 1 also lists
+  # every test of its build, for the job "tests".
+  test-parts:
+    name: Unit tests (${{ matrix.build }}, part ${{ matrix.part }})
     if: startsWith(github.ref, 'refs/tags/v')
     strategy:
       fail-fast: false
       matrix:
         build: [Debug, Play]
+        part: [1, 2, 3]
     permissions:
       contents: read
     runs-on: ubuntu-latest
-    # The debug build's took 50 minutes on master in December 2026 (#900).
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      # parts: how many there are above. strategy.job-total would count both builds.
+      - uses: ./.github/actions/unit-tests
         with:
-          distribution: temurin
-          java-version: 17
+          build: ${{ matrix.build }}
+          part: ${{ matrix.part }}
+          parts: 3
+          list: ${{ matrix.part == 1 }}
 
-      # Compile against Android 17 (#693); the app's targetSdk stays 36. Runner images may not carry platform 37.
-      - name: Install the Android SDK platform 37
-        run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.0"
+  # The result of all the parts: green only when every one succeeded and, for each build, together they ran
+  # every test exactly once. The signing job needs this one.
+  tests:
+    name: Unit tests of both builds
+    needs: test-parts
+    # always(): a skipped job counts as green, so this one runs after a failed part and says what is missing.
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Every part succeeded
+        env:
+          RESULT: ${{ needs.test-parts.result }}
+        run: |
+          if [[ "$RESULT" != success ]]; then
+            echo "::error::A part failed, was cancelled or did not run: $RESULT"; exit 1
+          fi
 
-      - uses: ./.github/actions/gradle
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Unit tests
-        run: ./gradlew --console=plain :app:test${{ matrix.build }}UnitTest
+      - name: Download the test reports
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: unit-tests-*
+          path: unit-tests
+
+      - name: Every unit test ran exactly once
+        run: |
+          python3 tools/test_check_test_parts.py
+          for build in Debug Play; do
+            echo "== $build"
+            python3 tools/check_test_parts.py "unit-tests/unit-tests-$build-list" "unit-tests/unit-tests-$build-part-"{1,2,3}
+          done
 
   release:
     name: Signed APK and GitHub release

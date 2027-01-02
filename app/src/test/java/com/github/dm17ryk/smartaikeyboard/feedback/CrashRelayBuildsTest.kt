@@ -42,10 +42,15 @@ class CrashRelayBuildsTest {
 
     @Test
     fun `the published builds' unit tests run without the relay address`() {
-        listOf(".github/workflows/release.yml", ".github/workflows/dev-build.yml").forEach { path ->
+        // The files that run them: the release's are in an action of their own, which runs one part (#1247).
+        val running = listOf(".github/actions/unit-tests/action.yml", ".github/workflows/bridge-release.yml")
+        (running + ".github/workflows/release.yml" + ".github/workflows/dev-build.yml").forEach { path ->
             val text = repoFile(path).readText().replace("\r\n", "\n")
             // Each step is a block between blank lines: one that runs unit tests must not pass the address.
-            text.split("\n\n").filter { "UnitTest" in it }.forEach { step ->
+            val steps = text.split("\n\n").filter { "UnitTest" in it }
+            // Otherwise this test would look at nothing once the tests have moved to another file.
+            if (path in running) assertTrue("$path runs no unit tests: name the file that does", steps.isNotEmpty())
+            steps.forEach { step ->
                 assertTrue("$path: unit tests with the relay address:\n$step", "crashRelayUrl" !in step)
             }
         }

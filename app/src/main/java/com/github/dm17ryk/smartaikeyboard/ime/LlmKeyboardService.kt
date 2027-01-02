@@ -46,6 +46,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.EmojiPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.HoldPopup
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
+import com.github.dm17ryk.smartaikeyboard.ui.NavBarRoom
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsPanelView
 import com.github.dm17ryk.smartaikeyboard.emoji.Emoji
@@ -719,7 +720,8 @@ class LlmKeyboardService : InputMethodService() {
         // A word the log hides as a part of an address, also where the session could not read the text before it (an editor that
         // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
-        session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
+        session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after, session.undoneInName) }
+        session.onWordAdded = learner::wordAdded
         session.rejectedHere = learner::rejectedHere
         session.onTakenBack = learner::takenBack
         session.wasDictated = learner::wasDictated
@@ -2866,7 +2868,7 @@ class LlmKeyboardService : InputMethodService() {
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
             val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             // The case closes above the bar too (#323).
-            dyn.applyBottomInset(v, nav.bottom)
+            dyn.applyBottomInset(v, NavBarRoom.under(v, nav.bottom))
             insets // не CONSUMED — прокидываем дальше
         }
         window?.window?.let { NavBarIcons.follow(it, container, { dyn.style.theme.deck }, { dyn.bottomInsetPx }) }
@@ -4342,6 +4344,8 @@ class LlmKeyboardService : InputMethodService() {
         // A short form picked where the word has its period already: no second one ("кв. 7", #795).
         val written = if (now.periodAfter && item.text.endsWith('.')) item.text.dropLast(1) else item.text
         val cursorAfter = if (knowSelection(ic)) selStart - found.before + written.length else -1
+        // What stands behind the word may make it a piece of a name ("zorbx-7"), which teaches no word and no fix (#1229).
+        val behind = ic.getTextAfterCursor(CursorWord.READ_AFTER, 0)?.toString().orEmpty().drop(now.after)
         ic.beginBatchEdit()
         try {
             ic.deleteSurroundingText(found.before, found.after)
@@ -4355,11 +4359,12 @@ class LlmKeyboardService : InputMethodService() {
         // takes the replaced word's place in the journal, which follows the text's order; what it teaches
         // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it. A contraction
         // typed in this message is journaled as that part alone, so its entry is found by it.
+        val inName = CodeToken.holds(now.textBefore + written + behind, now.textBefore.length until now.textBefore.length + written.length)
         learner.onReplaced(
             CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id,
-                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START),
+                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START, inName = inName),
             now.textBefore, now.fieldStart,
-            fix = found.learnedPick(item.text), head = found.headPick(item.text, id),
+            fix = found.learnedPick(item.text), head = found.headPick(item.text, id)?.copy(inName = inName),
         )
         showSuggestions(session.currentWord)
     }

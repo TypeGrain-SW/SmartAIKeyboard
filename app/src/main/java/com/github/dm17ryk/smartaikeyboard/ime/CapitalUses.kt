@@ -7,8 +7,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
  * sentence, and which they kept in lower case (#679). Pure: [FinalEditLearner] feeds it the final text
  * and what it knows of who wrote each word, and counts what it returns ([LearnedCapitals][com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals]).
  *
- * A CAPITAL use is a word with a name's shape ("Anna", "iPhone", "McKay"; ALL CAPS, a single letter, a word
- * touching a digit and one with two capitals in a row, "АЛло" or "hELLO", have none), written by the user ([Source.USER]: a capital the keyboard put in is no
+ * A CAPITAL use is a word with a name's shape ("Anna", "iPhone", "McKay"; ALL CAPS, a single letter, a piece
+ * of a user name or an address ([CodeToken]) and one with two capitals in a row, "АЛло" or "hELLO", have none), written by the user ([Source.USER]: a capital the keyboard put in is no
  * evidence), right after a word and separated from it by spaces only. After a period, "!", "?", a
  * newline, a colon, a dash, a quote, a bracket, at the field's start, nothing counts; after a comma
  * nothing counts either unless [scan] is asked to ([afterComma]: the evals measure what that would cost).
@@ -103,15 +103,17 @@ internal object CapitalUses {
             for (j in first..last) covered[j] = true
             if (PARTS.split(m.value).all { it.firstOrNull()?.isUpperCase() == true } && capitalsOfName(m.value)) compound[first] = m.value to last
         }
-        val shaped = words.map { nameShaped(it.written) && !touchesDigit(text, it.range) }
+        val code = words.map { CodeToken.holds(text, it.range) }
+        val shaped = words.mapIndexed { i, w -> nameShaped(w.written) && !code[i] }
         val inRun = headlines(text, words, shaped)
         for ((i, w) in words.withIndex()) {
-            if (!placeCounts(text, w, afterComma)) continue
+            if (code[i] || !placeCounts(text, w, afterComma)) continue
+            val previous = w.previous?.takeUnless { code.getOrNull(i - 1) == true }
             val whole = compound[i]
             if (whole != null) {
                 val (form, last) = whole
-                if ((i..last).all { source(it) == Source.USER && !touchesDigit(text, words[it].range) }) {
-                    uses += Use(i, form.lowercase(), form, capital = true, previous = w.previous)
+                if ((i..last).all { source(it) == Source.USER && !code[it] }) {
+                    uses += Use(i, form.lowercase(), form, capital = true, previous = previous)
                 }
                 continue
             }
@@ -119,9 +121,9 @@ internal object CapitalUses {
             val src = source(i)
             if (src != Source.USER) continue
             if (shaped[i]) {
-                if (!inRun[i] && capitalsOfName(w.written)) uses += Use(i, w.written.lowercase(), w.written, capital = true, previous = w.previous)
+                if (!inRun[i] && capitalsOfName(w.written)) uses += Use(i, w.written.lowercase(), w.written, capital = true, previous = previous)
             } else if (w.written == w.written.lowercase() && w.written.count(Char::isLetter) >= 2) {
-                uses += Use(i, w.written, w.written, capital = false, previous = w.previous)
+                uses += Use(i, w.written, w.written, capital = false, previous = previous)
             }
         }
         return uses
@@ -135,9 +137,6 @@ internal object CapitalUses {
         val before = text.substring(0, w.range.first).trimEnd(' ')
         return before.endsWith(',') && before.dropLast(1).lastOrNull()?.isLetter() == true
     }
-
-    private fun touchesDigit(text: String, range: IntRange): Boolean =
-        text.getOrNull(range.first - 1)?.isDigit() == true || text.getOrNull(range.last + 1)?.isDigit() == true
 
     /** Which words are in a run of [MAX_RUN] or more name-shaped words with only spaces between them: a headline. */
     private fun headlines(text: String, words: List<Word>, shaped: List<Boolean>): BooleanArray {
