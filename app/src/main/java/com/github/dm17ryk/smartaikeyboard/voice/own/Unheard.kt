@@ -3,9 +3,9 @@ package com.github.dm17ryk.smartaikeyboard.voice.own
 import kotlin.math.log10
 
 /**
- * The sound of a listening in which no piece of speech gave a text yet, the last [Pieces.MAX] windows of it. The detector
- * is not sure of speech in thin, noisy sound that the model understands (#1276), so the model is asked about it once,
- * before the user is told that nothing was heard.
+ * The sound that gave no text yet, the last [Pieces.MAX] windows of it, as long as no piece of speech gave one. The
+ * detector is not sure of speech in thin, noisy sound that the model understands (#1276), so the model is asked about it
+ * once, before the user is told that nothing was heard. After a text that is believed a new one of these begins.
  *
  * A word nobody said is worse than that, and the model writes one or two into most noise. So it is asked only when the
  * detector was in doubt and the sound was clearly louder than its quietest part, and believed from [WORDS] words on.

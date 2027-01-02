@@ -76,6 +76,13 @@ internal class Pieces(
         if (speaking) end(windows.size, 0)
     }
 
+    /** What was heard so far is a text already: the next piece begins after it. */
+    fun forget() {
+        windows.clear()
+        chances.clear()
+        speech = 0
+    }
+
     private fun drop(count: Int) = repeat(count) {
         windows.removeFirst()
         chances.removeFirst()
