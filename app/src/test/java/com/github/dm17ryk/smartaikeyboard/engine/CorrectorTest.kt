@@ -1593,6 +1593,27 @@ class CorrectorTest {
     }
 
     @Test
+    fun `an unknown word with a capital after an unknown name is the rest of that name (#1261)`() {
+        val ruNames = TestData.corrector("ru", withNames = true)
+        val enNames = TestData.corrector("en", withNames = true)
+        for ((c, first, typed) in listOf(Triple(ruNames, "Зорблат", "Привкт"), Triple(enNames, "Zorblat", "Hrllo"))) {
+            val r = c.correct(typed, first)
+            assertNull("$first $typed", r.autoCorrection)
+            assertEquals(Corrector.Kept.NAME, r.kept)
+            assertTrue("offered: ${r.suggestions}", r.suggestions.first().text in listOf("Привет", "Hello"))
+        }
+        // A name of the list is still put in.
+        assertEquals("Москва", ruNames.correct("Москаа", "Зорблат").autoCorrection)
+        assertEquals("London", enNames.correct("Londom", "Zorblat").autoCorrection)
+        // Nothing but an unknown word with a capital, in the same letters and the same sentence, is such a name.
+        for (before in listOf("и", "Всем", "зорблат", "ЗОРБЛАТ", "Zorblat", BigramModel.START, null)) {
+            assertEquals("$before", "Привет", ruNames.correct("Привкт", before).autoCorrection)
+        }
+        // A word in lower case after the name is an ordinary one.
+        assertEquals("привет", ruNames.correct("привкт", "Зорблат").autoCorrection)
+    }
+
+    @Test
     fun `a dictionary word is not replaced by a correction that scores lower (#108)`() {
         // "логи" after "а": "они" (-13.2) scored lower than the typed word read as a word of its own
         // (-10.7), and a bold setting let the context replace it. It never does now.

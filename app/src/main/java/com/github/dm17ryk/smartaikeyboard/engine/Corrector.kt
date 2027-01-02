@@ -1947,7 +1947,7 @@ class Corrector(
             ?: judged
         // A known misspelling or a hyphen put back is the same word, whatever its case.
         val byName = if (decided.text == null || decided.text == misspelled || decided.text == hyphenated) decided
-        else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness, ownCapital)
+        else keepName(typed, lower, previous, decided, asUnknownWord, ranked, typedScore, boldness, ownCapital, said)
         // The word before asks for another word's form (#322): the typed word stays, and that word leads the strip.
         val askedFor = byName.text?.takeIf { it != misspelled && it != hyphenated }
             ?.let { formAskedFor(it, best.values, context, lower, truncated = asUnknownWord) }
@@ -2967,6 +2967,16 @@ class Corrector(
     }
 
     /**
+     * Whether [previous], the word before [typed] in its sentence, is a name nobody knows, a first name say (#1261): an
+     * unknown word with a capital, in the letters of [typed]. Where it stands in the sentence does not matter: a capital
+     * at its start tells nothing, but "Привет" is a known word, and an unknown one still stands there as it was typed.
+     */
+    private fun isUnknownName(previous: String?, typed: String): Boolean =
+        previous != null && previous != BigramModel.START && previous.count(Char::isLetter) >= 2 && previous.first().isUpperCase() &&
+            !isAcronym(previous) && Character.UnicodeScript.of(previous.first().code) == Character.UnicodeScript.of(typed.first(Char::isLetter).code) &&
+            !isKnown(previous)
+
+    /**
      * [decided] for the typed word [typed] ([lower] in lower case), unless it looks like an acronym
      * or a name ([looksLikeName], #108): then the typed word stays, and the correction is only
      * offered ([Kept.NAME]). An acronym ("GOP") always stays. A likely name stays unless the typo is
@@ -2975,6 +2985,8 @@ class Corrector(
      * A name the list keeps out as a slip ([ProperNouns.isCapitalOnly], #743) is no obvious typo
      * where the user's own Shift ([ownCapital]) typed its capital, its other letters in lower case:
      * nobody presses Shift by a slip. A fix the user has made by hand more than once is still made.
+     * An unknown word with a capital right after an unknown name ([isUnknownName]) is the rest of that
+     * name, however obvious the typo looks, unless the correction is a name of the list (#1261).
      */
     private fun keepName(
         typed: String,
@@ -2986,9 +2998,11 @@ class Corrector(
         typedScore: Double,
         boldness: Double,
         ownCapital: Boolean,
+        said: String?,
     ): Pick {
         val text = decided.text ?: return decided
         if (!looksLikeName(typed, previous) || trustedFix(lower, text)) return decided
+        if (!isAcronym(typed) && unknown && said == null && isUnknownName(previous, typed) && properNouns.lookup(text) == null) return Pick(null, Kept.NAME)
         val ownName = ownCapital && !isAcronym(typed) && typed.drop(1).none(Char::isUpperCase) && properNouns.isCapitalOnly(lower)
         if (isAcronym(typed) || ownName || !unknown || !isOneEdit(lower, text)) return Pick(null, Kept.NAME)
         val top = ranked.firstOrNull { it.text == text } ?: return Pick(null, Kept.NAME)
