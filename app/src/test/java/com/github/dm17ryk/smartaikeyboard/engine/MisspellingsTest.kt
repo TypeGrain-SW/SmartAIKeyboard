@@ -264,9 +264,9 @@ class MisspellingsTest {
         assertEquals("искусство", ru.correct("исскуство").autoCorrection)
         assertEquals("девчонками", ru.correct("девченками").autoCorrection)
         val ruTable = TestData.misspellings("ru")
-        for (w in listOf("маленька", "небольша", "хорошея", "плахой", "лимузен", "прийду", "хто", "група")) assertNull(w, ruTable.fixOf(w))
+        for (w in listOf("маленька", "небольша", "хорошея", "плахой", "лимузен", "ванилли")) assertNull(w, ruTable.fixOf(w))
         val enTable = TestData.misspellings("en")
-        for (w in listOf("widnes", "hendred", "succes", "posible", "exemple")) assertNull(w, enTable.fixOf(w))
+        for (w in listOf("widnes", "hendred", "stoping", "stoped")) assertNull(w, enTable.fixOf(w))
         assertNull(en.correct("Widnes").autoCorrection)
     }
 

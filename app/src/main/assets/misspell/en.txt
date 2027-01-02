@@ -217,8 +217,9 @@ wont	won't	<s> i you we he she they it who why that and but there still just pro
 lets	let's	<s> so now
 
 # More of the same (#1236). Left out: noone, surley and docter (surnames), widnes and hendred (places), heros, miniscule and scarey (variants), nucular, probly, bizness and
-# liberry (written on purpose), personel, tought, throught and wheather (more than one reading); and
-# words of another language in the same letters: agressive, succes, posible, responsable, exemple, highschool (German).
+# liberry (written on purpose), personel, tought, throught and wheather (more than one reading); words or
+# names: stoping and stoped (mining). A word of another language may be listed ("succes"): it stays where the user types that
+# language ([SharedLetters]).
 beatiful	beautiful
 wonderfull	wonderful
 completly	completely
@@ -239,7 +240,6 @@ mistery	mystery
 trully	truly
 awsome	awesome
 hansome	handsome
-stoped	stopped
 bussines	business
 definetely	definitely
 defiinitely	definitely
@@ -341,7 +341,6 @@ unkown	unknown
 passangers	passengers
 althought	although
 mentionned	mentioned
-stoping	stopping
 farewel	farewell
 centuy	century
 familar	familiar
@@ -419,6 +418,29 @@ puting	putting
 soliders	soldiers
 goodmorning	good morning
 upto	up to
+sergent	sergeant
+responsable	responsible
+confortable	comfortable
+profesor	professor
+mariage	marriage
+imposible	impossible
+milion	million
+brillant	brilliant
+posible	possible
+excelent	excellent
+succes	success
+assistent	assistant
+exemple	example
+tatto	tattoo
+agressive	aggressive
+agression	aggression
+servent	servant
+intrest	interest
+apreciate	appreciate
+departement	department
+apartement	apartment
+portugese	Portuguese
+highschool	high school
 
 #not in the word list: misspellings typed by people; the letter model learns nothing from them
 
@@ -487,3 +509,6 @@ desicion	decision
 lisence	license
 maintainance	maintenance
 nessecary	necessary
+sence	sense
+anual	annual
+technologie	technology
