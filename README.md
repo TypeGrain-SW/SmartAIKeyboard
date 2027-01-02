@@ -18,7 +18,7 @@
   <img src="docs/images/keyboard-1.png" width="30%" alt="Hebrew, dark Graphite theme">
 </p>
 
-Typegrain is a keyboard for every language, like any other keyboard on your phone. English, Russian and Hebrew are the first languages with their own keys and dictionaries, and more are on the way.
+Typegrain types in **40 languages**, each with its own dictionary and autocorrect. English, Russian and Hebrew are built in; the other 37 download from **Settings > Languages**. Languages that share letters mix without switching. **Voice typing** has its own recognition on the phone for English, Russian, Ukrainian and Hebrew.
 
 Typing, autocorrect and learning all run **on the phone**. There is no account, and no cloud service of ours unless you send a crash report or feedback, or turn on the opt-in typing logs. What you type stays on the phone, unless you send feedback, or turn on Debug mode or **Also send corrected words**.
 The app is free, and its source code is public under the [PolyForm Noncommercial License](LICENSE): free for personal and other noncommercial use, while commercial use needs a [license from the author](COMMERCIAL.md). It is headed for Google Play.
@@ -38,6 +38,16 @@ The app is free, and its source code is public under the [PolyForm Noncommercial
 - The keyboard opens in the language you last used in each app.
 - Number, phone and date fields open a digit pad.
 - Password, e-mail and web address fields are never corrected, and neither are e-mail addresses and links typed anywhere.
+
+**Languages**
+- To download, 1 to 4 MB each: Albanian, Armenian, Basque, Belarusian, Bosnian, Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, Estonian, Finnish, French, Galician, Georgian, German, Greek, Hungarian, Icelandic, Irish, Italian, Latvian, Lithuanian, Macedonian, Norwegian Bokmål, Polish, Portuguese (Brazil, Portugal), Romanian, Serbian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian and Welsh.
+- Languages with the same letters share one page of keys, and each word is corrected in the language it belongs to. So English and Spanish, or Russian and Ukrainian, mix without switching. Touch and hold a key for the letters of all your languages.
+
+**Voice typing**
+- Hold the comma key and choose the microphone, or tap **Voice typing** in the tools. What you say is written where the cursor is, with punctuation.
+- Typegrain's own recognition works on the phone, without the internet. Its models download in **Settings > Voice typing**: Russian and English (161 MB), a smaller one for Russian, English and Ukrainian (35 MB), and Hebrew, still in beta (40 MB).
+- Other languages use the phone's own speech recognition. It may send sound to its servers only if you allow online recognition.
+- The microphone is on only while the voice panel says that it is listening. Typegrain does not keep the sound.
 
 **Learning on the phone**
 - Learns your words, the typos you make and where your finger lands on each key. A new word is learned only once it comes up again, never junk.
