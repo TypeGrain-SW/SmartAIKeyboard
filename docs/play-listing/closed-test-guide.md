@@ -1,6 +1,6 @@
 # Closed test: guide for testers
 
-> **For the owner, not for testers.** Replace `[TEST LINK]` in all three texts with the opt-in link from Play Console, then send each tester the text in their language. The Russian and Hebrew texts need a native read. Written on 2026-12-22 from the code on `master` (`e9bf2238`); why the part about older builds says what it says is in [Notes for the owner](#notes-for-the-owner).
+> **For the owner, not for testers.** Send each tester the text in their language. The Russian and Hebrew texts need a native read. Brought up to date on 2027-01-02 from the code on `master` (`42b954dcb`); why the part about older builds says what it says is in [Notes for the owner](#notes-for-the-owner).
 
 [English](#english) · [Русский](#русский) · [עברית](#עברית)
 
@@ -10,17 +10,26 @@ Thank you for testing Typegrain, a keyboard for Android. You need an Android pho
 
 **1. Join**
 1. If you have an older Typegrain on the phone, read part 5 first.
-2. On the phone, open `[TEST LINK]` with the Google account you gave us, and tap the button to become a tester.
-3. Follow the link there to Google Play and install Typegrain. If the page does not open yet, try again in a few hours: Google needs time.
+2. On the phone, open the [testers' group](https://groups.google.com/g/typegrain-testers) and join it. Use the Google account that you use in Google Play on this phone.
+3. With the same account, open the [test page](https://play.google.com/apps/testing/com.typegrain.keyboard) and tap the button to become a tester.
+4. Follow the link there to Google Play and install Typegrain. Google Play can't find the app? Check that it uses the same account, or try again a little later: Google needs some time.
+
+The same steps are on our site: <https://typegrain-sw.com/en/beta/>.
 
 **2. Turn it on**
-1. Open Typegrain and tap **Enable keyboard**. Switch on **Typegrain** in the list. Android warns that a keyboard can collect what you type; it says this for every keyboard.
-2. Go back, tap **Switch keyboard** and pick **Typegrain**.
-3. Swipe the space bar to change between English, Russian and Hebrew.
+The first time you open Typegrain, it shows **Getting started**, a few short pages:
+1. Tap **Turn on Typegrain**. Android's list of keyboards opens. Tap the **switch** beside Typegrain, not its name: the name only leads back to the app. Android warns that a keyboard can collect what you type; it says this for every keyboard.
+2. Back in the app, tap **Choose Typegrain** and pick **Typegrain**. Android's list for this may open by itself. Then tap **Next**.
+3. **Which languages do you type in?** Turn on the ones you need. Later, a swipe along the space bar changes the language.
+4. On the next page, change the look and the sounds if you like, or just tap **Next**.
+5. Then the app asks whether you want to help by sending crash reports and typing logs. Nothing is sent unless you agree; **Not now** is fine too.
+6. **All set!** Try the keyboard right there.
+
+If these pages do not open, tap **Enable keyboard** at the top of the app and turn on the switch beside Typegrain, then go back, tap **Switch keyboard** and pick **Typegrain**. To see the pages again, open **Settings > About > Go through the first steps again**.
 
 **3. Tell us what you think**
 - In the app: **Settings > Help & feedback > Report a bug**, or **Post an idea**. No other account is needed, and the message goes only to the developer.
-- Or write to typegrainsw@gmail.com.
+- Or write to support@typegrain-sw.com.
 - Please do not send passwords or private texts. Google Play does not take public reviews for a test version.
 
 **4. Stay for 14 days**
@@ -30,7 +39,7 @@ Please stay in the test for at least 14 days in a row, use the keyboard as you n
 Google Play cannot take over your data by itself. Move it with a file:
 1. In the Typegrain you have, open **Settings > Backup and restore** and tap **Save to a file**. Check that the file is where you saved it, for example in Downloads.
 2. Install Typegrain from Google Play. If it will not install, uninstall the one you have, then try again.
-3. In the new one, open **Settings > Backup and restore > Restore from a file** and pick the file. Then turn the keyboard on (part 2). If two Typegrains are left, uninstall the old one.
+3. In the new one, first go through the first steps (part 2). Then open **Settings > Backup and restore > Restore from a file** and pick the file. The file replaces your settings, also what you chose in the first steps: check your languages afterwards. If two Typegrains are left, uninstall the old one.
 
 - **Moves:** settings, saved words, Never suggest words, recent emoji, and what the keyboard learned from your typing.
 - **Does not move:** clipboard history, your background photo, your own key sounds, AI models and translation packs, recent instructions in Fix & style. You also answer the questions about age and sending data again.
@@ -42,17 +51,26 @@ Google Play cannot take over your data by itself. Move it with a file:
 
 **1. Присоединитесь**
 1. Если на телефоне уже есть прежний Typegrain, сначала прочитайте часть 5.
-2. Откройте на телефоне `[TEST LINK]` под тем аккаунтом Google, который вы нам назвали, и нажмите кнопку, чтобы стать тестировщиком.
-3. Перейдите оттуда по ссылке в Google Play и установите Typegrain. Если страница ещё не открывается, попробуйте через несколько часов: Google нужно время.
+2. Откройте на телефоне [группу тестировщиков](https://groups.google.com/g/typegrain-testers) и вступите в неё. Нужен тот аккаунт Google, с которым на этом телефоне работает Google Play.
+3. Под тем же аккаунтом откройте [страницу теста](https://play.google.com/apps/testing/com.typegrain.keyboard) и нажмите кнопку, чтобы стать тестировщиком.
+4. Перейдите оттуда по ссылке в Google Play и установите Typegrain. Google Play не находит приложение? Проверьте, что в нём выбран тот же аккаунт, или попробуйте чуть позже: Google нужно время.
+
+Те же шаги есть на нашем сайте: <https://typegrain-sw.com/ru/beta/>.
 
 **2. Включите клавиатуру**
-1. Откройте Typegrain и нажмите **Включить клавиатуру**. В списке включите **Typegrain**. Android предупредит, что клавиатура может собирать вводимый текст: так он говорит о любой клавиатуре.
-2. Вернитесь, нажмите **Сменить клавиатуру** и выберите **Typegrain**.
-3. Свайп по пробелу переключает английский, русский и иврит.
+При первом запуске Typegrain показывает **Первые шаги**, несколько коротких страниц:
+1. Нажмите **Включить Typegrain**. Откроется список клавиатур Android. Нажмите на **переключатель** напротив Typegrain, а не на название: название только вернёт вас в приложение. Android предупредит, что клавиатура может собирать вводимый текст: так он говорит о любой клавиатуре.
+2. Вернувшись в приложение, нажмите **Выбрать Typegrain** и выберите **Typegrain**. Окно выбора может открыться и само. Затем нажмите **Далее**.
+3. **На каких языках вы пишете?** Включите нужные. Потом язык меняется, если провести пальцем по пробелу.
+4. На следующей странице поменяйте вид и звуки, если хочется, или просто нажмите **Далее**.
+5. Затем приложение спросит, хотите ли вы помочь и отправлять отчёты о сбоях и логи набора. Без вашего согласия ничего не отправляется; можно нажать и **Не сейчас**.
+6. **Всё готово!** Здесь же можно попробовать клавиатуру.
+
+Если эти страницы не открылись, нажмите вверху приложения **Включить клавиатуру** и включите переключатель напротив Typegrain, затем вернитесь, нажмите **Сменить клавиатуру** и выберите **Typegrain**. Увидеть страницы снова: **Настройки > О приложении > Пройти первые шаги ещё раз**.
 
 **3. Расскажите, что думаете**
 - В приложении: **Настройки > Помощь и отзывы > Сообщить об ошибке** или **Поделиться идеей**. Другой аккаунт не нужен, сообщение получит только разработчик.
-- Или напишите на typegrainsw@gmail.com.
+- Или напишите на support@typegrain-sw.com.
 - Пожалуйста, не присылайте пароли и личную переписку. Публичные отзывы на тестовую версию Google Play не принимает.
 
 **4. Оставайтесь 14 дней**
@@ -62,7 +80,7 @@ Google Play cannot take over your data by itself. Move it with a file:
 Сам Google Play ваши данные не перенесёт. Перенесите их файлом:
 1. В том Typegrain, который у вас стоит, откройте **Настройки > Резервная копия** и нажмите **Сохранить в файл**. Проверьте, что файл лежит там, куда вы его сохранили, например в «Загрузках».
 2. Установите Typegrain из Google Play. Если он не устанавливается, удалите прежний и попробуйте ещё раз.
-3. В новом откройте **Настройки > Резервная копия > Восстановить из файла** и выберите файл. Затем включите клавиатуру (часть 2). Если остались два Typegrain, удалите старый.
+3. В новом сначала пройдите первые шаги (часть 2). Затем откройте **Настройки > Резервная копия > Восстановить из файла** и выберите файл. Файл заменит ваши настройки, в том числе выбранное на первых шагах: потом проверьте языки. Если остались два Typegrain, удалите старый.
 
 - **Переносится:** настройки, сохранённые слова, список «Не предлагать», недавние эмодзи и то, чему клавиатура научилась на вашем наборе.
 - **Не переносится:** история буфера обмена, ваше фото на фоне, ваши звуки клавиш, ИИ-модели и языковые пакеты, недавние указания в «Стиле». На вопросы о возрасте и отправке данных нужно будет ответить снова.
@@ -76,17 +94,26 @@ Google Play cannot take over your data by itself. Move it with a file:
 
 **1. הצטרפות**
 1. אם כבר יש בטלפון Typegrain ישנה, קראו קודם את חלק 5.
-2. פתחו בטלפון את `[TEST LINK]` עם חשבון Google שמסרתם לנו, והקישו על הכפתור כדי להפוך לבודקים.
-3. המשיכו משם בקישור ל-Google Play והתקינו את Typegrain. אם הדף עוד לא נפתח, נסו שוב בעוד כמה שעות: ל-Google לוקח זמן.
+2. פתחו בטלפון את [קבוצת הבודקים](https://groups.google.com/g/typegrain-testers) והצטרפו אליה, עם חשבון Google שבו אתם משתמשים ב-Google Play בטלפון הזה.
+3. עם אותו חשבון, פתחו את [דף הבדיקה](https://play.google.com/apps/testing/com.typegrain.keyboard) והקישו על הכפתור כדי להפוך לבודקים.
+4. המשיכו משם בקישור ל-Google Play והתקינו את Typegrain. Google Play לא מוצאת את האפליקציה? בדקו שנבחר בה אותו חשבון, או נסו שוב קצת מאוחר יותר: ל-Google לוקח זמן.
+
+אותם צעדים נמצאים גם באתר שלנו: <https://typegrain-sw.com/he/beta/>.
 
 **2. הפעלה**
-1. פתחו את Typegrain והקישו על **הפעלת המקלדת**. ברשימה, הפעילו את **Typegrain**. אנדרואיד יזהיר שמקלדת יכולה לאסוף את מה שמקלידים: כך הוא אומר על כל מקלדת.
-2. חזרו, הקישו על **החלפת מקלדת** ובחרו ב-**Typegrain**.
-3. החלקה על מקש הרווח מחליפה בין אנגלית, רוסית ועברית.
+בפעם הראשונה שפותחים את Typegrain היא מציגה **צעדים ראשונים**, כמה דפים קצרים:
+1. הקישו על **הפעלת Typegrain**. רשימת המקלדות של אנדרואיד נפתחת. הקישו על **המתג** שליד Typegrain, לא על השם: השם רק מחזיר לאפליקציה. אנדרואיד יזהיר שמקלדת יכולה לאסוף את מה שמקלידים: כך הוא אומר על כל מקלדת.
+2. אחרי שחזרתם לאפליקציה, הקישו על **בחירת Typegrain** ובחרו ב-**Typegrain**. חלון הבחירה יכול להיפתח גם מעצמו. אחר כך הקישו על **הבא**.
+3. **באילו שפות אתם כותבים?** הפעילו את השפות שאתם צריכים. בהמשך, החלקה לאורך מקש הרווח מחליפה שפה.
+4. בדף הבא שנו את המראה ואת הצלילים אם תרצו, או פשוט הקישו על **הבא**.
+5. אחר כך האפליקציה שואלת אם תרצו לעזור ולשלוח דוחות קריסה ויומני הקלדה. שום דבר לא נשלח בלי הסכמתכם; אפשר גם להקיש על **לא עכשיו**.
+6. **הכול מוכן!** אפשר לנסות את המקלדת כבר שם.
+
+אם הדפים האלה לא נפתחו, הקישו בראש האפליקציה על **הפעלת המקלדת** והפעילו את המתג שליד Typegrain, ואז חזרו, הקישו על **החלפת מקלדת** ובחרו ב-**Typegrain**. כדי לראות את הדפים שוב: **הגדרות > אודות > לעבור שוב על הצעדים הראשונים**.
 
 **3. ספרו לנו מה דעתכם**
 - באפליקציה: **הגדרות > עזרה ומשוב > דיווח על באג**, או **שיתוף רעיון**. לא צריך חשבון נוסף, וההודעה מגיעה רק למפתח.
-- אפשר גם לכתוב אל typegrainsw@gmail.com.
+- אפשר גם לכתוב אל support@typegrain-sw.com.
 - אל תשלחו סיסמאות או טקסטים פרטיים. Google Play לא מקבלת ביקורות פומביות על גרסת בדיקה.
 
 **4. נשארים 14 ימים**
@@ -96,7 +123,7 @@ Google Play cannot take over your data by itself. Move it with a file:
 לא ניתן להעביר את הנתונים דרך Google Play. מעבירים אותם בקובץ:
 1. ב-Typegrain שיש לכם, פתחו **הגדרות > גיבוי ושחזור** והקישו על **שמירה בקובץ**. ודאו שהקובץ נמצא במקום ששמרתם בו, למשל בתיקיית ההורדות.
 2. התקינו את Typegrain מ-Google Play. אם ההתקנה נכשלת, הסירו את הישנה ונסו שוב.
-3. בחדשה, פתחו **הגדרות > גיבוי ושחזור > שחזור מקובץ** ובחרו את הקובץ. אחר כך הפעילו את המקלדת (חלק 2). אם נשארו שתי Typegrain, הסירו את הישנה.
+3. בחדשה, עברו קודם על הצעדים הראשונים (חלק 2). אחר כך פתחו **הגדרות > גיבוי ושחזור > שחזור מקובץ** ובחרו את הקובץ. הקובץ מחליף את ההגדרות שלכם, גם את מה שבחרתם בצעדים הראשונים: בדקו אחר כך את השפות. אם נשארו שתי Typegrain, הסירו את הישנה.
 
 - **עובר:** ההגדרות, המילים השמורות, הרשימה "לעולם לא להציע", האימוג'י האחרונים ומה שהמקלדת למדה מההקלדה שלכם.
 - **לא עובר:** היסטוריית לוח ההעתקה, תמונת הרקע שלכם, צלילי המקשים שלכם, מודלי AI וחבילות תרגום, וההוראות האחרונות בכלי "סגנון". על השאלות בנוגע לגיל ולשליחת נתונים עונים מחדש.
@@ -113,7 +140,7 @@ What part 5 rests on:
 | GitHub release 0.1.0-beta.1 or beta.2 | Old id, old key | Installs beside it | **Not possible today:** both are older than Backup and restore (#58). The bridge release (#456) installs over them and brings that page. Then the file works. |
 | Test build of the old id | Old id, test key | Installs beside it | The file |
 | Test build of the new id | New id, test key | Cannot install over it: another key signed it. The old one must be uninstalled first, which deletes its data. | The file, saved **before** uninstalling |
-| GitHub release of the new id | New id, our release key, the same as Play's (#454) | Should update it and keep everything, when Play's version code is higher | Nothing to do. **None exists yet (2026-12-22), so nobody has tried it.** |
+| GitHub release of the new id | New id, our release key, the same as Play's (#454) | Should update it and keep everything, when Play's version code is higher | Nothing to do. These releases exist since 0.2.2 (27 December 2026), but an update of one by Google Play has not been tried as far as this page knows. |
 
 - **Move now does not reach a Play install.** The Play build has no `MoveInActivity` (it is in `app/src/full` only), so the bridge's hand-over to it fails and deletes its copy (`AppMove.kt`). Friends who should end up on Play use the file, or tap **Move now** before they install from Play, get the GitHub release of the new id, and let Play update that one.
 - **Publish the bridge before inviting friends on beta.1 and beta.2**, or tell them that their words cannot come along.
