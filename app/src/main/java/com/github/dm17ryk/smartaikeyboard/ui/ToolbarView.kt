@@ -156,6 +156,8 @@ class ToolbarView(context: Context) : LinearLayout(context) {
                     meantOther -> Unit
                     asMic -> onVoice?.let { open -> feedback(it); open() }
                     canUndo -> { feedback(it); undoneAt = SystemClock.uptimeMillis(); onUndo() }
+                    // One more of the quick row, on the greyed Undo: the row goes on, also for a screen reader's clicks.
+                    undoneAt != NEVER -> undoneAt = SystemClock.uptimeMillis()
                 }
             }
         }
@@ -175,11 +177,13 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         /**
          * Undo or the microphone. A tap too many in a quick row of Undo must not start to listen: the microphone comes
          * [MIC_AFTER_UNDO_MS] after the last one, and the greyed Undo stands there until then. Nothing changes under a
-         * finger that is down.
+         * finger that is down. While voice typing is open the microphone stays, whatever was written: the second tap on
+         * it closes the panel, and must not take back what was said.
          */
         fun chooseFace() {
             removeCallbacks(settle)
-            val wants = onVoice != null && !canUndo && !canRedo
+            val nothingToUndo = !canUndo && !canRedo
+            val wants = onVoice != null && (nothingToUndo || showsMic && active == Tool.VOICE)
             if (wants == showsMic || touchedMic != null) return
             val wait = if (wants && undoneAt != NEVER) undoneAt + MIC_AFTER_UNDO_MS - SystemClock.uptimeMillis() else 0L
             if (wait > 0) {

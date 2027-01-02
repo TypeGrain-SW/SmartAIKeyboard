@@ -629,6 +629,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         // Drawn as the keyboard shows it: the chosen theme after the light or dark mode (#46).
         val shown = StylePrefs.shown(this, style)
         previewKeyboard.style = shown
+        previewKeyboard.previewsVoice = true
         // Here the app being typed in is this one: its own icon shows what "the app's color" does.
         previewKeyboard.appColor = if (style.lighting.usesAppColor) appIconColors.of(packageName) else null
         preview.setBackgroundColor(shown.theme.deck)

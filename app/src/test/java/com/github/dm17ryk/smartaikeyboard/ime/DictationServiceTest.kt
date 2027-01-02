@@ -424,6 +424,26 @@ class DictationServiceTest {
         idle()
     }
 
+    /** Typed by voice in an empty field: the button that opened the panel closes it, and the phrase stays (#1281). */
+    @Test
+    fun `a second tap on the microphone above the keys closes the panel and keeps what was said`() {
+        val button = keyboard.toolbar.undoButton
+        pause(1000)
+        button.performClick()
+        speech.questions.last()(SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US"))))
+        phone.listener.onReady()
+        idle()
+        say("One two.")
+        val said = field.text.toString()
+        assertTrue(said, "One two." in said)
+        assertEquals(app.getString(R.string.tool_voice), button.contentDescription)
+        button.performClick()
+        pause(1000)
+        assertTrue("the panel", panel() == null)
+        assertEquals(said, field.text.toString())
+        assertEquals(app.getString(R.string.toolbar_undo_desc), button.contentDescription)
+    }
+
     private fun views(root: View?): List<View> = root?.let { descendants(it).toList() }.orEmpty()
 
     private fun panel(): VoicePanelView? = views(field("inputRoot") as View?).filterIsInstance<VoicePanelView>().firstOrNull()

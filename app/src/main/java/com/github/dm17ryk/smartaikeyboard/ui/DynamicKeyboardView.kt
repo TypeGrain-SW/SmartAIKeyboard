@@ -166,12 +166,20 @@ class DynamicKeyboardView(
             showVoiceMark()
         }
 
-    /** The microphone in the comma's corner (#1281), on the page shown; null where the look has no marks. */
-    private var voiceMark: View? = null
+    /** The settings' preview shows the comma's microphone as an ordinary field does (#1281), though nothing listens there. */
+    var previewsVoice = false
 
-    /** The mark is there only while the key's menu has the microphone; the key keeps its layout. */
+    /** The microphone in the comma's corner (#1281), on the page shown, and how its key is laid out anew; null where the look has no marks. */
+    private var voiceMark: Pair<View, () -> Unit>? = null
+
+    private val voiceMarkVisibility get() = if (onVoice != null || previewsVoice) View.VISIBLE else View.INVISIBLE
+
+    /** The mark is there only while the key's menu has the microphone; without it the comma is as if it never had one. */
     private fun showVoiceMark() {
-        voiceMark?.visibility = if (onVoice != null) View.VISIBLE else View.INVISIBLE
+        val (mark, layOut) = voiceMark ?: return
+        if (mark.visibility == voiceMarkVisibility) return
+        mark.visibility = voiceMarkVisibility
+        layOut()
     }
 
     /** The page shown: its layout's name, else its label; what [LongPressOrder] counts picks under. */
@@ -1364,10 +1372,7 @@ class DynamicKeyboardView(
             }
         } ?: tvAlt
         corner?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        if (voice) {
-            voiceMark = corner.takeIf { it is ImageView }
-            showVoiceMark()
-        }
+        if (voice && corner is ImageView) corner.visibility = voiceMarkVisibility
         // The theme's own legend: the animator lights it and applies the backlight last (#161). The corner
         // symbol follows the reflections as much of them as reaches where it sits, so it stays readable too.
         val onHint: ((Int) -> Unit)? = when (corner) {
@@ -1437,22 +1442,33 @@ class DynamicKeyboardView(
             // A gem skin's stone sets a plate under it there, its sparkle clear of it (#611).
             fun place(l: Int, t: Int, r: Int, b: Int) {
                 if (cell.width <= 0) return
+                // A hidden mark has no plate.
+                if (view.visibility != View.VISIBLE) return cap.hintAt(cell.width, cell.height, 0f, 0f, 0f, 0f)
                 // A large key's hint may sit higher than laid out (#669).
                 val up = hintRaise[view] ?: 0f
                 cap.washShares(cell.width, cell.height, l.toFloat(), t - up, r.toFloat(), b - up, hintShare)
                 cap.hintAt(cell.width, cell.height, l.toFloat(), t - up, r.toFloat(), b - up)
             }
             view.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> place(l, t, r, b) }
-            if (large != null) placeHint[view] = { place(view.left, view.top, view.right, view.bottom) }
+            if (large != null || voice) placeHint[view] = { place(view.left, view.top, view.right, view.bottom) }
         }
         // Keep the corner on the face of the keycap, whatever the key's shape and width, the label clear of
         // it (#266) and, on every key, inside the key (#386): a big keyboard's letters grow only that far.
+        fun layOutLegends(w: Int, h: Int) {
+            corner?.let { placeInCorner(it, cap, w, h, fit) }
+            measureLegends(fit, cap, w, h)
+            if (mark) lowerMark(fit, cap, w, h)
+            fitLegends()
+        }
         cell.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
-            if (r - l != or - ol || b - t != ob - ot) {
-                corner?.let { placeInCorner(it, cap, r - l, b - t, fit) }
-                measureLegends(fit, cap, r - l, b - t)
-                if (mark) lowerMark(fit, cap, r - l, b - t)
-                fitLegends()
+            if (r - l != or - ol || b - t != ob - ot) layOutLegends(r - l, b - t)
+        }
+        if (voice) voiceMark = (corner as? ImageView)?.let { icon ->
+            icon to {
+                if (cell.width > 0 && cell.height > 0) {
+                    layOutLegends(cell.width, cell.height)
+                    placeHint[icon]?.invoke()
+                }
             }
         }
 
@@ -3028,7 +3044,9 @@ class DynamicKeyboardView(
      * their hints on a round face, or by a Large keys page's letters, the marks were a third of a normal key's.
      */
     private fun markShare(legend: KeyLegend, share: Float): Float {
-        val own = legend.fit?.let { LegendFit.keyShare(it, LegendFit.labelFloor(systemFontScale), shifted()) } ?: return share
+        // The comma's microphone (#1281) gives way first: the comma is as large as without it.
+        val floor = if (legend.corner != null && legend.corner === voiceMark?.first) 1f else LegendFit.labelFloor(systemFontScale)
+        val own = legend.fit?.let { LegendFit.keyShare(it, floor, shifted()) } ?: return share
         return maxOf(share, minOf(own, normalLetterPx() / legend.fullPx))
     }
 

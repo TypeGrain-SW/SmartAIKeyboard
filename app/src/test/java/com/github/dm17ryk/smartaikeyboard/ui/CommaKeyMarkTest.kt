@@ -2,6 +2,8 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.app.Activity
 import android.content.Context
+import android.content.Intent
+import android.graphics.RectF
 import android.view.View
 import android.view.View.MeasureSpec
 import android.view.ViewGroup
@@ -18,7 +20,11 @@ import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
+import com.github.dm17ryk.smartaikeyboard.settings.SettingsPage
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
+import com.github.dm17ryk.smartaikeyboard.ui.theme.KeycapDrawable
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.Skins
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /**
@@ -76,6 +83,65 @@ class CommaKeyMarkTest {
             }
             assertFalse("$shape: marks are off", commaCell(spec, style.copy(showHints = false), symbolPage = false).marked())
         }
+    }
+
+    private fun View.comma() = all().filterIsInstance<TextView>().first { it.text.toString() == "," }
+
+    @Test
+    fun `without the mark the comma is as a key that never had one`() {
+        // At the height where the comma gives way to its mark.
+        val spec = KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId)
+        for (shape in KeyShape.entries) {
+            val style = KeyboardStyle(shape = shape, heightPct = 70)
+            val never = commaCell(spec, style, symbolPage = false, voice = false).comma()
+            val cell = commaCell(spec, style, symbolPage = false)
+            keyboard.onVoice = null
+            idle()
+            assertEquals("$shape: size", never.textSize, cell.comma().textSize, 0.01f)
+            assertEquals("$shape: place", never.translationY, cell.comma().translationY, 0.01f)
+        }
+    }
+
+    @Test
+    fun `in a short split screen with large letters the mark gives way, not the comma`() {
+        RuntimeEnvironment.setQualifiers("+w411dp-h400dp")
+        val spec = KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId)
+        for (font in listOf(1f, 1.3f, 2f)) {
+            RuntimeEnvironment.setFontScale(font)
+            val never = commaCell(spec, KeyboardStyle(), symbolPage = false, voice = false).comma()
+            val cell = commaCell(spec, KeyboardStyle(), symbolPage = false)
+            assertTrue("$font", cell.marked())
+            assertEquals("$font: size", never.textSize, cell.comma().textSize, 0.01f)
+            assertTrue("$font: the mark can be seen", cell.mark()!!.scaleX >= 0.5f)
+        }
+    }
+
+    @Test
+    fun `a gem skin's plate goes with the mark`() {
+        val spec = KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId)
+        val skin = Skins.ALL.first { it.id == "crystal_rose" }
+        val cell = commaCell(spec, KeyboardStyle().withSkin(skin), symbolPage = false)
+        fun plate(): RectF {
+            fun Any.get(name: String): Any = generateSequence<Class<*>>(javaClass) { it.superclass }
+                .firstNotNullOf { c -> c.declaredFields.firstOrNull { it.name == name } }.apply { isAccessible = true }.get(this)!!
+            val cap = cell.all().firstNotNullOf { it.background as? KeycapDrawable }
+            return cap.get("skinCap").get("extras").get("gems").get("hint") as RectF
+        }
+        assertFalse("a plate under the mark", plate().isEmpty)
+        keyboard.onVoice = null
+        assertTrue("an empty plate", plate().isEmpty)
+        keyboard.onVoice = { }
+        assertFalse("the plate is back", plate().isEmpty)
+    }
+
+    @Test
+    fun `the settings' preview shows the mark`() {
+        val page = Robolectric.buildActivity(SettingsActivity::class.java, Intent(context, SettingsActivity::class.java)
+            .putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.KEYS.name)).setup().get()
+        idle()
+        val preview = SettingsActivity::class.java.getDeclaredMethod("getPreviewKeyboard").apply { isAccessible = true }.invoke(page) as DynamicKeyboardView
+        val mark = DynamicKeyboardView::class.java.getDeclaredField("voiceMark").apply { isAccessible = true }.get(preview) as Pair<*, *>
+        assertEquals(View.VISIBLE, (mark.first as View).visibility)
     }
 
     @Test

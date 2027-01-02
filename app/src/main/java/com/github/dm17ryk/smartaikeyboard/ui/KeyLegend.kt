@@ -19,7 +19,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.letters.StyledLegendView
  */
 internal class KeyLegend(
     val main: TextView,
-    val corner: View?,
+    private val cornerView: View?,
     val forms: List<String>,
     val hintForms: List<String>,
     val fullPx: Float,
@@ -46,6 +46,9 @@ internal class KeyLegend(
      */
     var maxHintPerLabelPx: Float = Float.MAX_VALUE,
 ) {
+    /** The hint or icon; null while it is hidden (the comma's microphone, #1281): it then takes no room from the label. */
+    val corner: View? get() = cornerView?.takeIf { it.visibility == View.VISIBLE }
+
     /**
      * The hint's least size, px, per px of the label's, and its least size in px whatever the label's, so it stays
      * readable (#768); the label gives way to it down to [letterFloorPx]. Set before [measure], as [maxHintPerLabelPx].
@@ -226,6 +229,7 @@ internal class KeyLegend(
         }
         // Where the hint's letters are, at full size, in each of its forms: it is as wide as its text, drawn from its
         // left edge; an icon of a fixed size, the whole of it.
+        val corner = corner
         val lp = corner?.layoutParams as? FrameLayout.LayoutParams
         val middle = lp != null && lp.gravity and Gravity.HORIZONTAL_GRAVITY_MASK == Gravity.CENTER_HORIZONTAL
         val hintBox: Pair<Float, Float>? = when {

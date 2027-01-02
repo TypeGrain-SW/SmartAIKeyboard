@@ -9,6 +9,7 @@ import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ime.Tool
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Themes
 import org.junit.Assert.assertEquals
@@ -110,6 +111,38 @@ class BarMicTest {
         assertEquals(noUndo, name())
         pass(ToolbarView.MIC_AFTER_UNDO_MS)
         assertEquals(mic, name())
+    }
+
+    @Test
+    fun `a screen reader's clicks too many on Undo never listen`() {
+        bar.setUndoRedo(canUndo = true, canRedo = false)
+        pass(1000)
+        bar.onUndo = { undone++; bar.setUndoRedo(canUndo = false, canRedo = false) }
+        repeat(5) {
+            button.performClick()
+            pass(1000)
+        }
+        assertEquals(1, undone)
+        assertEquals(0, listened)
+        pass(ToolbarView.MIC_AFTER_UNDO_MS)
+        assertEquals(mic, name())
+    }
+
+    @Test
+    fun `while voice typing is open it stays the microphone, whatever was written`() {
+        bar.onVoice = { listened++; bar.setActive(if (listened % 2 == 1) Tool.VOICE else null, toolsPanelOpen = false) }
+        tap()
+        bar.setUndoRedo(canUndo = true, canRedo = false)
+        pass(3000)
+        assertEquals(mic, name())
+        tap() // closes the panel
+        assertEquals(2, listened)
+        assertEquals(undo, name())
+        tap() // a double tap's second half
+        assertEquals("what was said stays", 0, undone)
+        // Opened in the middle of a text, where Undo stands: Undo stays.
+        bar.setActive(Tool.VOICE, toolsPanelOpen = false)
+        assertEquals(undo, name())
     }
 
     @Test

@@ -31,6 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 
 /**
@@ -100,6 +101,8 @@ class LongPasteServiceTest {
         pause()
         paste(long(5_000))
         val undo = descendants(keyboard.toolbar).single { it.contentDescription == service.getString(R.string.toolbar_undo_desc) }
+        // A finger's time: a tap sooner was meant for the microphone that stood there (#1281).
+        ShadowSystemClock.advanceBy(Duration.ofMillis(300))
         undo.performClick()
         idle()
         report()
