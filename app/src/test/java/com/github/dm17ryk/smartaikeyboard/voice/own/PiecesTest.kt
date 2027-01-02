@@ -62,6 +62,33 @@ class PiecesTest {
     }
 
     @Test
+    fun `a soft word is no pause`() {
+        hear(30, 0.9f)
+        hear(2 * Pieces.PAUSE, 0.2f)
+        hear(30, 0.9f)
+        assertTrue(found.isEmpty())
+    }
+
+    @Test
+    fun `the detector gets a quiet room as a quiet room`() {
+        var loudest = 0f
+        val pieces = Pieces(
+            object : SpeechDetector {
+                override fun speech(window: FloatArray): Float {
+                    loudest = maxOf(loudest, Level.peak(window))
+                    return 0f
+                }
+
+                override fun reset() = Unit
+            },
+            began = {},
+            piece = {},
+        )
+        repeat(100) { pieces.add(FloatArray(SpeechDetector.WINDOW) { if (it % 2 == 0) 0.004f else -0.004f }) }
+        assertEquals("made louder, or too loud, the speech after it would be missed (#1293)", 0.01f, loudest, 0.0005f)
+    }
+
+    @Test
     fun `sound after a pause does not belong to two pieces`() {
         hear(30, 0.9f)
         hear(Pieces.PAUSE, 0.1f)

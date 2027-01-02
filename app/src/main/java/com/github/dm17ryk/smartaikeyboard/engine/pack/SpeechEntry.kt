@@ -42,7 +42,7 @@ data class SpeechEntry(
             val rest = names - LICENSE_FILE
             if (LICENSE_FILE !in names) return false
             return when (this) {
-                NEMO_TRANSDUCER -> rest == setOf("encoder.int8.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt", "silero_vad.int8.onnx")
+                NEMO_TRANSDUCER -> rest == setOf("encoder.int8.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt", "silero_vad.onnx")
                 TINYASR -> rest.size == 2 && "silero_vad.onnx" in rest && rest.count { TINY_FILE.matches(it) } == 1
             }
         }

@@ -48,11 +48,7 @@ private class SherpaPauseModel(model: OwnModel.Parts.Sherpa) : PauseModel {
         ),
     )
 
-    override val detector = object : SpeechDetector {
-        override fun speech(window: FloatArray) = vad.compute(window)
-
-        override fun reset() = vad.reset()
-    }
+    override val detector = SileroDetector(vad::compute, vad::reset)
 
     /** It hears by itself which of its languages it is, and takes no words. */
     override fun recognize(samples: FloatArray, language: String, hints: Hints): String {

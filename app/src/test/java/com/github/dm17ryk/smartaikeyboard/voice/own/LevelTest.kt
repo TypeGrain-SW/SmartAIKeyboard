@@ -41,6 +41,15 @@ class LevelTest {
     }
 
     @Test
+    fun `sound below the quietest is made louder no further`() {
+        val level = RunningLevel(quietest = 0.2f)
+        assertEquals("2.5 times", 0.01f, Level.peak(level.next(Sound.speech(100, 0.004f))), 0.0005f)
+        assertEquals(0.25f, Level.peak(level.next(Sound.speech(100, 0.1f))), 0.001f)
+        level.next(Sound.speech(100, 0.8f))
+        assertEquals(Level.TARGET, Level.peak(level.next(Sound.speech(100, 0.8f))), 0.001f)
+    }
+
+    @Test
     fun `blocks keep every sample in order`() {
         val blocks = Blocks(512)
         val out = mutableListOf<Float>()
