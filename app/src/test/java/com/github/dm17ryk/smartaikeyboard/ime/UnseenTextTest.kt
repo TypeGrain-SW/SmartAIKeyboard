@@ -236,10 +236,12 @@ class UnseenTextTest {
     }
 
     @Test
-    fun `only two texts that were read make it another field`() {
-        val one = VoiceSpot("one", "", "")
-        assertFalse(VoiceSpot.differ(null, one) || VoiceSpot.differ(one, null) || VoiceSpot.differ(one, one.copy()))
-        assertTrue(VoiceSpot.differ(one, VoiceSpot("two", "", "")))
+    fun `a word left without an event is typed, one made from a pasted word is not`() {
+        unseen.fieldStarted(watches = true) { false }
+        unseen.typed("world", began = null)
+        unseen.typed("secrets", began = "secret")
+        unseen.typed("worlds", began = "world")
+        assertEquals("world worlds ******* ******", unseen.text("world worlds secrets secret", "", null))
     }
 
     private companion object {

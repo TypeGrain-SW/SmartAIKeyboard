@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
+import android.os.Handler
 import android.view.inputmethod.InputConnection
 
 /** What a field holds around the cursor, as voice typing looks at it (#947). */
@@ -16,92 +17,183 @@ internal data class VoiceSpot(val before: String, val selected: String, val afte
             return from + selected + to
         }
 
-    private val isWhole get() = before.length < CursorText.BEFORE_WINDOW && after.length < CursorText.AFTER_WINDOW
+    val text: String get() = before + selected + after
 
-    /** [other] may be the same text with the cursor elsewhere: of a long one, whose ends are not read, a part of both is the same. */
-    fun isTextOf(other: VoiceSpot): Boolean {
-        val one = before + selected + after
-        val two = other.before + other.selected + other.after
-        if (one == two || isWhole && other.isWhole) return one == two
-        val shorter = minOf(one.length, two.length)
-        if (shorter >= MIN_SHARED && (one in two || two in one)) return true
-        return (MIN_SHARED..shorter).any { one.endsWith(two.take(it)) || two.endsWith(one.take(it)) }
-    }
+    /** It was read to both ends of the field, [isWide] as it was read. */
+    fun isWhole(isWide: Boolean = false) = before.length < beforeMax(isWide) && after.length < afterMax(isWide)
+
+    /** As it is read when not wide. */
+    fun near() = VoiceSpot(before.takeLast(CursorText.BEFORE_WINDOW), selected, after.take(CursorText.AFTER_WINDOW))
 
     companion object {
-        /** So many letters in a row are the same by no chance. */
-        private const val MIN_SHARED = 32
+        private fun beforeMax(isWide: Boolean) = if (isWide) EditHistory.MAX_CHARS else CursorText.BEFORE_WINDOW
+        private fun afterMax(isWide: Boolean) = if (isWide) EditHistory.MAX_CHARS else CursorText.AFTER_WINDOW
 
-        /** Null when the editor did not tell all of it; [refusing]: its reads are refused now ([ReadLimit]), so null is no answer. */
-        fun read(ic: InputConnection, refusing: () -> Boolean): VoiceSpot? {
-            val before = ic.getTextBeforeCursor(CursorText.BEFORE_WINDOW, 0) ?: return null
+        /**
+         * Null when the editor did not tell all of it; [refusing]: its reads are refused now ([ReadLimit]), so null is no answer.
+         * [isWide]: nearly any text to its ends.
+         */
+        fun read(ic: InputConnection, isWide: Boolean = false, refusing: () -> Boolean): VoiceSpot? {
+            val before = ic.getTextBeforeCursor(beforeMax(isWide), 0) ?: return null
             val selected = ic.getSelectedText(0) ?: if (refusing()) return null else ""
-            val after = ic.getTextAfterCursor(CursorText.AFTER_WINDOW, 0) ?: if (refusing()) return null else ""
+            val after = ic.getTextAfterCursor(afterMax(isWide), 0) ?: if (refusing()) return null else ""
             return VoiceSpot(before.toString(), selected.toString(), after.toString())
         }
-
-        /** Two texts that are known, and not the same: one that was not read says nothing. */
-        fun differ(was: VoiceSpot?, now: VoiceSpot?): Boolean = was != null && now != null && was != now
     }
 }
 
 /**
- * The place voice typing writes to, [read] again when the field restarts, to tell another field that looks the same (#53). When the
- * text cannot be read just then, that look is [owed]: it is made at the next report or before the next words go in.
+ * The place voice typing writes to, to tell another field that looks the same (#53). Each restart of the field owes a [look]; when
+ * the text cannot be read just then, it is made at the next report or before the next words go in. [read]: the text around the
+ * cursor, or nearly all of it; null when it is not told, for now only while [refusing].
  */
-internal class VoicePlace(private val read: () -> VoiceSpot?) {
-    /** What the field held when voice typing began, after it last wrote, or when the cursor was last reported. */
-    var at: VoiceSpot? = null
-        private set
+internal class VoicePlace(private val refusing: () -> Boolean, private val read: (isWide: Boolean) -> VoiceSpot?) {
+    enum class Look(val mayWrite: Boolean) {
+        SAME(true),
+        ANOTHER(false),
 
-    var owed = false
-        private set
+        /** Nothing tells them apart: an editor that gives no text, or a text too long to read, the cursor moved far in it. */
+        CANNOT_TELL(true),
 
-    /** The cursor may be elsewhere than in [at]: a report or a restart came whose text was not read. */
-    private var hasMoved = false
+        /** Not read now; it may be soon. */
+        NOT_READ(false),
+    }
+
+    /** [text] is in the field, all there is when [isWhole]. [spot]: just so around the cursor; null when that may have moved, or was not read. */
+    private class Known(val spot: VoiceSpot?, val text: String, val isWhole: Boolean) {
+        fun moved() = Known(null, text, isWhole)
+
+        fun isIn(now: VoiceSpot): Look = when {
+            spot != null -> if (spot == now) Look.SAME else Look.ANOTHER
+            isWhole -> if (text == now.text) Look.SAME else Look.ANOTHER
+            text in now.text -> Look.SAME
+            now.isWhole(isWide = true) -> Look.ANOTHER
+            else -> Look.CANNOT_TELL
+        }
+    }
+
+    /** What the field held when voice typing began, after it last wrote, or when the cursor was last reported; null when that was never read. */
+    private var known: Known? = null
+
+    /** The editor told its text since voice typing began. */
+    private var hasRead = false
+    private var isOwed = false
+
+    /** What is around the cursor, when that is known. */
+    val at: VoiceSpot? get() = known?.spot
 
     /** Voice typing listens, maybe again. */
     fun began() {
-        if (!owed) wrote()
+        if (!isOwed) reread()
     }
 
-    /** What is there now is its own. */
-    fun wrote() = know(read())
-
-    fun ended() = know(null)
-
-    /** The field restarted; true when it is another one. */
-    fun restarted(): Boolean {
-        owed = at != null
-        return isAnother()
+    /** It put [text] in at the cursor: known also when it cannot be read back. */
+    fun wrote(text: String) {
+        val was = known?.spot
+        known = if (was != null) Known(null, was.before + text + was.after, was.isWhole()) else Known(null, text, isWhole = false)
+        reread()
     }
 
-    /** The cursor was reported; true when a look that was [owed] finds another field. */
-    fun reported(): Boolean {
-        if (owed) return isAnother()
-        val now = read()
-        if (now != null || at == null) know(now) else hasMoved = true
-        return false
+    fun ended() {
+        known = null
+        hasRead = false
+        isOwed = false
     }
 
-    /** Whether words may go in now: not while it is not known that this is their field. */
-    fun mayWrite(): Boolean = !owed || !isAnother() && !owed
+    /** The field restarted. */
+    fun restarted(): Look {
+        isOwed = true
+        return look()
+    }
 
-    private fun isAnother(): Boolean {
-        val was = at ?: return false
-        val now = read()
+    /** The cursor was reported. */
+    fun reported(): Look {
+        if (isOwed) return look()
+        reread()
+        return Look.SAME
+    }
+
+    /** Whether it is still the field written to. */
+    fun look(): Look {
+        if (!isOwed) return Look.SAME
+        val was = known
+        val now = read(was != null && was.spot == null)
         if (now == null) {
-            hasMoved = true
-            return false
+            known = was?.moved()
+            return if (hasRead || refusing()) Look.NOT_READ else Look.CANNOT_TELL
         }
-        val isAnother = if (hasMoved) !was.isTextOf(now) else VoiceSpot.differ(was, now)
-        know(now)
-        return isAnother
+        know(now.near())
+        return was?.isIn(now) ?: Look.CANNOT_TELL
     }
 
-    private fun know(spot: VoiceSpot?) {
-        at = spot
-        owed = false
-        hasMoved = false
+    private fun reread() {
+        val now = read(false)
+        if (now != null) know(now) else known = known?.moved()
+    }
+
+    private fun know(spot: VoiceSpot) {
+        known = Known(spot, spot.text, spot.isWhole())
+        hasRead = true
+        isOwed = false
+    }
+}
+
+/**
+ * Dictated sentences on their way into the field. While its text cannot be read, as in the keyboard's own pause after slow reads
+ * ([ReadLimit]), nobody knows whether it is still the same field: they wait for that, a few seconds at most. [write] tells whether
+ * one went in, null for "not yet"; [lost]: those that waited go nowhere; [done]: all are in.
+ */
+internal class VoiceWords(private val handler: Handler, private val write: (String) -> Boolean?, private val lost: () -> Unit, private val done: () -> Unit) {
+    private val waiting = ArrayDeque<String>()
+    private var tries = 0
+    private val next = Runnable { writeWaiting() }
+
+    val isEmpty: Boolean get() = waiting.isEmpty()
+
+    /** False when [text] may not go in. */
+    fun put(text: String): Boolean {
+        if (isEmpty) {
+            write(text)?.let { return it }
+            tries = 0
+            handler.postDelayed(next, STEP_MS)
+        }
+        waiting += text
+        return true
+    }
+
+    /** The text may have been read meanwhile. */
+    fun soon() {
+        if (isEmpty) return
+        handler.removeCallbacks(next)
+        handler.post(next)
+    }
+
+    /** True when some waited. */
+    fun drop(): Boolean {
+        handler.removeCallbacks(next)
+        return !isEmpty.also { waiting.clear() }
+    }
+
+    private fun writeWaiting() {
+        while (!isEmpty) {
+            val isIn = write(waiting.first())
+            if (isIn == null && ++tries < MAX_TRIES) {
+                handler.postDelayed(next, STEP_MS)
+                return
+            }
+            if (isIn != true) {
+                drop()
+                return lost()
+            }
+            waiting.removeFirst()
+        }
+        done()
+    }
+
+    companion object {
+        const val STEP_MS = 500L
+
+        /** Longer than the longest pause ([ReadLimit.MAX_PAUSE_MS]). */
+        const val MAX_TRIES = 10
     }
 }

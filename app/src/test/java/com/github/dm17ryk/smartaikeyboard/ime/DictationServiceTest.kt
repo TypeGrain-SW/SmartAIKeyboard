@@ -685,6 +685,8 @@ class DictationServiceTest {
             isSilent = !isRead
             phone.listener.onFinal("Two.")
             idle()
+            // It waits for the text, but not for ever.
+            if (!isRead) pause(VoiceWords.STEP_MS * VoiceWords.MAX_TRIES)
             isSilent = false
             assertEquals("read: $isRead", "Other", text())
             assertEquals(VoiceTyping.State.Off, voice().state)
@@ -692,6 +694,101 @@ class DictationServiceTest {
             pause(5000)
             closePanelIfOpen()
         }
+    }
+
+    /** An app so slow that what was written cannot be read back, nor, in the second case, anything before it. */
+    @Test
+    fun `words written but not read back are known, and the next ones go into no other field`() {
+        for ((id, isBegunUnread) in listOf(8 to false, 9 to true)) for (isOther in listOf(true, false)) {
+            open(TEXT, id)
+            pauseReads(if (isBegunUnread) 60_000 else 0)
+            dictate()
+            silentOnceWritten = true
+            phone.listener.onFinal("One.")
+            pause(100)
+            phone.listener.onReady()
+            silentOnceWritten = false
+            val case = "begun unread: $isBegunUnread, other: $isOther"
+            assertEquals(case, "One.", text().trim())
+            if (isOther) moveToAlike("Other", id) else open(TEXT, id, restarting = true)
+            assertGoesOn()
+            isSilent = false
+            pauseReads(0)
+            phone.listener.onFinal("Two.")
+            idle()
+            assertEquals(case, if (isOther) "Other" else "One. Two.", text().trim())
+            assertEquals(case, isOther, saysMissing())
+            if (isOther) assertEquals(case, VoiceTyping.State.Off, voice().state) else voice().cancel()
+            pause(5000)
+            closePanelIfOpen()
+        }
+    }
+
+    /** The keyboard's own pause after slow reads, for [ms] from now. */
+    private fun pauseReads(ms: Long) {
+        ReadLimit::class.java.getDeclaredField("pausedUntil").apply { isAccessible = true }
+            .setLong(field("readLimit"), if (ms == 0L) 0L else android.os.SystemClock.uptimeMillis() + ms)
+        ReadLimit::class.java.getDeclaredField("pauseLong").apply { isAccessible = true }.setBoolean(field("readLimit"), ms != 0L)
+    }
+
+    @Test
+    fun `sentences wait for the end of the keyboard's read pause, and go in in order when the field is the same`() {
+        for ((id, isStopped) in listOf(8 to false, 9 to true)) for (isOther in listOf(false, true)) {
+            open(TEXT, id)
+            dictate()
+            words("One.")
+            phone.listener.onReady()
+            pauseReads(4000)
+            if (isOther) moveToAlike("Other", id) else open(TEXT, id, restarting = true)
+            val case = "stopped: $isStopped, other: $isOther"
+            phone.listener.onFinal("Two.")
+            idle()
+            phone.listener.onReady()
+            if (isStopped) voice().stop() else assertGoesOn()
+            phone.listener.onFinal("Three.")
+            idle()
+            assertEquals(case, if (isOther) "Other" else "One.", text())
+            assertFalse(case, saysMissing())
+            pause(4600)
+            assertEquals(case, if (isOther) "Other" else "One. Two. Three.", text())
+            assertEquals(case, isOther, saysMissing())
+            assertEquals(case, isOther || isStopped, voice().state == VoiceTyping.State.Off)
+            voice().cancel()
+            pause(5000)
+            closePanelIfOpen()
+        }
+    }
+
+    @Test
+    fun `waiting sentences do not follow into a field that is known to be another`() {
+        dictate()
+        words("One.")
+        phone.listener.onReady()
+        pauseReads(4000)
+        open(TEXT, restarting = true)
+        phone.listener.onFinal("Two.")
+        idle()
+        open(TEXT, id = 2)
+        assertTrue(saysMissing())
+        pause(6000)
+        assertEquals("", text())
+    }
+
+    @Test
+    fun `a far cursor move in a long text after an unread restart does not end the dictation`() {
+        fun prose(word: String) = (1..250).joinToString(" ") { "$word$it" }
+        prefill(prose("w"), prose("w").length)
+        dictate()
+        isSilent = true
+        open(TEXT, restarting = true)
+        isSilent = false
+        select(0, 0)
+        assertGoesOn()
+        isSilent = true
+        moveToAlike(prose("v"), 1)
+        isSilent = false
+        select(1, 1)
+        assertEquals("another long text", VoiceTyping.State.Off, voice().state)
     }
 
     @Test
@@ -833,6 +930,57 @@ class DictationServiceTest {
         } finally {
             DebugLog.setEnabled(service, false)
         }
+    }
+
+    /** [type] in a field opened empty on a phone where voice typing was used before; what the log then has, with no word of it hidden. */
+    private fun loggedOf(type: () -> Unit): String {
+        VoicePrefs(app).hasDictated = true
+        DebugLog.setEnabled(service, true)
+        try {
+            open(TEXT, id = 2)
+            return logOf(type).also { assertFalse(it, "**" in it) }
+        } finally {
+            DebugLog.setEnabled(service, false)
+        }
+    }
+
+    @Test
+    fun `a word typed by hand and ended by the app's Send is in the log`() {
+        if (!Distribution.DEBUG_MODE) return // no log in the Play build
+        val log = loggedOf {
+            type("hello world")
+            pause(2000)
+            field.setText("")
+            note()
+            pause(2000)
+        }
+        assertTrue(log, "\"why\":\"sent\"" in log && "\"text\":\"hello world\"" in log)
+    }
+
+    @Test
+    fun `a word typed by hand, left and typed on is in the log`() {
+        if (!Distribution.DEBUG_MODE) return // no log in the Play build
+        val log = loggedOf {
+            type("hel")
+            select(0, 0)
+            select(3, 3)
+            type("lo ")
+        }
+        assertEquals("Hello ", text().replaceFirstChar(Char::titlecase))
+        assertTrue(log, "\"word\":\"hel\"" in log && "\"typed\":\"hello\"" in log)
+    }
+
+    @Test
+    fun `a field whose word was left before it restarted is still logged`() {
+        if (!Distribution.DEBUG_MODE) return // no log in the Play build
+        val log = loggedOf {
+            type("hello")
+            select(0, 0)
+            open(TEXT, id = 2, restarting = true)
+            pause(1000)
+            service.onWindowHidden()
+        }
+        assertTrue(log, "\"text\":\"hello\"" in log)
     }
 
     /** The app's own Paste menu, which the keyboard does not see. */
@@ -1049,6 +1197,9 @@ class DictationServiceTest {
     /** The editor does not tell its text. */
     private var isSilent = false
 
+    /** It stops telling its text with the next words put in. */
+    private var silentOnceWritten = false
+
     /** Reports an edit outside a batch, and the end of the outermost batch, as TextView does. */
     private inner class Editor(target: InputConnection) : InputConnectionWrapper(target, true) {
         private var depth = 0
@@ -1058,7 +1209,7 @@ class DictationServiceTest {
         override fun beginBatchEdit(): Boolean { depth++; return super.beginBatchEdit() }
         override fun endBatchEdit(): Boolean = super.endBatchEdit().also { if (--depth == 0) note() }
         override fun getTextBeforeCursor(n: Int, flags: Int) = if (isSilent) null else super.getTextBeforeCursor(n, flags)
-        override fun commitText(text: CharSequence?, newCursorPosition: Int) = edit { super.commitText(text, newCursorPosition) }
+        override fun commitText(text: CharSequence?, newCursorPosition: Int) = edit { super.commitText(text, newCursorPosition) }.also { if (silentOnceWritten) isSilent = true }
         override fun setComposingText(text: CharSequence?, newCursorPosition: Int) = edit { super.setComposingText(text, newCursorPosition) }
         override fun setComposingRegion(start: Int, end: Int) = edit { super.setComposingRegion(start, end) }
         override fun finishComposingText() = edit { super.finishComposingText() }

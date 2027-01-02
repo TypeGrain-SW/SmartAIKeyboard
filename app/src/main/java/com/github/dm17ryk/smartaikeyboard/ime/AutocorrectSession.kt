@@ -195,6 +195,9 @@ class AutocorrectSession(
      */
     var onCommitted: (CommittedWord) -> Unit = {}
 
+    /** A word typed by hand ends, however it does, before anything else is told of it; [began]: the word of the field it was made from. */
+    var onTyped: (typed: String, began: String?) -> Unit = { _, _ -> }
+
     /** Where a word typed now counts for My typing (#1179); null where nothing is counted. Asked once a word, as it begins. */
     var countsIn: () -> TypingCounts.Mark? = { null }
 
@@ -1738,6 +1741,7 @@ class AutocorrectSession(
             val code = typingCode || typingSmiley
             target.finishComposing()
             val typed = currentWord
+            onTyped(typed, pickedUp)
             // Letters typed onto the start of a word ([beforeLetters]) are part of it, not a word of their own (#475).
             if (correctionEnabled && !attached && !beforeLetters && !hasUncheckedMark(typed) && !code) {
                 onCommitted(CommittedWord(typed, typed, corrected = false, touches = touches.toList(), replaces = takeReplaces(), id = takeWordId(), address = inAddress, dropped = dropped, pickedUp = pickedUp,
@@ -1823,6 +1827,7 @@ class AutocorrectSession(
             return
         }
         val asTyped = currentWord
+        onTyped(asTyped, madeFrom)
         val behind = elided?.takeIf { corrector() != null }
         if (pending != null && attached && finishContraction(pending, asTyped, trailing, inLink)) return
         // Acronyms and transliterations ("צה״ל", "צ׳רלי") and letters chosen with a stress mark or

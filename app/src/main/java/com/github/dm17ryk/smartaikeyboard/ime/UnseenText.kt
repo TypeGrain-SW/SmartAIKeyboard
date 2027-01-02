@@ -50,9 +50,14 @@ internal class UnseenText {
         holds = false
     }
 
+    /** A word typed by hand ended, by a key or not; [began]: the word of the field it was made from. */
+    fun typed(word: String, began: String?) {
+        if (watches && isTyped(began)) note(listOf(word))
+    }
+
     /**
-     * [committed] is in the text for [typed]. Of a word just typed the `word` event told before this, so one that is not known by
-     * now was in the field already, corrected or joined only later.
+     * [committed] is in the text for [typed]. A word just typed was told of before this ([typed]), so one that is not known by now
+     * was in the field already, corrected or joined only later.
      */
     fun finished(typed: String, committed: String) {
         if (watches && all(parts(typed), this.typed)) note(listOf(committed))

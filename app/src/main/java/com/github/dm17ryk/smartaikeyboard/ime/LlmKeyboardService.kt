@@ -738,6 +738,7 @@ class LlmKeyboardService : InputMethodService() {
             unseen.finished(it.typed, it.committed)
             learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true))
         }
+        session.onTyped = unseen::typed
         session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after, session.undoneInName) }
         session.onWordAdded = learner::wordAdded
         session.rejectedHere = learner::rejectedHere
@@ -2509,7 +2510,8 @@ class LlmKeyboardService : InputMethodService() {
         readLimit.reportArrived()
         readLimit.during(REPORT_KIND) {
             selectionReported(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-            if (voiceWrites && voicePlace.reported()) voiceFieldGone()
+            if (voiceWrites && voicePlace.reported() == VoicePlace.Look.ANOTHER) voiceFieldGone()
+            voiceWords.soon()
             pasteAnswered()
         }
     }
@@ -5570,7 +5572,7 @@ class LlmKeyboardService : InputMethodService() {
         voiceOpen = false
         when {
             voice.state !is VoiceTyping.State.Finishing -> voice.cancel()
-            writesOn == null -> writesOn = WritesOn(if (voicePlace.mayWrite()) voiceSpot() else null)
+            writesOn == null -> writesOn = WritesOn(if (voicePlace.look().mayWrite) voiceSpot() else null)
         }
     }
 
@@ -5581,14 +5583,25 @@ class LlmKeyboardService : InputMethodService() {
 
     private var writesOn: WritesOn? = null
 
-    private fun voiceSpot(): VoiceSpot? = connection?.let { VoiceSpot.read(it) { readLimit.refusing } }
+    private fun voiceSpot(isWide: Boolean = false): VoiceSpot? = connection?.let { VoiceSpot.read(it, isWide) { readLimit.refusing } }
 
     /** Voice typing writes, or may soon, into the field it began in; the panel closed after Stop has a look of its own ([WritesOn]). */
-    private val voiceWrites: Boolean get() = writesOn == null && voiceIfUsed?.state.let {
+    private val voiceWrites: Boolean get() = writesOn == null && (voiceIsOn || !voiceWords.isEmpty)
+
+    private val voiceIsOn: Boolean get() = voiceIfUsed?.state.let {
         it == VoiceTyping.State.Starting || it is VoiceTyping.State.Listening || it is VoiceTyping.State.Finishing
     }
 
-    private val voicePlace = VoicePlace(::voiceSpot)
+    private val voicePlace = VoicePlace({ readLimit.refusing }, ::voiceSpot)
+
+    private val voiceWords = VoiceWords(
+        mainHandler, ::insertDictated,
+        lost = {
+            voice.cancel()
+            sayWordsMissing()
+        },
+        done = { if (!voiceIsOn) voicePlace.ended() },
+    )
 
     /**
      * The field restarted while voice typing goes on holds another text than before: it is another field that looks the
@@ -5597,7 +5610,7 @@ class LlmKeyboardService : InputMethodService() {
      * tells no text) cannot be told apart, and the dictation goes on in the other one: apps restart a field in which nothing
      * was typed very often (Telegram many times, seconds after it opened), so ending there would cut the dictation in the same field.
      */
-    private fun voiceTextChanged(): Boolean = voiceWrites && readLimit.duringTap(VOICE_KIND) { voicePlace.restarted() }
+    private fun voiceTextChanged(): Boolean = voiceWrites && readLimit.duringTap(VOICE_KIND) { voicePlace.restarted() } == VoicePlace.Look.ANOTHER
 
     /**
      * The field's imeOptions: for voice typing a restart with others is another field, as the Next and the Done field of a form
@@ -5623,7 +5636,12 @@ class LlmKeyboardService : InputMethodService() {
         if (voiceIfUsed?.state !is VoiceTyping.State.Finishing) voiceIfUsed?.fieldGone() else closeVoice()
     }
 
-    private fun voiceFieldGone() = maySpoilWords { it.fieldGone() }
+    private fun voiceFieldGone() {
+        val isWaiting = voiceWords.drop()
+        maySpoilWords { it.fieldGone() }
+        voicePlace.ended()
+        if (isWaiting) sayWordsMissing()
+    }
 
     private fun voicePrivacyChanged() = maySpoilWords { it.privacyChanged() }
 
@@ -5701,9 +5719,9 @@ class LlmKeyboardService : InputMethodService() {
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         override val screenOn get() = getSystemService(PowerManager::class.java)?.isInteractive != false
         override fun insert(segment: String): Boolean {
-            val isIn = insertDictated(segment)
+            val isIn = voiceWords.put(segment)
             // The panel, if it is open again, does not tell it.
-            if (!isIn && writesOn != null) sayWordsMissing()
+            if (!isIn) sayWordsMissing()
             return isIn
         }
         override fun changed(state: VoiceTyping.State) {
@@ -5713,7 +5731,7 @@ class LlmKeyboardService : InputMethodService() {
             }
             watchScreen(state == VoiceTyping.State.Starting || state is VoiceTyping.State.Listening)
             if (state == VoiceTyping.State.Starting) voicePlace.began()
-            else if (state !is VoiceTyping.State.Listening && state !is VoiceTyping.State.Finishing) voicePlace.ended()
+            else if (!voiceIsOn && voiceWords.isEmpty) voicePlace.ended()
             showVoice(state)
         }
     }
@@ -5722,9 +5740,10 @@ class LlmKeyboardService : InputMethodService() {
      * Puts one dictated [segment] in at the cursor, in place of a selection (#947): an edit of its own, so a
      * step of its own for Undo ([beforeEdit]). It is no typed word: the corrector does not see it and the
      * learner is told to leave it alone. What is around the cursor is read from the editor now, not taken
-     * from its last report, which may be late. False when there is no field to write to.
+     * from its last report, which may be late. False when there is no field to write to, null when that
+     * cannot be told yet: nothing is changed then.
      */
-    private fun insertDictated(segment: String): Boolean = readLimit.duringTap(VOICE_KIND) {
+    private fun insertDictated(segment: String): Boolean? = readLimit.duringTap(VOICE_KIND) {
         val info = currentInputEditorInfo
         val ic = connection
         if (info == null || ic == null || !FieldPrivacy.of(info).voice) return@duringTap false
@@ -5733,10 +5752,8 @@ class LlmKeyboardService : InputMethodService() {
             return@duringTap false
         }
         // The field restarted, and whether it is another one could not be told until now, or still cannot.
-        if (writesOn == null && !voicePlace.mayWrite()) {
-            sayWordsMissing()
-            return@duringTap false
-        }
+        val look = if (writesOn == null) voicePlace.look() else VoicePlace.Look.SAME
+        if (!look.mayWrite) return@duringTap if (look == VoicePlace.Look.NOT_READ) null else false
         // Before the text is in: what an edit of it logs reads the words around the cursor.
         fieldDictated = true
         DebugLog.paused = true
@@ -5758,7 +5775,7 @@ class LlmKeyboardService : InputMethodService() {
         noteAddressText(text)
         learner.onDictated(text)
         ic.commitText(text, 1)
-        voicePlace.wrote()
+        voicePlace.wrote(text)
         if (writesOn != null) writesOn = WritesOn(voicePlace.at)
         updateAutoCaps()
         showSuggestions("")
