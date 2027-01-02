@@ -2,7 +2,7 @@
 
 > **Where it stands on 2027-01-02:** version 0.2.5 (build 205) is live in the closed test and in the internal test since 2 January 2027. The items below were not all compared with Play Console since. Each rule below with a link to support.google.com was read on 2026-12-22 or 2026-12-26; the others are from the reading of 2026-12-12. What Play Console asks for before Typegrain can be published, with a proposed answer for each and what is still open. Check every item against Play Console itself before filling it in: the forms change.
 
-`[DECISION]` marks a choice for the maintainer. The first app on this account goes through a closed test (#675): what must be done before its first upload is in [The closed test](#the-closed-test-675). The privacy policy and the terms in `docs/legal/` are version 1.1 of 1 January 2027.
+`[DECISION]` marks a choice for the maintainer. The first app on this account goes through a closed test (#675): what must be done before its first upload is in [The closed test](#the-closed-test-675). In `docs/legal/`, the privacy policy is version 1.2 of 2 January 2027 and the terms are version 1.1 of 1 January 2027.
 
 ## Before the first upload
 
@@ -34,8 +34,9 @@ Rules from Play Console Help, read on 2026-12-22: [testing requirements](https:/
 
 - **12 testers, 14 days.** When you apply for production, at least 12 testers must be opted in, and must have been for the preceding 14 days without a break. Someone who leaves early does not count, and after coming back their 14 days start again. Invite more than 12. Google does not say whether testers may join later; our reading is yes, and the 12th tester who stays sets the date.
 - **Before the track opens** the app's setup must be complete (App content and Data safety). Review usually takes 7 days or less. "Insufficient tester engagement" can lead to a request for more testing.
-- **Who can join.** Each tester needs a Google account. List them by e-mail address or through a Google Group (a group's members must join the group before they opt in). Keep the list in Play Console or the group only, never in this repository.
-- **The link.** It shows only once the test is published, and can take several hours to work. Each later change can take hours too.
+- **Who can join.** Each tester needs a Google account. We have two closed tracks since 2027-01-02, and a track takes either e-mail lists or groups, not both: **Alpha** takes the list "Beta sign-ups from typegrain-sw.com", which the site's form fills; **Google group** takes the members of our group, for people who join by themselves. Every release goes to both. Keep the addresses in Play Console or the group only, never in this repository.
+- **One step is enough with the list** (seen 2027-01-02 on a tablet and on a computer): who is on it sees **Install** on the app's own page in Google Play in the same second, without "Become a tester", and the Console counts the person as opted in after the install.
+- **The links.** Google Play's page of the app, <https://play.google.com/store/apps/details?id=com.typegrain.keyboard>, for people on the list; the test page, <https://play.google.com/apps/testing/com.typegrain.keyboard>, for the group. They show only once the test is published. A change of a track goes through Google's review (10 minutes to 1.5 hours so far); an address added to the list works at once.
 - **Feedback.** Play asks for a feedback URL or e-mail address and shows it to testers. The closed test shows them <https://github.com/orgs/TypeGrain-SW/discussions> (the owner's choice), not an e-mail address (seen 2027-01-02). Testers cannot leave public reviews on a test version, and their feedback does not change the rating.
 - **The guide for testers:** [closed-test-guide.md](closed-test-guide.md), in English, Russian and Hebrew.
 - **Languages.** The test starts with English, Russian and Hebrew (decided 2026-12-22). The public release waits for all languages (#476).

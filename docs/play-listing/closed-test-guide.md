@@ -10,11 +10,10 @@ Thank you for testing Typegrain, a keyboard for Android. You need an Android pho
 
 **1. Join**
 1. If you have an older Typegrain on the phone, read part 5 first.
-2. On the phone, open the [testers' group](https://groups.google.com/g/typegrain-testers) and join it. Use the Google account that you use in Google Play on this phone.
-3. With the same account, open the [test page](https://play.google.com/apps/testing/com.typegrain.keyboard) and tap the button to become a tester.
-4. Follow the link there to Google Play and install Typegrain. Google Play can't find the app? Check that it uses the same account, or try again a little later: Google needs some time.
+2. On the phone, open <https://typegrain-sw.com/en/beta/>, write the e-mail address that you use in Google Play on this phone, and tap **Add me to the beta**. Wait on the page, it takes less than a minute.
+3. Tap **Install from Google Play** there, then **Install** in Google Play. Google Play can't find the app? Tap your picture at the top there and choose the account with this address.
 
-The same steps are on our site: <https://typegrain-sw.com/en/beta/>.
+By yourself, without the form: join the [testers' group](https://groups.google.com/g/typegrain-testers), open the [test page](https://play.google.com/apps/testing/com.typegrain.keyboard) with the same account and tap the button to become a tester, then follow the link there to Google Play.
 
 **2. Turn it on**
 The first time you open Typegrain, it shows **Getting started**, a few short pages:
@@ -51,11 +50,10 @@ Google Play cannot take over your data by itself. Move it with a file:
 
 **1. Присоединитесь**
 1. Если на телефоне уже есть прежний Typegrain, сначала прочитайте часть 5.
-2. Откройте на телефоне [группу тестировщиков](https://groups.google.com/g/typegrain-testers) и вступите в неё. Нужен тот аккаунт Google, с которым на этом телефоне работает Google Play.
-3. Под тем же аккаунтом откройте [страницу теста](https://play.google.com/apps/testing/com.typegrain.keyboard) и нажмите кнопку, чтобы стать тестировщиком.
-4. Перейдите оттуда по ссылке в Google Play и установите Typegrain. Google Play не находит приложение? Проверьте, что в нём выбран тот же аккаунт, или попробуйте чуть позже: Google нужно время.
+2. Откройте на телефоне <https://typegrain-sw.com/ru/beta/>, укажите почту, с которой на этом телефоне работает Google Play, и нажмите **Добавьте меня**. Подождите на странице, это меньше минуты.
+3. Нажмите там **Установить из Google Play**, а в Google Play **Установить**. Google Play не находит приложение? Нажмите в нём на свою картинку вверху и выберите аккаунт с этим адресом.
 
-Те же шаги есть на нашем сайте: <https://typegrain-sw.com/ru/beta/>.
+Сами, без формы: вступите в [группу тестировщиков](https://groups.google.com/g/typegrain-testers), под тем же аккаунтом откройте [страницу теста](https://play.google.com/apps/testing/com.typegrain.keyboard) и нажмите кнопку, чтобы стать тестировщиком, а оттуда перейдите по ссылке в Google Play.
 
 **2. Включите клавиатуру**
 При первом запуске Typegrain показывает **Первые шаги**, несколько коротких страниц:
@@ -94,11 +92,10 @@ Google Play cannot take over your data by itself. Move it with a file:
 
 **1. הצטרפות**
 1. אם כבר יש בטלפון Typegrain ישנה, קראו קודם את חלק 5.
-2. פתחו בטלפון את [קבוצת הבודקים](https://groups.google.com/g/typegrain-testers) והצטרפו אליה, עם חשבון Google שבו אתם משתמשים ב-Google Play בטלפון הזה.
-3. עם אותו חשבון, פתחו את [דף הבדיקה](https://play.google.com/apps/testing/com.typegrain.keyboard) והקישו על הכפתור כדי להפוך לבודקים.
-4. המשיכו משם בקישור ל-Google Play והתקינו את Typegrain. Google Play לא מוצאת את האפליקציה? בדקו שנבחר בה אותו חשבון, או נסו שוב קצת מאוחר יותר: ל-Google לוקח זמן.
+2. פתחו בטלפון את <https://typegrain-sw.com/he/beta/>, הזינו את כתובת המייל שבה אתם משתמשים ב-Google Play בטלפון הזה, והקישו על **הוסיפו אותי**. חכו בדף, זה לוקח פחות מדקה.
+3. הקישו שם על **להתקנה מ-Google Play**, וב-Google Play על **התקנה**. Google Play לא מוצאת את האפליקציה? הקישו שם על התמונה שלכם למעלה ובחרו את החשבון עם הכתובת הזו.
 
-אותם צעדים נמצאים גם באתר שלנו: <https://typegrain-sw.com/he/beta/>.
+לבד, בלי הטופס: הצטרפו ל[קבוצת הבודקים](https://groups.google.com/g/typegrain-testers), פתחו עם אותו חשבון את [דף הבדיקה](https://play.google.com/apps/testing/com.typegrain.keyboard) והקישו על הכפתור כדי להפוך לבודקים, והמשיכו משם בקישור ל-Google Play.
 
 **2. הפעלה**
 בפעם הראשונה שפותחים את Typegrain היא מציגה **צעדים ראשונים**, כמה דפים קצרים:
