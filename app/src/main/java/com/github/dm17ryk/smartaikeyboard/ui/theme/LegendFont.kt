@@ -5,10 +5,10 @@ import kotlin.math.abs
 /**
  * Writing systems a legend font is checked against (#162). Typegrain is a keyboard for every
  * language; English, Russian and Hebrew are the first, so Latin, Cyrillic and Hebrew must never
- * show a missing-letter box. Greek is listed because several fonts carry it.
+ * show a missing-letter box, nor Arabic, which no legend font has: the system draws it (#1291). Greek is listed because several fonts carry it.
  */
 enum class Script {
-    LATIN, CYRILLIC, GREEK, HEBREW;
+    LATIN, CYRILLIC, GREEK, HEBREW, ARABIC;
 
     companion object {
         /** The script of a letter, or null for digits, punctuation and symbols (every font's fallback draws those). */
@@ -17,11 +17,12 @@ enum class Script {
             Character.UnicodeScript.CYRILLIC -> CYRILLIC
             Character.UnicodeScript.GREEK -> GREEK
             Character.UnicodeScript.HEBREW -> HEBREW
+            Character.UnicodeScript.ARABIC -> ARABIC
             else -> null
         }
 
         /** The scripts the keyboard must draw in every font. */
-        val REQUIRED = setOf(LATIN, CYRILLIC, HEBREW)
+        val REQUIRED = setOf(LATIN, CYRILLIC, HEBREW, ARABIC)
     }
 }
 
@@ -59,7 +60,7 @@ enum class FontLicense(val title: String) {
 /**
  * The Android system family that draws the letters a font does not have. Its fallback chain is the
  * system's: Roboto, Noto Serif or Droid Sans Mono for Latin, Cyrillic and Greek, and Noto Sans Hebrew
- * for Hebrew, on every Android version the app runs on (7.0 and newer).
+ * for Hebrew and Noto Naskh Arabic for Arabic, on every Android version the app runs on (7.0 and newer).
  */
 enum class FallbackFamily(val family: String, val scripts: Set<Script>) {
     SANS("sans-serif", SYSTEM_SCRIPTS),
@@ -74,7 +75,7 @@ enum class FallbackFamily(val family: String, val scripts: Set<Script>) {
  * The scripts the system fallback chains draw, letter by letter: the same for the sans, serif and
  * monospace families, since Android falls back to one shared set of script fonts from each of them.
  */
-private val SYSTEM_SCRIPTS = setOf(Script.LATIN, Script.CYRILLIC, Script.GREEK, Script.HEBREW)
+private val SYSTEM_SCRIPTS = setOf(Script.LATIN, Script.CYRILLIC, Script.GREEK, Script.HEBREW, Script.ARABIC)
 
 private val LAT = setOf(Script.LATIN)
 private val LAT_CYR = setOf(Script.LATIN, Script.CYRILLIC)

@@ -2,6 +2,7 @@ code	name	script	layouts	long_press	status	basis	note
 af	Afrikaans	Latn	qwerty		checked	CLDR 42 android	
 agq	Aghem	Latn	qwerty	a=à â ǎ ā|e=è ê ě ē ɛ ɛ̀ ɛ̂ ɛ̌ ɛ̄|h=ʔ|i=ì î ǐ ī ɨ ɨ̀ ɨ̂ ɨ̌ ɨ̄|n=ŋ|o=ò ô ǒ ō ɔ ɔ̀ ɔ̂ ɔ̌ ɔ̄|u=ù û ǔ ū ʉ ʉ̀ ʉ̂ ʉ̌ ʉ̄	unchecked		no table names the language; plain QWERTY is assumed
 ak	Akan	Latn	qwerty	e=ɛ|o=ɔ	unchecked		no table names the language; plain QWERTY is assumed
+ar	Arabic	Arab	arabic	ا=أ إ آ ٱ|ى=ئ|ي=ی|ه=ہ|ك=ک گ|ل=لا لأ لإ لآ|ب=پ|ج=چ|ف=ڤ|ق=ڨ|ز=ژ|ذ=ّ َ ُ ِ ْ ً ٌ ٍ ٰ ـ	checked	CLDR 42 android, FlorisBoard	AOSP lacks only ذ; CLDR 42 windows has the same two upper rows with د at the end
 asa	Asu	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed
 ast	Asturian	Latn	qwerty-es	a=á|e=é|h=ḥ|i=í|l=ḷ|n=ñ|o=ó|u=ú ü	unchecked		FlorisBoard has plain QWERTY; taken as Spanish for its ñ
 az	Azerbaijani	Latn	qwerty-az	c=ç|e=ə|g=ğ|i=ı|o=ö|s=ş|u=ü	checked	CLDR 42 windows, AOSP	
@@ -37,6 +38,7 @@ es	Spanish	Latn	qwerty-es	a=á|e=é|i=í|n=ñ|o=ó|u=ú ü	checked	CLDR 42 andro
 et	Estonian	Latn	qwerty-et	a=ä|o=õ ö|s=š|u=ü|z=ž	checked	CLDR 42 windows	phones of CLDR 42 have no key for õ, it is a long press there
 eu	Basque	Latn	qwerty-es	c=ç|n=ñ	checked	AOSP	
 ewo	Ewondo	Latn	qwerty	a=á à â ǎ|e=é è ê ě ə ə́ ə̀ ə̂ ə̌ ɛ ɛ́ ɛ̀ ɛ̂ ɛ̌|i=í ì î ǐ|n=ń ǹ ŋ|o=ó ò ô ǒ ɔ ɔ́ ɔ̀ ɔ̂ ɔ̌|u=ú ù û ǔ	unchecked		no table names the language; plain QWERTY is assumed
+fa	Persian	Arab	persian	ا=آ أ إ ء ٱ|ی=ئ ي ى|و=ؤ|ه=ة ۀ ہ|ک=ك|ل=لا لأ لإ لآ|ر=ڑ|د=ڈ|ت=ٹ|ذ=ّ َ ُ ِ ْ ً ٌ ٍ ٰ ٔ ـ	checked	AOSP, FlorisBoard	the Android table of CLDR 42 is the Arabic page with ي and ك, no Persian one; the Windows one has the same upper rows
 ff	Fula	Latn	qwerty	b=ɓ|d=ɗ|n=ñ ŋ|y=ƴ	unchecked		no table names the language; plain QWERTY is assumed
 fi	Finnish	Latn	qwerty-sv	a=ä å|o=ö|s=š|z=ž	checked	CLDR 42 android, CLDR 42 windows	
 fil	Filipino	Latn	qwerty qwerty-es	n=ñ	checked	CLDR 42 android	
@@ -161,6 +163,7 @@ tt	Tatar	Cyrl	jcuken-tt jcuken-ru	а=ә|ж=җ|н=ң|о=ө|у=ү|х=һ	checked	CL
 twq	Tasawaq	Latn	qwerty	a=ã|e=ẽ|n=ɲ ŋ|o=õ|s=š|z=ž	unchecked		no table names the language; plain QWERTY is assumed
 tzm	Central Atlas Tamazight	Latn	azerty	d=ḍ|e=ɛ|g=ɣ|h=ḥ|r=ṛ|s=ṣ|t=ṭ|w=ʷ	checked	CLDR 42 windows	
 uk	Ukrainian	Cyrl	jcuken-uk	г=ґ|і=ї	checked	CLDR 42 windows, AOSP	ї has its own key, as in the Windows layout; phones of CLDR 42 have it under і
+ur	Urdu	Arab	urdu	ا=آ أ إ ٱ|ی=ئ ي ى|و=ؤ|ہ=ۂ ۃ ه ة ۀ|ے=ۓ|ک=ك|س=ص ث|ز=ذ ض ژ|ط=ظ|د=ڈ|گ=غ|ل=لا|ء=ّ َ ُ ِ ْ ً ٌ ٍ ٰ ٔ ـ	checked	FlorisBoard	the page by sound; it has Shift for ٹ ھ خ ں ڑ, here they have keys at the row ends, and ز has the key of ذ; CLDR 42 windows is another page
 uz	Uzbek	Latn	qwerty-uz qwerty	c=ʼ|g=gʻ|o=oʻ	checked	AOSP	
 vec	Venetian	Latn	qwerty	a=à|e=é è|i=ì|o=ó ò|u=ù	unchecked		no table names the language; plain QWERTY is assumed
 vmw	Makhuwa	Latn	qwerty		unchecked		no table names the language; plain QWERTY is assumed

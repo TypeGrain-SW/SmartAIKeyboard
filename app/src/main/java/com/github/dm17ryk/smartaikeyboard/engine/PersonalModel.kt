@@ -838,7 +838,7 @@ class PersonalModel(val lang: String) {
          */
         fun isPhrase(phrase: String): Boolean {
             if (phrase.length > MAX_PHRASE_LENGTH) return false
-            val words = phrase.removeSuffix("?").removeSuffix("!").split(' ')
+            val words = phrase.removeSuffix("?").removeSuffix("؟").removeSuffix("!").split(' ')
             return words.size in 2..Phrases.MAX_WORDS && words.all(Phrases::isWord)
         }
 

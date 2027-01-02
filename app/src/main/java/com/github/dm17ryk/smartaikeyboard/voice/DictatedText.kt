@@ -87,7 +87,7 @@ object DictatedText {
         val next = after.substringBefore('\n').firstOrNull { !it.isWhitespace() } ?: return text
         // "5 p.m." and the like keep the period of the short form.
         if (text.dropLast(1).substringAfterLast(' ').contains('.')) return text
-        return if (next.isLowerCase() || next in ".,;:!?…") text.dropLast(1) else text
+        return if (next.isLowerCase() || next in ".,;:!?…،؛؟۔") text.dropLast(1) else text
     }
 
     private fun withNames(text: String, wordBefore: String?, field: Field, words: Words): String {
@@ -139,7 +139,7 @@ object DictatedText {
     private const val LAST_WORD = 60
     private val SPACES = Regex("\\s+")
     private val WORD = Regex("\\p{L}[\\p{L}\\p{M}]*(?:['’\\-]\\p{L}[\\p{L}\\p{M}]*)*")
-    private const val NO_SPACE_BEFORE = ".,;:!?…)]}»”’%"
+    private const val NO_SPACE_BEFORE = ".,;:!?…،؛؟۔)]}»”’%"
     private const val NO_SPACE_AFTER = "([{«„“‘¿¡/@#-"
 
     /** Words of one letter that are written small inside a sentence: "A" in English, and the Russian ones; never "I". */

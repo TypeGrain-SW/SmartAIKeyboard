@@ -62,10 +62,10 @@ class Phrases(lines: List<String>, /** That of the phrases' language. */ private
         const val CONTEXT_CHARS = 64
 
         /** Punctuation that ends a word of a phrase ("дела?", "привет,"); it is not typed as part of the word. */
-        private const val TRAILING = "?!.,"
+        private const val TRAILING = "?!.,؟۔،"
 
         /** A sentence ends here: the words before it do not belong to the phrase being typed. */
-        private const val SENTENCE_END = ".!?\n"
+        private const val SENTENCE_END = ".!?؟۔\n"
 
         /**
          * [complete] over several [lists] at once, as if they were one list in this order: a phrase that
@@ -109,7 +109,7 @@ class Phrases(lines: List<String>, /** That of the phrases' language. */ private
         /** Characters inside a word besides letters and the marks of the languages ([WordMarks]): apostrophes ("don't") and hyphens. */
         private const val WORD_INNER = "'’-"
 
-        private fun inWord(c: Char): Boolean = c.isLetter() || c in WORD_INNER || c in WordMarks
+        private fun inWord(c: Char): Boolean = c.isLetter() || c in WORD_INNER || c in WordMarks || ArabicLetters.isVowelMark(c)
 
         /** [word] can be one word of a phrase: letters, and the marks inside words ([inWord]). */
         fun isWord(word: String): Boolean = word.any { it.isLetter() } && word.all(::inWord)

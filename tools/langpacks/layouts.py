@@ -24,6 +24,14 @@ COLUMNS = ['code', 'name', 'script', 'layouts', 'long_press', 'status', 'basis',
 
 SCRIPTS = {'Latn', 'Cyrl', 'Grek', 'Geor', 'Armn'}
 TIERS = {'correction + suggestions', 'layout only'}
+# Arabic script: the languages that have a page (#1291). The others of sources.tsv in this script wait for theirs.
+ARABIC = {'ar', 'fa', 'ur'}
+# What a long press of these pages may have beside the language's own letters: the forms of alef, hamza on its carriers,
+# the letters of the neighbour languages, lam-alef, and the vowel marks with tatweel. For script Arab only.
+ARABIC_MORE = set('ٱ آ أ إ ؤ ئ ء ة ى ي ی ك ک ه ہ ھ ۀ ۂ ۃ ۓ ے ں پ چ ژ گ ڤ ڨ ٹ ڈ ڑ لا لأ لإ لآ'.split()) | \
+    set('\u064b\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0670\u0654\u0640')
+# The digit row of a layout whose language writes other digits first (the default numbering system of CLDR 42).
+DIGITS = {'arabic': '١٢٣٤٥٦٧٨٩٠', 'persian': '۱۲۳۴۵۶۷۸۹۰'}
 # Every Latin language may pick one of these, listed in its row or not (section 3 of the design).
 GENERIC = ['qwerty', 'qwertz', 'azerty', 'colemak', 'dvorak']
 # A second script of a language: a row here that sources.tsv does not have, and the row with its letters.
@@ -205,7 +213,7 @@ def check_layout(name, rows):
     problems = []
     if not LAYOUT_ID.fullmatch(name) or len(name) > MAX_ID:
         problems.append('not a layout id')
-    if keys_of(rows[:1]) != list('1234567890'):
+    if keys_of(rows[:1]) != list(DIGITS.get(name, '1234567890')):
         problems.append('the first row is not the digits')
     want = MORE_ROWS.get(name, LETTER_ROWS)
     if len(rows) - 1 != want:
@@ -251,6 +259,8 @@ def check_language(row, letters, layouts):
     if len(extra) > MAX_LONG_PRESS_LETTERS:
         problems.append('long press of too many letters')
     known = {s for x in letters for s in signs(x)} | set(letters)
+    if row['script'] == 'Arab':
+        known |= ARABIC_MORE
     given = [x for values in extra.values() for x in values]
     for x in sorted({x for x in given if given.count(x) > 1}):
         problems.append('long press: %s is there twice' % x)
@@ -277,7 +287,8 @@ def check_language(row, letters, layouts):
 
 
 def wanted_rows(sources):
-    return {r['code']: r for r in sources if r['script'] in SCRIPTS and r['tier'] in TIERS}
+    return {r['code']: r for r in sources
+            if (r['script'] in SCRIPTS or r['script'] == 'Arab' and r['code'] in ARABIC) and r['tier'] in TIERS}
 
 
 def check_all(layouts, languages, sources):

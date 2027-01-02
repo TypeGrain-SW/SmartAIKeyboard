@@ -168,7 +168,7 @@ internal class KeyLegend(
         val r = Rect()
         // The label's own paint may be drawing it narrower already: measured as wide as asked.
         val paint = Paint(main.paint).apply { textSize = fullPx; textScaleX = scaleX }
-        val metrics = paint.fontMetrics
+        val metrics = lineMetrics(paint, main, forms)
         val drop = capitalDrop(paint, r)
         val lineHeight = metrics.descent - metrics.ascent
         // Gravity CENTER, no font padding: the line (ascent to descent) is centred, so its baseline is here.
@@ -232,9 +232,11 @@ internal class KeyLegend(
             corner == null || lp == null -> null
             corner is TextView -> {
                 val hint = Paint(corner.paint).apply { textSize = hintFullPx }
-                val ascent = hint.fontMetrics.ascent
-                val descent = hint.fontMetrics.descent
-                val boxes = hintForms.ifEmpty { listOf(corner.text.toString()) }.map { text ->
+                val texts = hintForms.ifEmpty { listOf(corner.text.toString()) }
+                val line = lineMetrics(hint, corner, texts)
+                val ascent = line.ascent
+                val descent = line.descent
+                val boxes = texts.map { text ->
                     hint.getTextBounds(text, 0, text.length, r)
                     val width = hint.measureText(text)
                     // A plate lies under the hint's whole line, a little wider ([hintPlate]): the label keeps clear of it.
@@ -436,13 +438,30 @@ internal class KeyLegend(
      */
     private var lineBoxAt = Float.NaN
 
+    /**
+     * The ascent and descent of the line of [view], which shows [forms] in [paint]. In Arabic script (#1291) those of the line as the view lays it out: no
+     * legend font has these letters, and the system's Arabic font has a much taller line, with its baseline elsewhere. Of
+     * every other script those of the legend's own font.
+     */
+    private fun lineMetrics(paint: Paint, view: TextView, forms: List<String>): Paint.FontMetrics {
+        val own = paint.fontMetrics
+        val form = forms.firstOrNull { it.isNotEmpty() && it[0] in ARABIC_BLOCK } ?: return own
+        val line = lineOf(form, TextPaint(paint), view)
+        return own.apply { ascent = line.getLineAscent(0).toFloat(); descent = line.getLineDescent(0).toFloat() }
+    }
+
+    /** [form] on a line as [view] lays it out. */
+    private fun lineOf(form: String, text: TextPaint, view: TextView = main): StaticLayout {
+        val width = kotlin.math.ceil(text.measureText(form)).toInt().coerceAtLeast(1)
+        val builder = StaticLayout.Builder.obtain(form, 0, form.length, text, width).setIncludePad(view.includeFontPadding)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setUseLineSpacingFromFallbacks(view.isFallbackLineSpacing)
+        return builder.build()
+    }
+
     private fun lineBoxShare(paint: Paint, h: Int): Float {
         val text = TextPaint(paint)
         return forms.minOfOrNull { form ->
-            val width = kotlin.math.ceil(text.measureText(form)).toInt().coerceAtLeast(1)
-            val builder = StaticLayout.Builder.obtain(form, 0, form.length, text, width).setIncludePad(main.includeFontPadding)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) builder.setUseLineSpacingFromFallbacks(main.isFallbackLineSpacing)
-            val needed = builder.build().height.toFloat()
+            val needed = lineOf(form, text).height.toFloat()
             if (needed > 0f) (h + BOX_SLACK_PX) / needed else Float.MAX_VALUE
         } ?: Float.MAX_VALUE
     }
@@ -479,6 +498,9 @@ internal class KeyLegend(
 
         /** The small letter whose top is the top of a line's small letters ([keepsLine], #845). */
         private const val X_HEIGHT_LETTER = "x"
+
+        /** The letters, digits and marks of Arabic script. */
+        private val ARABIC_BLOCK = '\u0600'..'\u06FF'
 
         /** How much taller a capital is than a small letter in [paint]: how much lower it is drawn. */
         fun capitalDrop(paint: Paint, scratch: Rect = Rect()): Int {

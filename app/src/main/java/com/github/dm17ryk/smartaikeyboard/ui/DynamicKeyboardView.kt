@@ -38,6 +38,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.layout.Accents
 import com.github.dm17ryk.smartaikeyboard.layout.KeySpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
+import com.github.dm17ryk.smartaikeyboard.layout.ScriptMarks
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.layout.LargeKeysLayout
 import com.github.dm17ryk.smartaikeyboard.ui.theme.Backdrop
@@ -98,6 +99,8 @@ class DynamicKeyboardView(
         MODE_PAD,
         /** Delete with Shift on (#38): deletes the character after the cursor, or the selection. */
         DELETE_FORWARD,
+        /** The half-space of Persian (#1291). It only names the key: a tap types U+200C like a letter. */
+        HALF_SPACE,
         /**
          * Sliding left from Delete (#38): shows the [KeyEvent.count] words before the cursor selected,
          * the ones the release deletes; 0 puts the cursor back where the slide started.
@@ -295,16 +298,17 @@ class DynamicKeyboardView(
     private fun phoneShare(fixedDp: Int): Float = (fixedDp + style.gapDp) / PHONE_ROW_DP
 
     /** Where a tablet's space bar is on a page with or without the comma and the point; the arrow keys (#1124) are beside it. */
-    private fun tabletSpace(comma: Boolean, point: Boolean): TabletKeys {
+    private fun tabletSpace(comma: Boolean, point: Boolean, halfSpace: Boolean): TabletKeys {
         val arrow = if (style.tabletKeys) phoneShare(ARROW_KEY_DP) else 0f
         val before = phoneShare(MODE_KEY_DP) + (if (emojiKey) phoneShare(EMOJI_KEY_DP) else 0f) + (if (comma) phoneShare(PUNCT_KEY_DP) else 0f) + arrow
-        val after = arrow + (if (point) phoneShare(PUNCT_KEY_DP) else 0f) + phoneShare(ENTER_KEY_DP)
+        val after = arrow + (if (point) phoneShare(PUNCT_KEY_DP) else 0f) + phoneShare(ENTER_KEY_DP) +
+            (if (halfSpace) phoneShare(PUNCT_KEY_DP) else 0f)
         return TabletKeys(before.toDouble(), 1.0 - after)
     }
 
     /** Where a tablet's keys of the letter page [spec] are, for the corrector (#1124); null on a phone. */
     fun tabletKeys(spec: KeyboardSpec): TabletKeys? =
-        if (!onTablet || spec.largeKeys) null else tabletSpace(style.commaKey, style.periodKey)
+        if (!onTablet || spec.largeKeys) null else tabletSpace(style.commaKey, style.periodKey, ScriptMarks.of(spec.lang)?.halfSpace == true)
 
     /**
      * The share of their height the rows keep in a short window (#263, [KeyboardSize.windowFit]); 1 = all
@@ -616,6 +620,9 @@ class DynamicKeyboardView(
      */
     var symbolPage: Boolean = false
 
+    /** The keys around the letters of the page's language, which the 123 and the symbols page keep (#1291); null for most languages. */
+    var scriptMarks: ScriptMarks? = null
+
     /** Whether the bottom row shows the comma key: always on [symbolPage], on letters as the user chose. */
     private fun showsComma() = symbolPage || style.commaKey
 
@@ -781,7 +788,7 @@ class DynamicKeyboardView(
         else -> toLower(text)
     }
     private fun displayAlt(alt: String): String {
-        if (!shifted() || alt.isEmpty()) return alt
+        if (!shifted() || alt.isEmpty()) return ScriptMarks.shown(alt)
         val ch = alt.codePointAt(0)
         if (!Character.isLetter(ch)) return alt
         // One letter, possibly followed by combining marks (а + stress mark): the letter takes the case,
@@ -1196,8 +1203,10 @@ class DynamicKeyboardView(
         if (showsComma()) addSpecialComa(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
         val arrows = onTablet && style.tabletKeys
         if (arrows) addArrowKey(bottom, SpecialKey.CURSOR_LEFT, halfGap)
-        val space = if (onTablet) tabletSpace(showsComma(), showsPeriod()).let { (it.spaceEnd - it.spaceStart).toFloat() } else 1f
+        val halfSpace = !symbolPage && scriptMarks?.halfSpace == true
+        val space = if (onTablet) tabletSpace(showsComma(), showsPeriod(), halfSpace).let { (it.spaceEnd - it.spaceStart).toFloat() } else 1f
         addSpaceBar(bottom, weight = space, leftM = halfGap, rightM = halfGap)
+        if (halfSpace) addHalfSpace(bottom, halfGap)
         if (arrows) addArrowKey(bottom, SpecialKey.CURSOR_RIGHT, halfGap)
         if (showsPeriod()) addSpecialDot(bottom, fixedDp = PUNCT_KEY_DP, leftM = halfGap, rightM = halfGap)
         addSpecialFixedIcon(bottom, SpecialKey.ENTER, enterIcon(enterAction), fixedDp = ENTER_KEY_DP, leftM = halfGap, rightM = halfGap)
@@ -1808,6 +1817,21 @@ class DynamicKeyboardView(
         lensTargets += LensTarget(b, character = false, label = { context.getString(name) }, nameRes = name) { onKey(KeyEvent(special = which)) }
     }
 
+    /** The half-space beside the space bar (#1291): typed like a letter of the word, so it goes the way of the letters. */
+    private fun addHalfSpace(parent: LinearLayout, halfGap: Int) {
+        val type = { onKey(KeyEvent(text = ScriptMarks.HALF_SPACE)) }
+        val b = iconButton(SpecialKey.HALF_SPACE, style.theme.letter, KeySound.LETTER).apply {
+            setKeyIcon(R.drawable.ic_key_half_space)
+            contentDescription = context.getString(R.string.key_name_half_space)
+            setOnClickListener { type() }
+        }
+        parent.addView(b, fixedLp(PUNCT_KEY_DP, halfGap, halfGap))
+        specialIconButtons[SpecialKey.HALF_SPACE] = b
+        lensTargets += LensTarget(
+            b, character = false, label = { context.getString(R.string.key_name_half_space) }, nameRes = R.string.key_name_half_space,
+        ) { type() }
+    }
+
     /** A tablet's arrow key beside the space bar (#1124): moves the cursor one letter, held on and on. */
     @SuppressLint("ClickableViewAccessibility")
     private fun addArrowKey(parent: LinearLayout, which: SpecialKey, halfGap: Int) {
@@ -1870,16 +1894,14 @@ class DynamicKeyboardView(
         leftM: Int,
         rightM: Int
     ) {
-        val layout = KeyboardLoader.load(context, R.xml.special_dot)
-        val key = layout.rows.firstOrNull()?.keys?.firstOrNull()
+        val key = scriptMarks?.period ?: KeyboardLoader.load(context, R.xml.special_dot).rows.firstOrNull()?.keys?.firstOrNull()
         val cell = key?.let { makeKeyCell(it, defaultSinglePreviewDurationMs, mark = true) }
         parent.addView(cell?.root, fixedLp(fixedDp, leftM, rightM))
     }
 
     /** The comma; with [SHOW_VOICE_MARK] on, a microphone in its corner (voice input will live on its long press). */
     fun addSpecialComa(parent: LinearLayout, fixedDp: Int, leftM: Int, rightM: Int) {
-        val layout = KeyboardLoader.load(context, R.xml.special_comma)
-        val key = layout.rows.firstOrNull()?.keys?.firstOrNull() ?: return
+        val key = scriptMarks?.comma ?: KeyboardLoader.load(context, R.xml.special_comma).rows.firstOrNull()?.keys?.firstOrNull() ?: return
         val cell = makeKeyCell(
             key, defaultSinglePreviewDurationMs,
             cornerIcon = R.drawable.ic_mic_24.takeIf { SHOW_VOICE_MARK },

@@ -239,11 +239,13 @@ class BlockedWords private constructor(
         /**
          * The form a word is compared in: composed (NFC), without the punctuation and spaces around it,
          * lower case by the language-free rules (Locale.ROOT; the Turkish "İ" as "i", not as "i" and a dot), "ё" as "е" (as the dictionary compares
-         * them), Greek's final sigma as sigma, the typographic apostrophe and the Hebrew geresh as the plain one.
+         * them), Greek's final sigma as sigma, the typographic apostrophe and the Hebrew geresh as the plain one. In Arabic
+         * script without vowel marks, one code for a letter that has several ([ArabicLetters], #1291).
          */
         fun key(word: String): String {
             // The Hebrew geresh (׳) is the apostrophe too: a word blocked either way is blocked both ways (#761).
-            return asWritten(word).lowercase(Locale.ROOT).replace("i\u0307", "i").replace('ё', 'е').replace('ς', 'σ').replace('’', '\'').replace('׳', '\'')
+            val key = asWritten(word).lowercase(Locale.ROOT).replace("i\u0307", "i").replace('ё', 'е').replace('ς', 'σ').replace('’', '\'').replace('׳', '\'')
+            return ArabicLetters.ARABIC.fold(key)
         }
 
         /** Whether [word] can be on the list: one word, at most [MAX_WORD_LENGTH] characters, with a letter or a digit. */
