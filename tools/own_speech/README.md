@@ -89,6 +89,23 @@ Needed: a debug build on the listener with the models (`push_models.ps1`), our k
 (the panel's page and Android's question), and for building the two small programs Java, the Android SDK and the Kotlin
 compiler that Gradle has downloaded.
 
+### Other keyboards
+
+`-Keyboard gboard` or `samsung` runs the same playing, room measurement and counting with another keyboard of the
+listening device (English, Russian, Hebrew). What the two need, set up by hand once:
+
+- the three languages added in the keyboard, and its microphone question answered;
+- Gboard sends the keyboard's language to Google's server. Samsung's keyboard, as it comes, opens Google voice typing,
+  which has its own list of languages and listens for any of them: add all three there.
+
+`-From <n>` takes the recordings in the list's order from the n-th on, so that rounds of several keyboards hear the same
+ones in turn; `-Room <dB>` takes a room measured a moment ago; `-BuildDir` builds the two small programs once.
+`-Case room -Room 0 -Volume 0` plays nothing: a silent try of the keys, the languages and the reading of the field.
+
+The counting is in `air_count.ps1`, with its tests in `air_count_test.ps1`: letter case, punctuation, Hebrew points and
+ё/е do not count, and a number written in digits equals the same number in words. The figures of `air_results.tsv` of
+2027-01-01 were counted without the last rule.
+
 ## Long speech, loudness and noise, from files
 
 `long_check.py make` joins short recordings into ones of 30, 60, 120 and 300 s (with pauses, and without), for

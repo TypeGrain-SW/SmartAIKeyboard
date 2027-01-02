@@ -13,7 +13,12 @@ It needs a debug build on the listening device, the keyboard chosen as its keybo
 panel's own page and Android's question), and the models (push_models.ps1). "Only on this phone" stays as it is.
 Recordings are 16 kHz 16-bit mono WAV files listed in <folder>\<language>.json as {"f": file, "raw": text, "dur": s};
 they are brought to one level (-18 dBFS, peaks under -1), and removed from the devices at the end. It makes sound.
-A further language needs only its recordings. "g" (FEMALE or MALE) in the list, where given, is counted.
+A further language needs only its recordings.
+
+-Keyboard gboard or samsung does the same with another keyboard of the listening device (English, Russian, Hebrew):
+the playing, the room's noise and the counting (air_count.ps1) are the same code. Gboard must be installed, both must
+have the three languages, and their microphone questions must have been answered by hand. Samsung's keyboard is
+expected with Google voice typing as its voice input, as it comes; that has its own list of languages. "g" (FEMALE or MALE) in the list, where given, is counted.
 Each run says how far the speech is above the room's noise at the listener's microphone: under about 15 dB it says
 nothing about the recognizer. A line of each run is added to <Out>\results.tsv.
 
@@ -26,8 +31,15 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[\w.:\-]+$')][string]$Speaker,
     # "ru", "en", "he" or any other: its recordings are listed in <folder>\<language>*.json.
     [Parameter(Mandatory)][ValidatePattern('^[a-z]{2,3}$')][string]$Language,
-    # gigaam and tiny are Typegrain's own; phone is the recognizer of the listening device.
-    [Parameter(Mandatory)][ValidateSet('gigaam', 'tiny', 'phone')][string]$Recognizer,
+    # For our keyboard: gigaam and tiny are Typegrain's own; phone is the recognizer of the listening device.
+    [ValidateSet('gigaam', 'tiny', 'phone')][string]$Recognizer = 'gigaam',
+    [ValidateSet('ours', 'gboard', 'samsung')][string]$Keyboard = 'ours',
+    # Takes the recordings as the list has them, from this one on (0 is the first), instead of spreading over it.
+    [int]$From = -1,
+    # dB above the room, when it was measured a moment ago: it is not measured again.
+    [double]$Room = [double]::NaN,
+    # Where the two small programs are built, once for several runs.
+    [string]$BuildDir = '',
     [int]$Count = 5,
     [Parameter(Mandatory)][string]$Sentences,
     # room: nothing is played, and nothing may be written. plain; pause: 3 s of silence in the middle; again: a second listening at once after the first;
@@ -58,6 +70,8 @@ $ime = "$Package/com.github.dm17ryk.smartaikeyboard.ime.LlmKeyboardService"
 $there = '/data/local/tmp/typegrain_air'
 $repo = Join-Path $PSScriptRoot '../..'
 New-Item -ItemType Directory -Force $Out | Out-Null
+$built = if ($BuildDir) { $BuildDir } else { "$Out/build" }
+. (Join-Path $PSScriptRoot 'air_count.ps1')
 
 function Invoke-On([string]$serial, [string]$command) { & $Adb -s $serial shell $command 2>&1 }
 function Send-To([string]$serial, [string[]]$files, [string]$to) {
@@ -80,14 +94,15 @@ function Build-Programs {
     $cache = Join-Path ($env:GRADLE_USER_HOME ?? (Join-Path $HOME '.gradle')) 'caches'
     $android = Get-Newest "$Sdk/platforms/*/android.jar"
     $d8 = Get-Newest "$Sdk/build-tools/*/lib/d8.jar"
-    $build = "$Out/build"
+    $build = $built
+    if ($BuildDir -and (Test-Path "$build/player.zip") -and ($NoFile -or $Keyboard -ne 'ours' -or (Test-Path "$build/texts.zip"))) { return }
     if (Test-Path $build) { Remove-Item $build -Recurse -Force }
     New-Item -ItemType Directory -Force "$build/player", "$build/texts" | Out-Null
     $said = & $javac --release 11 -cp $android -d "$build/player" (Join-Path $PSScriptRoot 'AirPlayer.java') (Join-Path $PSScriptRoot 'AirMeter.java') 2>&1
     if ($LASTEXITCODE -ne 0) { throw "AirPlayer does not compile: $said" }
     $said = & $java -cp $d8 com.android.tools.r8.D8 --min-api 30 --lib $android --output "$build/player.zip" (Get-ChildItem "$build/player/*.class").FullName 2>&1
     if ($LASTEXITCODE -ne 0) { throw "d8 failed: $said" }
-    if ($NoFile -or $Recognizer -eq 'phone') { return }
+    if ($NoFile -or $Keyboard -ne 'ours' -or $Recognizer -eq 'phone') { return }
 
     $jars = "$cache/modules-2/files-2.1/org.jetbrains.kotlin"
     $kotlin = 'kotlin-compiler-embeddable', 'kotlin-stdlib', 'kotlin-script-runtime', 'kotlin-reflect', 'kotlin-daemon-embeddable' |
@@ -189,29 +204,6 @@ function Measure-Room([string[]]$names) {
     [pscustomobject]@{ Room = [Math]::Round($quiet, 1); Speech = [Math]::Round($loud, 1); Above = [Math]::Round($loud - $quiet, 1) }
 }
 
-# ---- counting
-
-function Get-Words([string]$text) {
-    $t = $text.ToLowerInvariant().Normalize([Text.NormalizationForm]::FormKD)
-    $t = [regex]::Replace($t, '(?!\u0306)\p{Mn}', '').Normalize([Text.NormalizationForm]::FormC)
-    $t = [regex]::Replace($t, '(?<=[\p{L}\p{N}])[\u0027\u2019\u0060\u05F3\u05F4\u0022\u201C\u201D](?=[\p{L}\p{N}])', '')
-    @([regex]::Split($t, '[^\p{L}\p{N}]+') | Where-Object { $_ })
-}
-
-function Get-Wrong([string]$right, [string]$said) {
-    $a = Get-Words $right; $b = Get-Words $said
-    $row = [int[]](0..$b.Count)
-    for ($i = 0; $i -lt $a.Count; $i++) {
-        $next = [int[]]::new($b.Count + 1); $next[0] = $i + 1
-        for ($j = 0; $j -lt $b.Count; $j++) {
-            $cost = if ($a[$i] -ceq $b[$j]) { 0 } else { 1 }
-            $next[$j + 1] = [Math]::Min([Math]::Min($row[$j + 1] + 1, $next[$j] + 1), $row[$j] + $cost)
-        }
-        $row = $next
-    }
-    [pscustomobject]@{ Wrong = $row[-1]; Of = $a.Count }
-}
-
 # ---- the listening device's screen
 
 # The panel's texts in the languages of the app, as patterns: the device may show any of them.
@@ -227,7 +219,7 @@ function Test-Says([string]$text, [string]$name) { foreach ($p in $strings[$name
 
 function Get-Screen {
     $xml = $null
-    for ($try = 0; $try -lt 3 -and -not $xml; $try++) {
+    for ($try = 0; $try -lt 5 -and -not $xml; $try++) {
         $raw = (Invoke-On $Listener "uiautomator dump --windows $there/u.xml >/dev/null 2>&1 && cat $there/u.xml && rm $there/u.xml") -join "`n"
         if ($raw -match '<displays') { try { $xml = [xml]$raw.Substring($raw.IndexOf('<?xml')) } catch { } }
     }
@@ -280,6 +272,8 @@ function Get-Panel($screen) {
 
 function Get-Field($screen) {
     $f = $screen | Where-Object { $_.Class -like '*EditText' -and $_.Window -eq 'TYPE_APPLICATION' } | Select-Object -First 1
+    # Google voice typing on a wide screen covers the app with a field of its own.
+    if (-not $f) { $f = $screen | Where-Object Class -like '*EditText' | Select-Object -First 1 }
     if (-not $f) { throw 'the try field is not on the screen' }
     $f
 }
@@ -295,7 +289,7 @@ function Open-Field {
     Start-Sleep -Seconds 2
     for ($try = 0; $try -lt 4; $try++) {
         $screen = Get-Screen
-        if ($screen | Where-Object { $_.Window -eq 'TYPE_INPUT_METHOD' -and $_.Package -eq $Package }) { return }
+        if ($screen | Where-Object { $_.Window -eq 'TYPE_INPUT_METHOD' -and $_.Package -eq $imePackage }) { return }
         Tap (Get-Field $screen)
         Start-Sleep -Seconds 2
     }
@@ -342,13 +336,16 @@ fi
     if ($prefs -notmatch "own_engine`" value=`"$own`"") { throw "the recognizer could not be chosen: $prefs" }
 }
 
-function Clear-Field {
-    $screen = Get-Screen
+# Returns the screen as it is when the field is empty.
+function Clear-Field($screen) {
+    if (-not $screen) { $screen = Get-Screen }
     $f = Get-Field $screen
     if (-not $f.Empty -and $f.Text) {
         Tap $f
         Invoke-On $Listener 'input keycombination 113 29; input keyevent 67' | Out-Null
+        $screen = Get-Screen
     }
+    $screen
 }
 
 # The microphone of the voice panel, opening the panel first.
@@ -408,6 +405,87 @@ function Wait-Panel([string[]]$states, [int]$seconds) {
 # The lines about voice of the app's debug log: times and error codes, never a text. Empty without Debug mode.
 function Get-VoiceLines { @(Invoke-On $Listener "run-as $Package sh -c 'cat files/debug/pending/* 2>/dev/null' | grep -a voice") }
 
+# ---- the other keyboards
+
+$others = @{
+    gboard  = @{ Ime = 'com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME'; Records = 'com.google.android.inputmethod.latin' }
+    samsung = @{ Ime = 'com.samsung.android.honeyboard/.service.HoneyBoardService'; Records = 'com.google.android.tts' }
+}
+if ($Keyboard -ne 'ours') { $ime = $others[$Keyboard].Ime }
+$imePackage = $ime -replace '/.*$', ''
+$model = if ($Keyboard -eq 'ours') { $Recognizer } else { $Keyboard }
+# The language's name on the space bar, and in Gboard's list of languages.
+$spaceNames = @{
+    gboard  = @{ en = 'English'; ru = 'Русский'; he = 'עברית' }
+    samsung = @{ en = 'English (US)'; ru = 'Русский'; he = 'עברית' }
+}
+$gboardEntries = @{ en = 'English (US)'; ru = 'Русский (Россия)'; he = 'עברית' }
+# Gboard's own window speaks the language of the keyboard.
+$gboardStart = 'Use voice typing', 'Включить голосовой ввод', 'שימוש בהכתבה בקול'
+$gboardStop = 'Stop voice typing', 'Завершить голосовой ввод', 'הפסקת ההכתבה בקול'
+
+function Get-DefaultIme { (Invoke-On $Listener 'settings get secure default_input_method') -join '' }
+
+# The language the keyboard says it is in: the text of its space bar.
+function Get-Shown($screen) {
+    if ($Keyboard -eq 'ours') {
+        $wanted = [Globalization.CultureInfo]::GetCultureInfo($Language).NativeName -replace ' \(.*$', ''
+        return $screen | Where-Object { $_.Window -eq 'TYPE_INPUT_METHOD' -and $_.Text -ieq $wanted } | Select-Object -First 1 -ExpandProperty Text
+    }
+    # Samsung's is the key's text, Gboard's its description.
+    foreach ($n in $screen | Where-Object Package -eq $imePackage) {
+        foreach ($said in $n.Text, $n.Desc) { if ($said -cin @($spaceNames[$Keyboard].Values)) { return $said } }
+    }
+}
+
+function Set-OtherLanguage {
+    $wanted = $spaceNames[$Keyboard][$Language]
+    for ($try = 0; $try -lt 6; $try++) {
+        $screen = Get-Screen
+        $shown = Get-Shown $screen
+        if ($shown -ceq $wanted) { return $screen }
+        if (-not $shown) { Open-Field; Start-Sleep -Seconds 1; continue }
+        if ($Keyboard -eq 'samsung') {
+            $next = $screen | Where-Object { $_.Package -eq $imePackage -and $_.Desc -match '^Change to ' } | Select-Object -First 1
+            if ($next) { Tap $next; Start-Sleep -Seconds 2 }
+        } else {
+            $space = $screen | Where-Object { $_.Package -eq $imePackage -and ($_.Text -ceq $shown -or $_.Desc -ceq $shown) } | Select-Object -First 1
+            Invoke-On $Listener "input swipe $([int]$space.X) $([int]$space.Y) $([int]$space.X) $([int]$space.Y) 900" | Out-Null
+            Start-Sleep -Seconds 2
+            $entry = Get-Screen | Where-Object { $_.Text -ceq $gboardEntries[$Language] } | Select-Object -First 1
+            if ($entry) { Tap $entry; Start-Sleep -Seconds 2 }
+        }
+    }
+    throw "$Keyboard does not show $wanted on its space bar"
+}
+
+# The microphone key, and the key that stops a listening that still runs.
+function Get-Mic($screen) {
+    if ($Keyboard -eq 'gboard') { return $screen | Where-Object { $_.Package -eq $imePackage -and $_.Desc -cin $gboardStart } | Select-Object -First 1 }
+    # Samsung's key for voice input sits on the navigation bar.
+    $screen | Where-Object { $_.Desc -match 'Google Voice Typing' } | Select-Object -First 1
+}
+function Get-Stop($screen) {
+    if ($Keyboard -eq 'gboard') { return $screen | Where-Object { $_.Package -eq $imePackage -and $_.Desc -cin $gboardStop } | Select-Object -First 1 }
+    $screen | Where-Object { $_.Desc -ceq 'Tap to pause' } | Select-Object -First 1
+}
+
+# What the field shows, '' for its hint.
+function Get-Text($screen) {
+    $f = Get-Field $screen
+    if ($f.Empty -or $f.Text -ceq 'Try typing here') { '' } else { "$($f.Text)".Trim() }
+}
+
+# Google voice typing is a keyboard of its own: back to Samsung's.
+function Close-Voice {
+    if ($Keyboard -ne 'samsung') { return }
+    for ($try = 0; $try -lt 3 -and (Get-DefaultIme) -ne $ime; $try++) {
+        $back = Get-Screen | Where-Object { $_.Desc -ceq 'Keyboard input' } | Select-Object -First 1
+        if ($back) { Tap $back } else { Invoke-On $Listener 'input keyevent 4' | Out-Null }
+        Start-Sleep -Seconds 2
+    }
+}
+
 # ---- the run
 
 $list = Get-ChildItem $Sentences -Filter "$Language*.json" | Select-Object -First 1
@@ -420,8 +498,10 @@ $byVoice = @($all | Group-Object g | ForEach-Object {
     , @(for ($i = 0; $i -lt $group.Count -and $i / $step -lt $Count; $i += $step) { $group[$i] })
 })
 $chosen = @(for ($i = 0; $i -lt $Count; $i++) { foreach ($group in $byVoice) { if ($i -lt $group.Count) { $group[$i] } } }) | Select-Object -First $Count
+if ($From -ge 0) { $chosen = @($all | Select-Object -Skip $From -First $Count) }
+if (-not $chosen) { throw "nothing to play in $($list.FullName)" }
 $voices = @($chosen | Group-Object g | Sort-Object Name | ForEach-Object { "$(if ($_.Name) { $_.Name.ToLowerInvariant() } else { 'unknown' }) $($_.Count)" }) -join ', '
-$name = "$Language-$Recognizer-$Case"
+$name = "$Language-$model-$Case"
 $level = @{ quiet = 7; loud = 15 }[$Case] ?? $Volume
 $before = if ($RestoreVolume -ge 0) { $RestoreVolume } else {
     [regex]::Match((Invoke-On $Speaker 'dumpsys audio') -join "`n", '(?s)STREAM_MUSIC:.*?streamVolume:(\d+)').Groups[1].Value
@@ -443,14 +523,14 @@ $rows = [System.Collections.Generic.List[object]]::new()
 try {
     Invoke-On $Speaker "mkdir -p $there" | Out-Null
     Invoke-On $Listener "mkdir -p $there/wav" | Out-Null
-    Send-To $Speaker @("$Out/build/player.zip") "$there/player.zip"
+    Send-To $Speaker @("$built/player.zip") "$there/player.zip"
     Send-To $Speaker @($files | ForEach-Object { "$wavs/$_" }) "$there/"
-    Send-To $Listener @("$Out/build/player.zip") "$there/player.zip"
+    Send-To $Listener @("$built/player.zip") "$there/player.zip"
     Invoke-On $Listener "chmod 755 $there; chmod 644 $there/player.zip" | Out-Null
     Invoke-On $Speaker "cmd media_session volume --stream 3 --set $level" | Out-Null
 
-    if (-not $NoFile -and $Recognizer -ne 'phone') {
-        Send-To $Listener @("$Out/build/texts.zip") "$there/texts.zip"
+    if (-not $NoFile -and $Keyboard -eq 'ours' -and $Recognizer -ne 'phone') {
+        Send-To $Listener @("$built/texts.zip") "$there/texts.zip"
         Send-To $Listener @($files | ForEach-Object { "$wavs/$_" }) "$there/wav/"
         Invoke-On $Listener "chmod 755 $there $there/wav; chmod 644 $there/texts.zip $there/wav/*" | Out-Null
         $apk = Invoke-On $Listener "pm path $Package" | ForEach-Object { "$_".Trim() -replace '^package:', '' } | Where-Object { $_ -like '*/base.apk' } | Select-Object -First 1
@@ -464,14 +544,19 @@ try {
         foreach ($l in Get-Content "$Out/$name.file.tsv" -Encoding utf8) { $p = $l -split "`t"; if ($p.Count -ge 2) { $withoutAir[$p[0]] = $p[1] } }
     }
 
-    Set-Recognizer $(if ($Recognizer -eq 'phone') { 'phone' } else { $Recognizer })
+    if ($Keyboard -eq 'ours') { Set-Recognizer $Recognizer }
+    else {
+        Invoke-On $Listener "ime enable $ime; ime set $ime" | Out-Null
+        if ((Get-DefaultIme) -ne $ime) { throw "$Keyboard cannot be chosen" }
+    }
     $first = Read-Wav "$wavs/$($files[0])"
     Write-Wav "$Out/level.wav" $first[0..([Math]::Min($first.Length, 16000 * 6) - 1)]
     Send-To $Speaker @("$Out/level.wav") "$there/level.wav"
-    $loudness = Measure-Room @('level.wav')
-    "$name : room $($loudness.Room) dBFS, speech $($loudness.Speech) dBFS, $($loudness.Above) dB above, volume $level"
+    if ([double]::IsNaN($Room)) {
+        $loudness = Measure-Room @('level.wav')
+        "$name : room $($loudness.Room) dBFS, speech $($loudness.Speech) dBFS, $($loudness.Above) dB above, volume $level"
+    } else { $loudness = [pscustomobject]@{ Above = $Room } }
     Open-Field
-    Set-Language
     $nr = 0
     foreach ($s in $chosen) {
         $nr++
@@ -479,16 +564,18 @@ try {
         if ($Case -eq 'fresh') {
             Invoke-On $Listener "am force-stop $Package; ime set $ime" | Out-Null
             Open-Field
-            Set-Language
         }
         $turns = if ($Case -eq 'again') { 2 } else { 1 }
         for ($turn = 1; $turn -le $turns; $turn++) {
-            if ($turn -eq 1) { Clear-Field }
-            $row = [ordered]@{ Nr = $nr; Turn = $turn; File = $file; Keyboard = ''; Recorder = ''; Silenced = $false; State = ''; Message = ''; StartS = $null; SaidListening = $false; FirstS = $null; LastS = $null; Text = ''; Right = $s.raw }
+            $screen = $null
+            if ($Keyboard -eq 'ours') { Set-Language } else { $screen = Set-OtherLanguage }
+            if ($turn -eq 1) { $screen = Clear-Field $screen } elseif (-not $screen) { $screen = Get-Screen }
+            $row = [ordered]@{ Nr = $nr; Turn = $turn; File = $file; Keyboard = ''; Recorder = ''; Silenced = $false; State = ''; Message = ''; StartS = $null; SaidListening = $false; Shown = ''; Window = ''; KeyboardAfter = ''; ShownAfter = ''; Above = $loudness.Above; FirstS = $null; LastS = $null; Text = ''; Right = $s.raw }
             $script:named = ''; $stopped = $false
             $logged = @(Get-VoiceLines)
-            $row.Keyboard = (Invoke-On $Listener 'settings get secure default_input_method') -join ''
-            $f = Get-Field (Get-Screen)
+            $row.Keyboard = Get-DefaultIme
+            $row.Shown = Get-Shown $screen
+            $f = Get-Field $screen
             $old = if ($f.Empty) { '' } else { $f.Text }
             $recorded = Get-RecordEvents
             # The player is loaded before the microphone is tapped: listening ends after 5 s without speech.
@@ -500,13 +587,19 @@ try {
                 $play = [Diagnostics.Process]::Start($start)
                 if ($play.StandardOutput.ReadLine() -ne 'READY') { throw 'the speaker is not ready' }
             }
-            Start-Listening
+            if ($Keyboard -eq 'ours') { Start-Listening }
+            else {
+                $mic = Get-Mic $screen
+                if (-not $mic) { throw "$Keyboard shows no microphone key" }
+                Tap $mic
+            }
             # The panel says "Listening" when the microphone has opened, and reading the screen takes seconds: the
             # sound starts as soon as the recording is seen, and the panel is looked at while it plays.
             $rec = @(Wait-Recording $recorded 20)
             if (-not $rec) {
                 $panel = Get-Panel (Get-Screen)
                 $row.State = "did not listen: $($panel.State)"; $row.Message = $panel.Status
+                if ($Keyboard -ne 'ours') { $row.State = 'did not listen' }
             } else {
                 if ($play) {
                     Assert-Daytime
@@ -518,7 +611,28 @@ try {
                 }
                 $row.Recorder = (@($rec | ForEach-Object { [regex]::Match($_, 'pack:([\w.]+)').Groups[1].Value }) | Sort-Object -Unique) -join ','
                 $row.Silenced = [bool]($rec | Where-Object { $_ -match '(?<!not )silenced' })
-                if ($Case -eq 'room') {
+                if ($Keyboard -ne 'ours') {
+                    $last = ''; $lastAt = 0.0; $after = $null
+                    if (-not $play) { $played = [Diagnostics.Stopwatch]::StartNew() }
+                    while ($true) {
+                        if (-not $after -and (-not $play -or $play.HasExited)) { $after = [Diagnostics.Stopwatch]::StartNew(); $lastAt = 0.0 }
+                        $screen = Get-Screen
+                        $text = Get-Text $screen
+                        $listening = [bool](Get-Stop $screen)
+                        if ($listening) { $row.SaidListening = $true }
+                        # Gboard writes the language it listens in on its microphone.
+                        $badge = $screen | Where-Object { $_.Package -eq $imePackage -and $_.Desc -cin 'EN', 'RU', 'HE' } | Select-Object -First 1
+                        if ($badge) { $row.Window = $badge.Desc }
+                        if ($null -eq $row.FirstS -and $text) { $row.FirstS = [Math]::Round($played.Elapsed.TotalSeconds - 0.5, 1) }
+                        if ($text -cne $last) { $last = $text; $lastAt = if ($after) { $after.Elapsed.TotalSeconds } else { 0.0 } }
+                        if (-not $after -and -not $listening -and -not $row.Message) { $row.Message = "stopped listening $([Math]::Round($played.Elapsed.TotalSeconds - 0.5, 1)) s into the sound" }
+                        if ($after -and $after.Elapsed.TotalSeconds -ge 4 -and ($after.Elapsed.TotalSeconds - $lastAt -ge 4 -or $after.Elapsed.TotalSeconds -ge 30)) { break }
+                    }
+                    if ($play -and $play.StandardOutput.ReadToEnd() -notmatch 'DONE') { $row.Message = "the speaker did not play; $($row.Message)" }
+                    if ($last) { $row.LastS = [Math]::Round($lastAt, 1) }
+                    $stop = Get-Stop (Get-Screen)
+                    $row.State = if ($stop) { Tap $stop; Start-Sleep -Seconds 2; 'stopped by a tap' } else { 'stopped by itself' }
+                } elseif ($Case -eq 'room') {
                     $until = (Get-Date).AddSeconds(15)
                     do { $p = Get-Panel (Get-Screen) } while ($p.State -in 'listening', 'finishing' -and (Get-Date) -lt $until)
                     if ($p.State -eq 'listening') { Tap $p.Mic; $p = Wait-Panel @('off', 'failed', 'closed') 30 }
@@ -559,14 +673,29 @@ try {
                 }
             }
             if ($play -and -not $play.HasExited) { $play.Kill() }
-            $now = (Get-Field (Get-Screen))
-            $row.Text = if ($now.Empty) { '' } elseif ($turn -gt 1 -and $old -and $now.Text.StartsWith($old)) { $now.Text.Substring($old.Length).Trim() } else { $now.Text }
+            if ($Keyboard -ne 'ours') { Close-Voice }
+            $screen = Get-Screen
+            $now = Get-Field $screen
+            $row.Text = if ($now.Empty -or $now.Text -ceq 'Try typing here') { '' } elseif ($turn -gt 1 -and $old -and $now.Text.StartsWith($old)) { $now.Text.Substring($old.Length).Trim() } else { "$($now.Text)".Trim() }
             if (-not $row.Text -and $Case -ne 'room') { $row.Message = "NOTHING WRITTEN. $($row.Message)" }
             # What is said about the sound that was not played: any word is a wrong one.
             $lines = Get-VoiceLines
             $lines | Where-Object { $logged -notcontains $_ } | Add-Content "$Out/$name.voice.log" -Encoding utf8
             $w = if ($Case -eq 'room') { [pscustomobject]@{ Wrong = (Get-Words $row.Text).Count; Of = 0 } } else { Get-Wrong $s.raw $row.Text }
             $row.Wrong = $w.Wrong; $row.Words = $w.Of
+            $row.HasNumber = Test-HasNumber $s.raw
+            $row.Dots = $row.Text -match '[.?!…]'; $row.Commas = $row.Text -match ','; $row.Capitals = $row.Text -cmatch '\p{Lu}'
+            # The keyboard and its language, after as before.
+            if ($Keyboard -eq 'ours') {
+                $screen = Get-Screen
+                $abc = $screen | Where-Object { $_.Package -eq $Package -and $_.Text -eq 'ABC' } | Select-Object -First 1
+                if ((Get-Panel $screen).State -ne 'closed' -and $abc) { Tap $abc; Start-Sleep -Seconds 1 }
+            }
+            $row.KeyboardAfter = Get-DefaultIme
+            $row.ShownAfter = Get-Shown $(if ($Keyboard -eq 'ours') { Get-Screen } else { $screen })
+            $expected = if ($Keyboard -eq 'ours') { if ($Recognizer -ne 'phone') { $Package } } else { $others[$Keyboard].Records }
+            if ($expected -and $row.Recorder -and $row.Recorder -ne $expected) { $row.Message = "ANOTHER RECORDED. $($row.Message)" }
+            if ($row.Keyboard -ne $ime -or $row.KeyboardAfter -ne $ime -or -not $row.Shown -or $row.Shown -cne $row.ShownAfter) { $row.Message = "KEYBOARD OR LANGUAGE CHANGED. $($row.Message)" }
             if ($withoutAir.ContainsKey($file)) { $row.FileWrong = (Get-Wrong $s.raw $withoutAir[$file]).Wrong }
             $rows.Add([pscustomobject]$row)
             "$name $nr/$($chosen.Count) turn $turn : $($row.Recorder) silenced=$($row.Silenced) $($row.State) wrong $($row.Wrong)/$($row.Words) file $($row.FileWrong) sound $($row.StartS) s after the mic $($row.Message) [$script:named]"
@@ -574,7 +703,7 @@ try {
     }
 } finally {
     # As it was: own recognition on, the GigaAM model in its place.
-    Set-Recognizer 'gigaam'
+    if ($Keyboard -eq 'ours') { Set-Recognizer 'gigaam' } else { Close-Voice }
     Invoke-On $Speaker "cmd media_session volume --stream 3 --set $before; rm -r $there" | Out-Null
     Invoke-On $Listener "rm -r $there" | Out-Null
     $rows | ConvertTo-Json | Set-Content "$Out/$name.json" -Encoding utf8
@@ -590,10 +719,10 @@ $withoutAirText = & $percent (($file | Measure-Object FileWrong -Sum).Sum) (($fi
 if ($Case -eq 'room') { $air = "$(($rows | Measure-Object Wrong -Sum).Sum) words written"; $withoutAirText = '-' }
 $nothing = @($rows | Where-Object { -not $_.Text }).Count
 $who = (@($rows.Recorder | Where-Object { $_ } | Sort-Object -Unique) -join ' ') + $(if ($rows | Where-Object Silenced) { ' SILENCED' })
-$line = '| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} |' -f $Language, $Recognizer, $Case, $rows.Count,
+$line = '| {0} | {1} | {2} | {3} | {4} | {5} | {6} | {7} | {8} | {9} | {10} |' -f $Language, $model, $Case, $rows.Count,
     $air, $withoutAirText, $nothing, (& $middle $rows.FirstS), (& $middle $rows.LastS), $loudness.Above, $who
 $line | Add-Content "$Out/table.md" -Encoding utf8
 $kept = "$Out/results.tsv"
 if (-not (Test-Path $kept)) { "date`tbuild`tmodel`tlanguage`tcase`trecordings`tspeakers`twrong over the air`twrong from the file`tnothing written`tdB above the room`tvolume`trecorder" | Set-Content $kept -Encoding utf8 }
-(@((Get-Date -Format 'yyyy-MM-dd HH:mm'), $build, $Recognizer, $Language, $Case, $rows.Count, $voices, $air, $withoutAirText, $nothing, $loudness.Above, $level, $who) -join "`t") | Add-Content $kept -Encoding utf8
+(@((Get-Date -Format 'yyyy-MM-dd HH:mm'), $build, $model, $Language, $Case, $rows.Count, $voices, $air, $withoutAirText, $nothing, $loudness.Above, $level, $who) -join "`t") | Add-Content $kept -Encoding utf8
 $line
