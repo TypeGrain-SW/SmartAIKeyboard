@@ -344,4 +344,55 @@ class CodeTokenLearningTest {
         assertTrue("zorbex" in l.corrector.learnedWords())
         assertEquals("the pick is its use", 0, used)
     }
+
+    @Test
+    fun `another word picked inside a name teaches no fix, typed there or at the cursor`() {
+        val l = Lang("en", "zorbex", "hello")
+        repeat(2) {
+            val k = Keys(l)
+            k.type("user_wrold")
+            k.session.pick("would")
+            k.send(readable = false)
+            l.learner.onReplaced(
+                CommittedWord("zorbx", "zorbex", corrected = false, touches = null, picked = true, inName = true),
+                "7-", fieldStart = true, fix = "zorbx" to "zorbex",
+            )
+        }
+        assertTrue(l.model.fixesOf("wrold").isEmpty())
+        assertTrue(l.model.fixesOf("zorbx").isEmpty())
+    }
+
+    @Test
+    fun `undoing several corrections at once counts no piece of a name`() {
+        for ((inName, count) in listOf(false to 1.0, true to 0.0)) {
+            val l = Lang("en", "zorbex", "hello")
+            l.commit("teh", "the", corrected = true)
+            l.commit("wrld", "world", corrected = true)
+            l.learner.onUndone("teh wrld", inName = inName)
+            assertEquals("in a name: $inName", count, l.model.keptOverCorrectionCount("teh"), 0.0)
+            assertEquals(1.0, l.model.keptOverCorrectionCount("wrld"), 0.0)
+        }
+    }
+
+    @Test
+    fun `a hyphenated word added is taken back from a site name too`() {
+        val l = Lang("en", "zorbex", "hello")
+        assertTrue(l.corrector.addUserWord("zorbex-qrnt", WordSource.PICKED))
+        l.learner.wordAdded(l.corrector, "zorbex-qrnt")
+        l.learner.finish("hello zorbex-qrnt.com")
+        assertFalse("zorbex-qrnt" in l.corrector.learnedWords())
+    }
+
+    @Test
+    fun `a word the user had in the other geresh spelling is not newly added`() {
+        val l = languages[2]
+        l.corrector.addUserWord("צ'זבנג", WordSource.TYPED)
+        l.model.learnWord(null, "צ׳זבנג")
+        val k = Keys(l)
+        val added = ArrayList<String>()
+        k.session.onWordAdded = { _, word -> added += word }
+        for (ch in "צ׳זבנג") k.session.onLetter(ch.toString())
+        assertTrue(k.session.learnTypedPick())
+        assertEquals(emptyList<String>(), added)
+    }
 }

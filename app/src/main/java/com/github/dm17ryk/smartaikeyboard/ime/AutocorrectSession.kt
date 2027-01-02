@@ -1233,7 +1233,7 @@ class AutocorrectSession(
     private fun learnConfirmed(word: String, source: WordSource): Boolean {
         val c = dictionaryOf(word) ?: return false
         val usesBefore = c.personal?.wordCount(c.casing.lower(word)) ?: 0.0
-        val had = c.casing.lower(word) in c.learnedWords()
+        val had = c.isOwnWord(word) // in any of its spellings (a geresh)
         if (!c.isKnown(word) && !LearnRule.confirmed(word, usesBefore) || !c.addUserWord(word, source, inUse = true)) return false
         if (!had) onWordAdded(c, word)
         return true
@@ -1518,7 +1518,7 @@ class AutocorrectSession(
             (u.own ?: u).takeIf { it.behind }?.let { undoneBehind += it.original.lowercase() to it.committed.trimEnd().lowercase() }
             // Learned only once kept: an edit right away means the typo was not meant. The journal too
             // changes only then: Redo puts the correction back in, and its entry is still there.
-            restored = Restored(u.original, u.learnWord, u.entriesAfter, u.journaled ?: u.original, u.lastJournaled, inName(u.original, u.tail))
+            restored = Restored(u.original, u.learnWord, u.entriesAfter, u.journaled ?: u.original, u.lastJournaled, u.original.substringBefore(' ').let { inName(it, u.original.removePrefix(it) + u.tail) })
             return true
         }
         return false
