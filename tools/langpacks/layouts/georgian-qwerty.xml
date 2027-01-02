@@ -14,10 +14,10 @@
     </row>
     <row>
         <key l="ქ" lp="%"/>
-        <key l="წ" lp="^ჭ"/>
+        <key l="წ" lp="ჭ^"/>
         <key l="ე" lp="~"/>
-        <key l="რ" lp="|ღ"/>
-        <key l="ტ" lp="[თ"/>
+        <key l="რ" lp="ღ|"/>
+        <key l="ტ" lp="თ["/>
         <key l="ყ" lp="]"/>
         <key l="უ" lp="&lt;"/>
         <key l="ი" lp="&gt;"/>
@@ -26,19 +26,19 @@
     </row>
     <row>
         <key l="ა" lp="@"/>
-        <key l="ს" lp="#შ"/>
+        <key l="ს" lp="შ#"/>
         <key l="დ" lp="&amp;"/>
         <key l="ფ" lp="*"/>
         <key l="გ" lp="-"/>
         <key l="ჰ" lp="+"/>
-        <key l="ჯ" lp="=ჟ"/>
+        <key l="ჯ" lp="ჟ="/>
         <key l="კ" lp="("/>
         <key l="ლ" lp=")"/>
     </row>
     <row>
-        <key l="ზ" lp="_ძ"/>
+        <key l="ზ" lp="ძ_"/>
         <key l="ხ" lp="$"/>
-        <key l="ც" lp="&quot;'’«»„“”ჩ"/>
+        <key l="ც" lp="ჩ&quot;'’«»„“”"/>
         <key l="ვ" lp=":"/>
         <key l="ბ" lp=";"/>
         <key l="ნ" lp="/"/>

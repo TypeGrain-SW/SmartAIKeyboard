@@ -27,7 +27,7 @@
     <row>
         <key l="ք" lp="%"/>
         <key l="ո" lp="^"/>
-        <key l="ե" lp="~և"/>
+        <key l="ե" lp="և~"/>
         <key l="ռ" lp="|"/>
         <key l="տ" lp="["/>
         <key l="ը" lp="]"/>
