@@ -30,8 +30,11 @@ object KeyboardWindow {
      * A width and a height in px, and the navigation bar's height at the display's bottom edge, where the
      * keyboard keeps room for it under its keys; null where the display is not known: a caller then
      * takes its own window's. [tablet]: the display's shorter side is [TABLET_MIN_DP] or more (#1124).
+     * [behindBar]: the keyboard's background goes on behind the bar; not before Android 8.0 ([NavBarRoom]).
      */
-    data class Area(val widthPx: Int, val heightPx: Int, val navBottomPx: Int? = null, val tablet: Boolean = false) {
+    data class Area(
+        val widthPx: Int, val heightPx: Int, val navBottomPx: Int? = null, val tablet: Boolean = false, val behindBar: Boolean = true,
+    ) {
         /** A tablet turned sideways (#1124): wider keys, and the whole keyboard in half of the screen. */
         val wideTablet: Boolean get() = tablet && widthPx > heightPx
 
@@ -52,7 +55,8 @@ object KeyboardWindow {
     fun isTablet(config: Configuration): Boolean = config.smallestScreenWidthDp >= TABLET_MIN_DP
 
     /** The area for [context]: an activity, or the input method service. */
-    fun area(context: Context): Area = largestWindow(context) ?: displayArea(context)
+    fun area(context: Context): Area =
+        largestWindow(context) ?: displayArea(context).copy(behindBar = NavBarRoom.reachesBehindBar)
 
     /**
      * Android 11 and later: the largest window on the display (the whole display area, also in split

@@ -388,7 +388,7 @@ object KeyboardSize {
     /**
      * Height of the area behind the keys in the keyboard's [window] ([KeyboardWindow.area]): with the
      * room for the navigation bar at the display's bottom, where the keyboard is, or [ownNavBottomPx]
-     * (the caller's own window's) where the display's is not known.
+     * (the caller's own window's) where the display's is not known. None where the keyboard's window ends above the bar.
      */
     fun backdropHeightPx(
         style: KeyboardStyle, density: Float, window: KeyboardWindow.Area, ownNavBottomPx: Int,
@@ -402,7 +402,7 @@ object KeyboardSize {
             val width = split.keysWidthPx.takeIf { it > 0 } ?: window.widthPx
             largeKeysFit(style, density, fit, width, largeKeysAcross)
         } else false
-        return backdropHeightPx(style, density, window.rowsPx, window.navBottomPx ?: ownNavBottomPx, large)
+        return backdropHeightPx(style, density, window.rowsPx, if (window.behindBar) window.navBottomPx ?: ownNavBottomPx else 0, large)
     }
 
     /** Width over height of the area behind the keys in the keyboard's [window]; [ownNavBottomPx] as for [backdropHeightPx]. */
