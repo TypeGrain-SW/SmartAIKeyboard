@@ -14,7 +14,8 @@ package com.github.dm17ryk.smartaikeyboard.voice
  *   for that as long as there is progress. What is ready in the end is told, and that something is missing too
  *   ([SpeechError.CUT_SHORT]). An error that has a reason is told as that reason, before [stop] and after it.
  * - A recognizer may answer late or twice: what does not belong to the utterance going on is let go.
- * - A recognizer whose service went away (error 11) is opened again, once in a session (#1222).
+ * - A recognizer whose service went away (error 11) is opened again, once (#1222), and once more after each text: some
+ *   services go away at every pause (#1284).
  * - [mayListen] is asked right before the microphone opens, for every utterance: when it says no, it ends.
  * - [log] gets the engine, the recognizer's name, the language, times, error codes and whether there was sound;
  *   never a text, nor its length.
@@ -63,10 +64,9 @@ class VoiceSession(
     /** When the last text came, or the session began; and how often it was opened again since, for silence only. */
     private var textAt = 0L
     private var quietTries = 0
-    private var reopened = false
 
-    /** The one new try is under way: nothing else is tried until it listens. */
-    private var reopening = false
+    /** It was opened again after its service went away, and wrote nothing since. */
+    private var reopened = false
     private val soundCheck = SoundCheck()
 
     /** The recognizer got sound, in any utterance. */
@@ -203,7 +203,6 @@ class VoiceSession(
         if (state != State.STARTING) return
         state = if (isLast) State.STOPPING else State.LISTENING
         busyTries = 0
-        reopening = false
         stopTimer()
         if (isLast) return waitForRest()
         if (segments == 0 || quietTries > 0) log(line("ready") + ("ms" to timer.now() - startedAt))
@@ -223,7 +222,7 @@ class VoiceSession(
     private fun failed(code: Int) {
         val error = SpeechErrors.of(code)
         // Still busy with the utterance before, or with the one of the panel opened a moment ago: soon free.
-        if (state == State.STARTING && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES && !reopening) {
+        if (state == State.STARTING && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES) {
             busyTries++
             recognition?.cancel()
             return again(BUSY_MS)
@@ -244,6 +243,7 @@ class VoiceSession(
     private fun written() {
         textAt = timer.now()
         quietTries = 0
+        reopened = false
     }
 
     /** Nobody spoke, and the recognizer gave up too soon: whether it is opened again, which is counted. */
@@ -253,10 +253,10 @@ class VoiceSession(
         return true
     }
 
-    /** The service went away, often because Android restarted it: one new try, which the user need not ask for. */
+    /** The service went away, often because Android restarted it: a new try, which the user need not ask for. */
     private fun reopen() {
         reopened = true
-        reopening = true
+        busyTries = 0
         log(line("reopen"))
         recognition?.cancel()
         again(REOPEN_MS)

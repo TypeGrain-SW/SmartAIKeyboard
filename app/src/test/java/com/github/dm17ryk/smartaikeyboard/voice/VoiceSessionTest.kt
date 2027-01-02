@@ -372,26 +372,92 @@ class VoiceSessionTest {
     }
 
     @Test
-    fun `the second time it went away is the end, also much later`() {
+    fun `the second time in a row without a text between is the end, also much later`() {
         listening()
         phone.listener.onPartial("one")
         phone.listener.onError(gone)
         assertEquals("the words shown stay", listOf("partial one", "segment one", "reopening"), toldNow())
         timer.advance(VoiceSession.REOPEN_MS)
         phone.listener.onReady()
-        phone.listener.onFinal("Two.")
-        timer.advance(0)
-        phone.listener.onReady()
         toldNow()
+        timer.advance(9_000)
         phone.listener.onError(gone)
         timer.advance(60_000)
         assertEquals(listOf("end SERVICE"), toldNow())
-        assertEquals(3, phone.listeners.size)
+        assertEquals(2, phone.listeners.size)
+    }
+
+    @Test
+    fun `a service that goes away after each sentence is opened again each time (#1284)`() {
+        session.start()
+        for (i in 1..5) {
+            phone.listener.onReady()
+            if (i % 2 == 0) {
+                phone.listener.onFinal("Sentence $i.")
+                timer.advance(0)
+                phone.listener.onReady()
+            } else {
+                phone.listener.onPartial("Sentence $i.")
+            }
+            phone.listener.onError(gone)
+            timer.advance(VoiceSession.REOPEN_MS)
+        }
+        assertEquals((1..5).map { "segment Sentence $it." }, told.filter { it.startsWith("segment") })
+        assertFalse("$told", told.any { it.startsWith("end") })
+    }
+
+    @Test
+    fun `busy while it is opened again gets the same tries as at the first opening`() {
+        for (busy in listOf(1, 2, 4)) {
+            val ends = mutableListOf<SpeechError?>()
+            val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
+                override fun onListening() = Unit
+                override fun onPartial(text: String) = Unit
+                override fun onSegment(text: String) = Unit
+                override fun onEnd(error: SpeechError?) { ends += error }
+            })
+            session.start()
+            phone.listener.onReady()
+            phone.listener.onError(gone)
+            timer.advance(VoiceSession.REOPEN_MS)
+            repeat(busy) {
+                phone.listener.onError(SpeechErrors.RECOGNIZER_BUSY)
+                timer.advance(VoiceSession.BUSY_MS)
+            }
+            assertEquals("$busy", if (busy == 4) listOf(SpeechError.BUSY) else emptyList(), ends)
+            assertEquals("$busy", 2 + minOf(busy, VoiceSession.BUSY_TRIES), phone.listeners.size)
+            session.cancel()
+        }
+    }
+
+    @Test
+    fun `no match and gone at the same moment are one try, in either order`() {
+        for (codes in listOf(listOf(SpeechErrors.NO_MATCH, gone), listOf(gone, SpeechErrors.NO_MATCH))) {
+            val ends = mutableListOf<SpeechError?>()
+            val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
+                override fun onListening() = Unit
+                override fun onPartial(text: String) = Unit
+                override fun onSegment(text: String) = Unit
+                override fun onEnd(error: SpeechError?) { ends += error }
+            })
+            session.start()
+            phone.listener.onReady()
+            val first = phone.listener
+            codes.forEach(first::onError)
+            timer.advance(VoiceSession.REOPEN_MS)
+            assertEquals("$codes", 2, phone.listeners.size)
+            phone.listener.onReady()
+            phone.listener.onError(codes.first { it != codes[0] }) // the other kind has its own try still
+            timer.advance(VoiceSession.REOPEN_MS)
+            assertEquals("$codes", emptyList<SpeechError?>(), ends)
+            assertEquals("$codes", 3, phone.listeners.size)
+            session.cancel()
+        }
     }
 
     @Test
     fun `whatever goes wrong with the new try is told, with no third one`() {
-        for (code in listOf(gone, SpeechErrors.RECOGNIZER_BUSY, SpeechErrors.CLIENT, null)) {
+        for (code in listOf(gone, SpeechErrors.CLIENT, null)) {
             val ends = mutableListOf<SpeechError?>()
             val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
                 override fun onListening() = Unit
@@ -404,7 +470,7 @@ class VoiceSessionTest {
             timer.advance(VoiceSession.REOPEN_MS)
             if (code == null) timer.advance(VoiceSession.READY_MS) else phone.listener.onError(code)
             timer.advance(60_000)
-            assertEquals("$code", listOf(if (code == SpeechErrors.RECOGNIZER_BUSY) SpeechError.BUSY else SpeechError.SERVICE), ends)
+            assertEquals("$code", listOf(SpeechError.SERVICE), ends)
             assertEquals("$code", 2, phone.listeners.size)
         }
     }
