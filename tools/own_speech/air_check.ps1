@@ -260,12 +260,12 @@ function Get-Panel($screen) {
     }
     # Failed is what one of the panel's messages says, and nothing else: the keyboard has texts of its own (a clip's chip).
     if ($state -eq 'closed') {
-        $why = $ours | Where-Object { $n = $_; $n.Text -and ($strings.Keys | Where-Object { $_ -like 'voice_*' -and $_ -ne 'voice_on_phone_note' -and (Test-Says $n.Text $_) }) } | Select-Object -First 1
+        $why = $ours | Where-Object { $n = $_; $n.Text -and ($strings.Keys | Where-Object { $_ -like 'voice_*' -and $_ -notin 'voice_on_phone_note', 'voice_online_note' -and (Test-Says $n.Text $_) }) } | Select-Object -First 1
         if ($why) { $state = 'failed'; $status = $why.Text }
     }
     if ($state -in 'listening', 'finishing') {
         # the words are the panel's text under its status
-        $words = ($ours | Where-Object { $_.Class -like '*TextView' -and $_.Text -and $_.Text -ne $status -and -not (Test-Says $_.Text 'voice_on_phone_note') -and $_.Text.Length -gt 3 } | ForEach-Object Text) -join ' '
+        $words = ($ours | Where-Object { $_.Class -like '*TextView' -and $_.Text -and $_.Text -ne $status -and -not (Test-Says $_.Text 'voice_on_phone_note') -and -not (Test-Says $_.Text 'voice_online_note') -and $_.Text.Length -gt 3 } | ForEach-Object Text) -join ' '
     }
     # Who listens, as the panel says it while it does.
     $note = $ours | Where-Object { $_.Text -and (Test-Says $_.Text 'voice_on_phone_note') } | Select-Object -First 1
@@ -518,7 +518,8 @@ $wavs = "$Out/wav"
 New-Item -ItemType Directory -Force $wavs | Out-Null
 foreach ($s in $chosen) {
     $file = "$wavs/$(Split-Path $s.f -Leaf)"
-    if (-not (Test-Path $file)) { Write-Wav $file (Set-Level (Read-Wav $s.f)) }
+    # Every run anew: another list may have a file of the same name.
+    Write-Wav $file (Set-Level (Read-Wav $s.f))
 }
 $files = @($chosen | ForEach-Object { Split-Path $_.f -Leaf })
 
