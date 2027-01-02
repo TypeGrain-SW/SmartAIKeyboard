@@ -438,6 +438,52 @@ class SpeechStoreTest {
         assertEquals(0, removals.size)
     }
 
+    /** As Android leaves the folders when it ends the app between the two renames of an update. */
+    private fun killedInUpdate() {
+        val tmp = File(root, ".tmp").apply { mkdirs() }
+        assertTrue(File(root, id).renameTo(File(tmp, "$id.old")))
+        File(tmp, id).mkdirs()
+        File(tmp, "$id/he.tzf").writeText("half")
+    }
+
+    @Test
+    fun `a model whose update was killed between its renames is still installed, and is updated later`() {
+        withUpdate()
+        killedInUpdate()
+        models().run {
+            assertEquals(State.Installed(), state(of("he").single()))
+            assertEquals(1, version())
+            check()
+            assertTrue("the update is still offered", update(of("he").single()) != null)
+        }
+        killedInUpdate()
+        val queue = ArrayList<Runnable>()
+        val models = models { queue += it }
+        models.check()
+        assertEquals(1, version())
+        models.download(models.of("he").single())
+        val work = Thread { queue.single().run() }.apply { start() }
+        val until = System.nanoTime() + 30_000_000_000
+        while (removals.isEmpty() && System.nanoTime() < until) Thread.sleep(5)
+        removals.single()()
+        work.join(30_000)
+        assertEquals(2, version())
+        assertFalse(File(root, ".tmp").exists())
+    }
+
+    @Test
+    fun `the version before an update that was killed once it was in does not come back`() {
+        withUpdate()
+        File(root, id).copyRecursively(File(root, ".tmp/$id.old"))
+        val models = models()
+        val model = models.of("he").single()
+        assertEquals(State.Installed(), models.state(model))
+        models.remove(model)
+        removals.single()()
+        assertEquals(State.Absent(), models().run { state(of("he").single()) })
+        assertFalse(File(root, id).exists())
+    }
+
     @Test
     fun `while the list of models is read anew an installed one is never without its files' description`() {
         publish(entry(id = "newer-he"))

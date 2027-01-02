@@ -13,13 +13,16 @@ import org.json.JSONObject
  * - `<id>/` is an installed model with its [DEFINITION], given this name in one rename once all of it is written
  *   and checked;
  * - `.download/` holds a zip that is not whole yet, for the next try to go on from;
- * - `.tmp/` is work in progress.
+ * - `.tmp/` is work in progress, and for a moment the version an update takes the place of: `<id>.old` ([putBack]).
  *
  * Every method but [partial] waits for the network or the disk. One [install] at a time.
  */
 class SpeechStore(private val root: File, private val packs: PackStore) {
     private val tmp = File(root, ".tmp")
     private val downloads = File(root, ".download")
+
+    /** Held while a model's folder changes its place. */
+    private val places = Any()
 
     fun fetchCatalog(): CatalogAnswer = packs.fetchCatalog()
 
@@ -42,8 +45,10 @@ class SpeechStore(private val root: File, private val packs: PackStore) {
     }
 
     /** The folders of the models installed from a catalogue. */
-    fun installedIds(): List<String> =
-        root.list().orEmpty().filter { SpeechEntry.isId(it) && File(File(root, it), DEFINITION).isFile }
+    fun installedIds(): List<String> {
+        putBack()
+        return root.list().orEmpty().filter { SpeechEntry.isId(it) && File(File(root, it), DEFINITION).isFile }
+    }
 
     /** How much of [id]'s zip is here from a download that did not end, in bytes; 0 for nothing. */
     fun partial(id: String): Long = parts(id).sumOf { it.length() }
@@ -57,7 +62,24 @@ class SpeechStore(private val root: File, private val packs: PackStore) {
     /** Deletes the parts of the models that are not in [ids]: one the catalogue took back has no card to remove it on. */
     fun keepPartials(ids: Set<String>) {
         downloads.listFiles().orEmpty().filter { idOf(it) !in ids }.forEach { it.delete() }
-        tmp.listFiles().orEmpty().filter { it.name !in ids }.forEach { it.deleteRecursively() }
+        clearWork(except = ids)
+    }
+
+    /** Deletes the work in progress, but for the models [except]: never an installed model that could not be put back. */
+    private fun clearWork(except: Set<String> = emptySet()) {
+        putBack()
+        tmp.listFiles().orEmpty().filter { it.name !in except && !it.name.endsWith(OLD) }.forEach { it.deleteRecursively() }
+    }
+
+    /**
+     * An installed model whose update was killed between its two renames ([putIn]) gets its place back. Where the new version is
+     * in, the old one goes: it must not come back when the user removes the model.
+     */
+    private fun putBack() = synchronized(places) {
+        tmp.listFiles().orEmpty().filter { it.name.endsWith(OLD) }.forEach { old ->
+            val place = File(root, old.name.removeSuffix(OLD))
+            if (place.exists()) old.deleteRecursively() else old.renameTo(place)
+        }
     }
 
     private fun parts(id: String): List<File> = downloads.listFiles().orEmpty().filter { idOf(it) == id }
@@ -72,7 +94,7 @@ class SpeechStore(private val root: File, private val packs: PackStore) {
     fun install(
         entry: SpeechEntry, progress: (Long) -> Unit, cancelled: () -> Boolean, whenFree: (() -> Unit) -> Unit = { it() },
     ): FileAnswer {
-        tmp.deleteRecursively()
+        clearWork()
         val part = File(downloads, "${entry.id}_${entry.sha256.take(16)}$PART")
         parts(entry.id).filter { it != part }.forEach { it.delete() } // of another version
         // The zip stays until it is unpacked, so both need room.
@@ -95,15 +117,15 @@ class SpeechStore(private val root: File, private val packs: PackStore) {
         } catch (e: IOException) {
             FileAnswer.Failed(PackFailure.STORAGE)
         } finally {
-            tmp.deleteRecursively()
+            clearWork()
+            tmp.delete() // when empty
         }
     }
 
     /** [folder] takes the [place] of the version there, which stays when that fails. */
-    private fun putIn(folder: File, place: File): Boolean {
+    private fun putIn(folder: File, place: File): Boolean = synchronized(places) {
         val old = File(tmp, "${place.name}$OLD")
-        if (place.exists() && !place.renameTo(old)) return false
-        return folder.renameTo(place).also { if (!it) old.renameTo(place) }
+        if (place.exists() && !place.renameTo(old)) false else folder.renameTo(place).also { if (!it) old.renameTo(place) }
     }
 
     private companion object {
