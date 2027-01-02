@@ -764,6 +764,50 @@ class DictationServiceTest {
         }
     }
 
+    /** The phone turned: the input view is built anew in the same field. */
+    private fun turn() {
+        val info = service.currentInputEditorInfo
+        service.onStartInput(info, true)
+        service.setInputView(service.onCreateInputView())
+        service.onStartInputView(info, false)
+        idle()
+    }
+
+    @Test
+    fun `sentences that wait when the panel closes go in just then or never, not into what the user does after`() {
+        for ((id, ends) in listOf("listening", "stopped", "ended", "ended, the phone turned").withIndex())
+            for (isReadAgain in listOf(false, true)) for (isMoved in listOf(false, true)) {
+                val case = "$ends, read again: $isReadAgain, cursor moved: $isMoved"
+                open(TEXT, 10 + id)
+                dictate()
+                words("One.")
+                phone.listener.onReady()
+                pauseReads(4000)
+                open(TEXT, 10 + id, restarting = true)
+                phone.listener.onFinal("Two.")
+                idle()
+                phone.listener.onReady()
+                if (ends != "listening") voice().stop()
+                if ("ended" in ends) phone.listener.onFinal("Three.")
+                idle()
+                assertEquals(case, "One.", text())
+                if (isReadAgain) pauseReads(0)
+                if ("turned" in ends) turn() else closePanel()
+                assertTrue(case, panel() == null)
+                if (ends == "stopped") phone.listener.onFinal("Three.")
+                idle()
+                val written = if (!isReadAgain) "One." else if (ends == "listening") "One. Two." else "One. Two. Three."
+                assertEquals(case, written, text())
+                assertEquals(case, !isReadAgain, saysMissing())
+                assertEquals(case, VoiceTyping.State.Off, voice().state)
+                if (isMoved) select(0, 0) else type(" hel")
+                pause(4600)
+                if (!isMoved) type("lo")
+                assertEquals(case, if (isMoved) written else "$written hello", text())
+                pause(5000)
+            }
+    }
+
     @Test
     fun `sentences that waited in vain do not cost the next dictation its first one`() {
         dictate()

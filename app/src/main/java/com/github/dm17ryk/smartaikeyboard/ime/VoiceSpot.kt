@@ -171,6 +171,14 @@ internal class VoiceWords(private val handler: Handler, private val write: (Stri
         handler.post(next)
     }
 
+    /** What waits goes in now, or nowhere: after this the user may type. */
+    fun nowOrNever() {
+        if (isEmpty) return
+        handler.removeCallbacks(next)
+        until = 0L
+        writeWaiting()
+    }
+
     /** True when some waited. */
     fun drop(): Boolean {
         handler.removeCallbacks(next)

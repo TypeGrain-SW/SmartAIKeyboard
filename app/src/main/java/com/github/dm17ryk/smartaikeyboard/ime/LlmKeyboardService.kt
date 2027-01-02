@@ -2892,7 +2892,7 @@ class LlmKeyboardService : InputMethodService() {
         clipOpen = false
         editPanel = null
         editOpen = false
-        val keepVoice = voiceOpen && voiceGoesOn
+        val keepVoice = voiceOpen && (voiceGoesOn || !voiceWords.isEmpty)
         voicePanel = null
         voiceOpen = false
         // The phone turned, or its theme changed: a dictation that goes on gets its panel in the new view.
@@ -5565,11 +5565,13 @@ class LlmKeyboardService : InputMethodService() {
 
     /**
      * The panel is what shows that the microphone is on: never one without the other. After Stop it is off,
-     * and what is still being written goes into the field when it is ready (#1222).
+     * and what is still being written goes into the field when it is ready (#1222). What waited for the field's text
+     * ([VoiceWords]) does not wait on under the keys.
      */
     private fun leaveVoicePanel() {
         if (!voiceOpen) return
         voiceOpen = false
+        voiceWords.nowOrNever()
         when {
             voice.state !is VoiceTyping.State.Finishing -> voice.cancel()
             writesOn == null -> writesOn = WritesOn(if (voicePlace.look().mayWrite) voiceSpot() else null)
