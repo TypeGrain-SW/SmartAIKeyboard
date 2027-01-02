@@ -787,8 +787,10 @@ class DynamicKeyboardView(
         shift || style.uppercaseLegends -> toUpper(text)
         else -> toLower(text)
     }
-    private fun displayAlt(alt: String): String {
-        if (!shifted() || alt.isEmpty()) return ScriptMarks.shown(alt)
+
+    /** What the option [alt] of a long press types, with Shift as it is now; [ScriptMarks.shown] makes its label. */
+    private fun typedAlt(alt: String): String {
+        if (!shifted() || alt.isEmpty()) return alt
         val ch = alt.codePointAt(0)
         if (!Character.isLetter(ch)) return alt
         // One letter, possibly followed by combining marks (а + stress mark): the letter takes the case,
@@ -1318,7 +1320,7 @@ class DynamicKeyboardView(
         mark: Boolean = false,
     ): LetterViews {
         val altHintRaw = hintFrom(k)
-        val altHint = altHintRaw?.let { displayAlt(it) }
+        val altHint = altHintRaw?.let { ScriptMarks.shown(typedAlt(it)) }
 
         // A skin may color digits and the punctuation keys apart from the letters (#494).
         val keyRole = role ?: KeyRole.ofLabel(k.label)
@@ -1461,10 +1463,11 @@ class DynamicKeyboardView(
             longTriggered = true
             // The option picked most may come first, over the key (#120); a key without options offers itself.
             ordered = if (raw.isEmpty()) emptyList() else longPressOrder?.order(page, k.label, raw) ?: raw
-            options = if (raw.isEmpty()) listOf(outputFor(k.label)) else ordered.map { displayAlt(it) }
+            options = if (raw.isEmpty()) listOf(outputFor(k.label)) else ordered.map { typedAlt(it) }
             doHapticLong(buttonBg)
             mic = onVoice?.takeIf { voice }
-            popup.showMulti(cell, if (mic != null) listOf("") + options else options, icon = R.drawable.ic_mic_24.takeIf { mic != null })
+            val shown = options.map(ScriptMarks::shown)
+            popup.showMulti(cell, if (mic != null) listOf("") + shown else shown, icon = R.drawable.ic_mic_24.takeIf { mic != null })
         }
         val labelForTap = { outputFor(k.label) }
         // Picked with the lens (#401): typed as a tap on its centre, with no hold or landing to log, as the
@@ -1478,26 +1481,27 @@ class DynamicKeyboardView(
             onKey(KeyEvent(text = out, touch = lensTouch, upAt = SystemClock.uptimeMillis(), autoCapital = auto))
         }
         var lensOrdered: List<String> = emptyList()
-        var lensShown: List<String> = emptyList()
+        var lensTyped: List<String> = emptyList()
         lensTargets += LensTarget(
             buttonBg, character = true, label = labelForTap,
             extras = {
                 val raw = optionsFrom(k)
                 lensOrdered = if (raw.isEmpty()) emptyList() else longPressOrder?.order(page, k.label, raw) ?: raw
-                lensShown = lensOrdered.map { displayAlt(it) }
+                lensTyped = lensOrdered.map { typedAlt(it) }
                 mic = onVoice?.takeIf { voice }
-                if (mic != null) listOf(VOICE_SIGN) + lensShown else lensShown
+                val shown = lensTyped.map(ScriptMarks::shown)
+                if (mic != null) listOf(VOICE_SIGN) + shown else shown
             },
             typeExtra = { at ->
                 val i = at - if (mic != null) 1 else 0
                 val option = lensOrdered.getOrNull(i)
-                val shown = lensShown.getOrNull(i)
+                val out = lensTyped.getOrNull(i)
                 if (i < 0) mic?.invoke()
-                if (option != null && shown != null) {
+                if (option != null && out != null) {
                     longPressOrder?.picked(page, k.label, option)
                     val auto = isAutoShifted()
                     consumeOneShot()
-                    onKey(KeyEvent(text = shown, autoCapital = auto))
+                    onKey(KeyEvent(text = out, autoCapital = auto))
                 }
             },
             typeShown = typeTapped,
@@ -1541,7 +1545,8 @@ class DynamicKeyboardView(
                         if (!popup.isOpenFor(cell)) return@setOnTouchListener true
                         val open = mic
                         val at = popup.pickedIndex() - if (open != null) 1 else 0
-                        val picked = popup.getSelected()
+                        // The option itself, not its cell's text: a vowel mark is shown on a stroke that is not typed (#1291).
+                        val picked = options.getOrNull(at)
                         if (at >= 0) ordered.getOrNull(at)?.let { longPressOrder?.picked(page, k.label, it) }
                         popup.hideAll()
                         if (open != null && at < 0) {
@@ -3512,7 +3517,7 @@ class DynamicKeyboardView(
             v.mainLabel.showText(displayMain(v.base))
             if (v.root.contentDescription != null) v.root.contentDescription = v.mainLabel.text
             if (!dropsWithFit) dropCapital(v.mainLabel)
-            v.altLabel?.let { altTv -> v.altBase?.takeIf { it.isNotEmpty() }?.let { altTv.showText(displayAlt(it)) } }
+            v.altLabel?.let { altTv -> v.altBase?.takeIf { it.isNotEmpty() }?.let { altTv.showText(ScriptMarks.shown(typedAlt(it))) } }
         }
         if (fits) fitLegends()
         specialIconButtons[SpecialKey.SHIFT]?.let { applyShiftVisual(it) }

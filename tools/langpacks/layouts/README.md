@@ -58,4 +58,4 @@ the page needs no Shift.
 - The long presses may also have the forms of alef, hamza on its carriers, lam-alef, the vowel marks, tatweel and the
   letters of the neighbour languages (`ARABIC_MORE`), though CLDR does not list them for the language.
 - The comma, the period and the Persian half-space are beside the space bar: the app has them (`ScriptMarks.kt`), not these files.
-- A Persian pack must have U+200C in `wordMarks` and in `letterMarks` of its rules, so that the half-space belongs to the word.
+- A Persian pack must have U+200C in `wordMarks` and in `letterMarks` of its rules, so that the half-space belongs to the word. `make_pack.py` writes it.
