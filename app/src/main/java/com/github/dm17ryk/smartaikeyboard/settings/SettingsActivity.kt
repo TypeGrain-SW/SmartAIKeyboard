@@ -38,6 +38,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.ModelImporter
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
 import com.github.dm17ryk.smartaikeyboard.sound.PartPlayer
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
+import com.github.dm17ryk.smartaikeyboard.ui.WordFitText
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropPhoto
 import com.github.dm17ryk.smartaikeyboard.ui.theme.BackdropRenderer
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -59,7 +60,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private lateinit var back: TextView
     /** The app's launcher icon before the title on the home list (#433); hidden on the other pages. */
     private lateinit var homeIcon: ImageView
-    private lateinit var heading: TextView
+    private lateinit var heading: WordFitText
     /** The open page's header buttons ([PageContent.actions]), at the header's end side. */
     private lateinit var actions: LinearLayout
     private lateinit var scroll: PageScrollView
@@ -491,7 +492,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             contentDescription = null
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        heading = TextView(this).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        // A long title takes a second line, then smaller letters (#1267).
+        heading = WordFitText(this, lines = 2).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -565,7 +567,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
 
         back.visibility = if (target == null) View.GONE else View.VISIBLE
         heading.text = getString(if (target == null) R.string.app_name else target.titleRes)
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (target == null) 26f else 22f)
+        heading.setFullSize(if (target == null) 26f else 22f)
         // Home: the icon takes the title's place at the start, the title follows after a small gap.
         heading.setPaddingRelative(if (target == null) dp(HOME_ICON_GAP_DP - 4) else 0, 0, 0, 0)
         showHomeIcon(target == null)

@@ -2,6 +2,7 @@ package com.github.dm17ryk.smartaikeyboard.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.TypedValue
 import android.widget.LinearLayout
@@ -10,12 +11,31 @@ import kotlin.math.ceil
 
 /**
  * A label of up to two lines whose longest word always stays whole (#185): a word wider than the view, as
- * «Копировать» on a narrow tile, makes the letters as much smaller as it takes, down to [LEAST_SHARE].
+ * «Копировать» on a narrow tile, makes the letters as much smaller as it takes, down to [LEAST_SHARE]. With [lines],
+ * so does a text that takes more lines than that (#1267).
  */
 @SuppressLint("AppCompatCustomView")
-internal class WordFitText(context: Context) : TextView(context) {
+internal class WordFitText(context: Context, private val lines: Int = Int.MAX_VALUE) : TextView(context) {
     private val probe = TextPaint()
     private var fullPx = 0f
+
+    /** Another text is fitted anew, also where it takes as many lines as the last one: the view would keep that one's size. */
+    override fun onTextChanged(text: CharSequence?, start: Int, lengthBefore: Int, lengthAfter: Int) {
+        super.onTextChanged(text, start, lengthBefore, lengthAfter)
+        requestLayout()
+    }
+
+    /** Another size for the text where it has the room. */
+    fun setFullSize(sp: Float) {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        fullPx = textSize
+    }
+
+    /** [setFullSize] in px. */
+    fun setFullSizePx(px: Float) {
+        fullPx = px
+        if (textSize != px) setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+    }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         if (fullPx == 0f) fullPx = textSize
@@ -24,14 +44,26 @@ internal class WordFitText(context: Context) : TextView(context) {
             probe.set(paint)
             probe.textSize = fullPx
             val widest = text.split(' ').maxOf { probe.measureText(it) }
-            val px = if (widest <= room) fullPx else fullPx * (room / widest).coerceAtLeast(LEAST_SHARE)
+            var px = if (widest <= room) fullPx else fullPx * (room / widest).coerceAtLeast(LEAST_SHARE)
+            while (px > fullPx * LEAST_SHARE && linesAt(px, room) > lines) px = (px - 1f).coerceAtLeast(fullPx * LEAST_SHARE)
             if (px != textSize) setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
-    private companion object {
-        const val LEAST_SHARE = 0.6f
+    private fun linesAt(px: Float, room: Int): Int {
+        if (lines == Int.MAX_VALUE) return 1
+        probe.textSize = px
+        return StaticLayout.Builder.obtain(text, 0, text.length, probe, room)
+            .setBreakStrategy(breakStrategy).setHyphenationFrequency(hyphenationFrequency).build().lineCount
+    }
+
+    companion object {
+        private const val LEAST_SHARE = 0.6f
+
+        /** The widest word of [texts] as [paint] draws it, px. */
+        fun widestWord(texts: List<String>, paint: TextPaint): Int =
+            texts.flatMap { it.split(' ') }.maxOfOrNull { ceil(paint.measureText(it)).toInt() } ?: 0
     }
 }
 

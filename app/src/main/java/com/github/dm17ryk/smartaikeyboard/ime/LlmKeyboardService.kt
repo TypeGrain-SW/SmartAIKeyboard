@@ -2944,7 +2944,7 @@ class LlmKeyboardService : InputMethodService() {
         layoutModes.layOut()
         dyn.casing = Casing.of(currentLangCode())
         // The space bar names the language on every page: a swipe on it switches on 123 and the signs too (#1111).
-        languages.getOrNull(currentLangIndex)?.let { dyn.langLabel = it.name.ifBlank { it.label.ifBlank { ".." } } }
+        languages.getOrNull(currentLangIndex)?.let { dyn.langCode = it.label; dyn.langLabel = it.name.ifBlank { it.label.ifBlank { ".." } } }
         when (mode) {
             Mode.ALPHA -> {
                 if (languages.isEmpty()) return
