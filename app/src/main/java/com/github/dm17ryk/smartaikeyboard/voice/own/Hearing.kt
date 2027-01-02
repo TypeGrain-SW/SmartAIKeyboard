@@ -271,6 +271,10 @@ internal class PauseHearing(
     /** The piece just recognized gave no text. */
     private var isBlank = false
 
+    /** Windows heard, and how many of them [unheard] was given. */
+    private var heard = 0
+    private var kept = 0
+
     /** The piece being recognized is the rest at the end of a listening, cut before its time. */
     private var isRest = false
     private val pieces = Pieces(model.detector, began = { tell(SpeechEvent.Began) }, piece = ::recognize)
@@ -283,8 +287,10 @@ internal class PauseHearing(
 
     private fun hear(window: FloatArray) {
         if (isOver()) return
+        heard++
         pieces.add(window)
         unheard?.add(window, pieces.chance)
+        kept = heard
         // Sound in doubt does not end the listening as silence does: it may be in the middle of a sentence.
         quiet.add(window, pieces.speaking || unheard?.isInDoubt == true)
         // The text of a thin sentence does not wait until the listening ends.
@@ -297,14 +303,38 @@ internal class PauseHearing(
 
     private fun recognize(piece: FloatArray) {
         if (isOver()) return
-        val text = textOf(piece).takeIf { !isRest || Unheard.isBelieved(it) }.orEmpty()
+        val thin = unheard?.takeIf { it.isThinVoice }
+        val text = (if (thin == null) textOf(piece) else thinText(thin, piece)).takeIf { !isRest || Unheard.isBelieved(it) }.orEmpty()
         isBlank = text.isEmpty()
         // The sound of a blank one is kept: a knock, or a bit of speech that the detector is not sure of.
         if (!isBlank) {
-            unheard?.drop()
+            if (thin == null) unheard?.drop()
             quiet.text()
         }
         tell(SpeechEvent.Final(text))
+    }
+
+    /**
+     * The text of [piece] and of the sound before it that gave none yet: a thin voice was sure for a moment only. Both
+     * in one, or the sound before it first when that is too long for the model. What gave a text is not kept, and what
+     * follows is.
+     */
+    private fun thinText(thin: Unheard, piece: FloatArray): String {
+        val size = piece.size / SpeechDetector.WINDOW
+        val first = kept - thin.size
+        val before = (heard - pieces.waiting - size - first).coerceIn(0, thin.size)
+        val text = if (before + size <= Pieces.MAX) {
+            textOf(thin.sound(0, before) + piece)
+        } else {
+            for (at in 0 until before step Pieces.MAX) {
+                val part = textOf(thin.sound(at, minOf(Pieces.MAX, before - at)))
+                if (Unheard.isBelieved(part)) tell(SpeechEvent.Final(part))
+            }
+            thin.forget(before)
+            textOf(piece)
+        }
+        if (text.isNotEmpty()) thin.forget((heard - pieces.waiting - kept + thin.size).coerceIn(0, thin.size))
+        return text
     }
 
     private fun textOf(sound: FloatArray) = own.fix(model.recognize(Level.whole(sound), language, hints).trim())
@@ -331,7 +361,7 @@ internal class PauseHearing(
         if (isOver()) return false
         val text = textOf(unheard?.take() ?: return false)
         if (!Unheard.isBelieved(text)) return false
-        unheard = Unheard()
+        unheard = Unheard(isThinVoice = true)
         pieces.forget()
         quiet.text()
         tell(SpeechEvent.Began)

@@ -24,6 +24,9 @@ internal class Pieces(
     var speaking = false
         private set
 
+    /** Windows kept for the next piece. */
+    val waiting get() = windows.size
+
     /** What the detector said of the last window. */
     var chance = 0f
         private set

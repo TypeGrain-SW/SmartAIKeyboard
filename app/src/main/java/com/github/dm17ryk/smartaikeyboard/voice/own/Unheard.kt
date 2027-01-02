@@ -10,7 +10,10 @@ import kotlin.math.log10
  * A word nobody said is worse than that, and the model writes one or two into most noise. So it is asked only when the
  * detector was in doubt and the sound was clearly louder than its quietest part, and believed from [WORDS] words on.
  */
-internal class Unheard {
+internal class Unheard(
+    /** After a text that was believed: what follows is the same thin voice. */
+    val isThinVoice: Boolean = false,
+) {
     private val windows = ArrayDeque<FloatArray>()
     private val chances = ArrayDeque<Float>()
     private var isOver = false
@@ -24,7 +27,7 @@ internal class Unheard {
         if (isOver) return
         windows += window
         chances += chance
-        if (windows.size <= if (isDoubtful) Pieces.MAX else LEAD) return
+        if (windows.size <= if (!isDoubtful) LEAD else if (isThinVoice) 2 * Pieces.MAX else Pieces.MAX) return
         windows.removeFirst()
         chances.removeFirst()
     }
@@ -39,15 +42,26 @@ internal class Unheard {
         chances.clear()
     }
 
+    /** The sound of [count] windows from [from] on, which stay. */
+    fun sound(from: Int, count: Int) = FloatArray(count * SpeechDetector.WINDOW).also { sound ->
+        for (i in 0 until count) windows[from + i].copyInto(sound, i * SpeechDetector.WINDOW)
+    }
+
+    /** Lets go of the first [count] windows. */
+    fun forget(count: Int) = repeat(count) {
+        windows.removeFirst()
+        chances.removeFirst()
+    }
+
     /** The sound, if it may be speech: then no more is kept. Otherwise it is let go of, and what comes is kept. */
     fun take(): FloatArray? {
+        if (windows.size > Pieces.MAX) forget(windows.size - Pieces.MAX)
         if (!isDoubtful || !isUneven()) {
             windows.clear()
             chances.clear()
             return null
         }
-        val sound = FloatArray(windows.size * SpeechDetector.WINDOW)
-        windows.forEachIndexed { i, window -> window.copyInto(sound, i * SpeechDetector.WINDOW) }
+        val sound = sound(0, windows.size)
         drop()
         return sound
     }

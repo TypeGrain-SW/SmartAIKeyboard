@@ -641,6 +641,58 @@ class OwnSpeechTest {
         assertEquals(1, loader.pieces.size)
     }
 
+    /** Thin speech with the pauses between its words. */
+    private fun thin(ms: Int): FloatArray {
+        val word = Sound.speech(800) + Sound.room(200)
+        return FloatArray(ms * 16) { word[it % word.size] }
+    }
+
+    @Test
+    fun `one sure syllable of a thin voice loses nothing that was kept, and the listening goes on`() {
+        loader.answers += listOf("the first part of it", "then the second part", "and the third part")
+        val listening = listen(afterPause)
+        loader.sure = 0.4f
+        listening.hear(thin(20_000))
+        assertEquals(listOf("final the first part of it"), finals)
+        listening.hear(thin(10_000))
+        loader.sure = 0.9f
+        listening.hear(Sound.speech(110))
+        listening.hear(Sound.room(1_000))
+        assertEquals(listOf("final the first part of it", "final then the second part"), finals)
+        loader.sure = 0.4f
+        listening.hear(thin(9_000))
+        assertFalse("$told", "Silence" in told)
+        listening.finishNow()
+        assertEquals("final and the third part", finals.last())
+        assertAsked(40_110)
+        assertEquals(3, loader.pieces.size)
+    }
+
+    @Test
+    fun `a long sure piece after thin speech is asked about after it, as the model takes no more than twenty seconds`() {
+        loader.answers += listOf("the first part of it", "then the second part", "and the third part")
+        val listening = listen(afterPause)
+        loader.sure = 0.4f
+        listening.hear(thin(20_000) + thin(15_000))
+        loader.sure = 0.9f
+        listening.hear(Sound.speech(12_000) + Sound.room(1_000))
+        assertEquals(listOf("final the first part of it", "final then the second part", "final and the third part"), finals)
+        assertTrue("$asked", asked.all { it <= 20_000 })
+        listening.finishNow()
+        assertEquals("the silence after the last piece is no question: $asked", 47_500.0, asked.sum().toDouble(), 200.0)
+    }
+
+    @Test
+    fun `among talkers a piece with a text still switches the question off`() {
+        loader.answers += "the user said this"
+        val listening = listen(afterPause)
+        listening.hear(Sound.speech(1_000) + Sound.room(1_000))
+        loader.sure = 0.4f
+        listening.hear(thin(10_000))
+        listening.finishNow()
+        assertEquals(1, loader.pieces.size)
+    }
+
     /** [share]: the time the model takes for a second of sound; the noise goes on meanwhile. */
     private fun endOfNoise(share: Int): Int {
         told.clear()
