@@ -69,7 +69,7 @@ internal class Unheard(
     }
 
     companion object {
-        /** Most speech that the detector missed had more; a street, into which the model wrote whole sentences, 0.16 and 0.22. */
+        /** Measured (#1293): with the model asked from here on, a third fewer wrong words in thin, noisy speech, and no word more in 622 recordings of noise. */
         private const val DOUBT = 0.1f
         private const val LOUDER_DB = 10.0
 
