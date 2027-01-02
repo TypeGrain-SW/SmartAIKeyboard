@@ -30,16 +30,20 @@ private class Quiet(private val isWaiting: () -> Boolean, private val tell: (Spe
         textless = 0
     }
 
-    /** [canEnd]: no piece is being collected whose text may still come. [last] is told before. */
-    fun check(canEnd: Boolean, last: () -> Unit = {}) {
+    /**
+     * [canEnd]: no piece is being collected whose text may still come. [last] is told before, and may take a second:
+     * what was said meanwhile is heard first. It answers whether somebody spoke until now, who may go on.
+     */
+    fun check(canEnd: Boolean, last: () -> Boolean) {
         val isDue = silent >= SILENCE || canEnd && textless >= NO_TEXT
         if (!isDue) {
             if (silent < SILENCE && textless < NO_TEXT) isTold = false
             return
         }
         if (isTold || isWaiting()) return
+        val isSpeaking = last() && silent < SILENCE
+        if (isSpeaking || isWaiting()) return
         isTold = true
-        last()
         tell(SpeechEvent.Silence)
     }
 
@@ -165,6 +169,7 @@ internal class LiveHearing(
                 end()
                 isFinished = true
             }
+            false
         }
         if (isFinished) return
         if (stream.isPause()) {
@@ -231,14 +236,19 @@ internal class PauseHearing(
     private val hints: Hints,
     /** Whether nobody waits for the text any more: a piece takes a second or more to recognize. */
     private val isOver: () -> Boolean,
-    isWaiting: () -> Boolean,
+    private val isWaiting: () -> Boolean,
     private val tell: (SpeechEvent) -> Unit,
+    /** The sound to ask the model about before nothing was heard; null when it is not asked. */
+    private var unheard: Unheard? = null,
 ) : Hearing {
     private val blocks = Blocks(SpeechDetector.WINDOW)
     private val own = SoundAlikes(hints)
     private val quiet = Quiet(isWaiting, tell)
     /** The piece just recognized gave no text. */
     private var isBlank = false
+
+    /** The piece being recognized is the rest at the end of a listening, cut before its time. */
+    private var isRest = false
     private val pieces = Pieces(model.detector, began = { tell(SpeechEvent.Began) }, piece = ::recognize)
 
     init {
@@ -249,24 +259,67 @@ internal class PauseHearing(
 
     private fun hear(window: FloatArray) {
         if (isOver()) return
-        isBlank = false
         pieces.add(window)
-        quiet.add(window.size, pieces.speaking)
+        unheard?.add(window, pieces.chance)
+        // Sound in doubt does not end the listening as silence does: it may be in the middle of a sentence.
+        quiet.add(window.size, pieces.speaking || unheard?.isInDoubt == true)
         // A piece being collected may be long speech whose text comes at its end.
-        quiet.check(canEnd = !pieces.speaking || isBlank)
+        quiet.check(canEnd = !pieces.speaking || isBlank, last = ::lastText)
+        // While sound waits the listening cannot end: then it may as soon as that is heard.
+        if (!isWaiting()) isBlank = false
     }
 
     private fun recognize(piece: FloatArray) {
         if (isOver()) return
-        val text = own.fix(model.recognize(Level.whole(piece), language, hints).trim())
-        if (text.isEmpty()) isBlank = true else quiet.text()
+        val text = textOf(piece).takeIf { !isRest || Unheard.isBelieved(it) }.orEmpty()
+        isBlank = text.isEmpty()
+        // The sound of a blank one is kept: a knock, or a bit of speech that the detector is not sure of.
+        if (!isBlank) {
+            unheard?.drop()
+            quiet.text()
+        }
         tell(SpeechEvent.Final(text))
+    }
+
+    private fun textOf(sound: FloatArray) = own.fix(model.recognize(Level.whole(sound), language, hints).trim())
+
+    /**
+     * The listening may end: what is left of it. Whether that is a text. The model writes a word or two into a short rest
+     * of noise, so that is not believed there; the question after it has the same sound.
+     */
+    private fun lastText(): Boolean {
+        if (pieces.speaking) {
+            isRest = true
+            pieces.finish()
+            isRest = false
+            if (!isBlank) return true
+        }
+        return askAgain()
+    }
+
+    /**
+     * Nothing was heard: the model may understand what the detector was not sure of (#1276). Whether it did: then this
+     * thin voice is a voice, and what it says from now on is kept for another question.
+     */
+    private fun askAgain(): Boolean {
+        if (isOver()) return false
+        val text = textOf(unheard?.take() ?: return false)
+        if (!Unheard.isBelieved(text)) return false
+        unheard = Unheard()
+        pieces.forget()
+        quiet.text()
+        tell(SpeechEvent.Began)
+        tell(SpeechEvent.Final(text))
+        return true
     }
 
     override fun finish() {
         blocks.rest(::hear)
         pieces.finish()
+        askAgain()
     }
 
-    override fun close() = Unit
+    override fun close() {
+        unheard?.drop()
+    }
 }

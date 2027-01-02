@@ -264,7 +264,7 @@ class OwnSpeech internal constructor(
         }
 
         private fun afterPauses(model: LoadedModel) = when (model) {
-            is PauseModel -> PauseHearing(model, language, hints, { cancelled }, ::isWaiting, ::tell)
+            is PauseModel -> PauseHearing(model, language, hints, { cancelled }, ::isWaiting, ::tell, if (model is LiveModel) null else Unheard())
         }
 
         /** More sound is there than the block or two on their way. */

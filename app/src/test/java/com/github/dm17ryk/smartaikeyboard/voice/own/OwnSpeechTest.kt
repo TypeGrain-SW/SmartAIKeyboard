@@ -271,6 +271,356 @@ class OwnSpeechTest {
         assertEquals(1, told.count { it.startsWith("failed") })
     }
 
+    // ------------------------------------------------------------------ speech that the detector is not sure of (#1276)
+
+    /** The detector is in doubt about all loud sound, and the model would understand it. */
+    private fun doubt() {
+        loader.sure = 0.4f
+        loader.answers += "call me that again"
+    }
+
+    @Test
+    fun `sound the detector only doubts is given to the model before nothing was heard`() {
+        doubt()
+        val listening = listen(afterPause)
+        listening.say(Sound.silence(1000), Sound.speech(2000))
+        listening.say(Sound.silence(4900))
+        assertTold()
+        listening.say(Sound.silence(200))
+        assertTold("Began", "final call me that again", "Silence")
+        assertEquals("all of it, from the begin", 8_000 * 16.0, loader.pieces.single().size.toDouble(), 600.0)
+        assertEquals("evened out", Level.TARGET, Level.peak(loader.pieces.single()), 0.001f)
+    }
+
+    @Test
+    fun `a listening does not end in the middle of speech that the detector only doubts, but after twenty seconds`() {
+        doubt()
+        val listening = listen(afterPause)
+        listening.say(Sound.silence(1000))
+        repeat(9) { listening.say(Sound.speech(1000), Sound.silence(1000)) }
+        assertTold()
+        listening.say(Sound.speech(1100))
+        assertTold("Began", "final call me that again") // somebody still speaks
+        listening.say(Sound.silence(4800))
+        assertEquals(2, told.size)
+        listening.say(Sound.silence(300))
+        assertTold("Began", "final call me that again", "Silence")
+        assertEquals(1, loader.pieces.size)
+    }
+
+    @Test
+    fun `Stop asks the model as well, and after a text only about what came since`() {
+        doubt()
+        var listening = listen(afterPause)
+        listening.say(Sound.silence(500), Sound.speech(2000))
+        listening.finishNow()
+        assertTold("Began", "final call me that again", "Ended")
+        told.clear()
+        doubt()
+        listening = listen(afterPause)
+        listening.say(Sound.silence(500), Sound.speech(2000), Sound.silence(5500))
+        assertTold("Began", "final call me that again", "Silence")
+        loader.answers += "he murmured once more"
+        listening.say(Sound.speech(2000))
+        listening.finishNow()
+        assertTold("Began", "final call me that again", "Silence", "Began", "final he murmured once more", "Ended")
+        assertEquals(3, loader.pieces.size)
+        assertEquals("with the last half second of the silence", 2_500 * 16.0, loader.pieces.last().size.toDouble(), 1_000.0)
+    }
+
+    @Test
+    fun `the model is not asked about a quiet room, even sound, or sound the detector is sure of`() {
+        doubt()
+        val quiet = Sound.silence(3000)
+        val even = Sound.speech(3000) // a fan: as loud as its quietest part
+        for ((sure, sound) in listOf(0.4f to quiet, 0.4f to even, 0.22f to Sound.silence(1000) + Sound.speech(2000))) {
+            loader.sure = sure
+            val listening = listen(afterPause)
+            listening.say(sound)
+            listening.finishNow()
+        }
+        assertTold("Ended", "Ended", "Ended")
+        assertTrue(loader.pieces.isEmpty())
+    }
+
+    @Test
+    fun `a word or two are not believed, as the model writes them into noise`() {
+        for (answer in listOf("", "Спасибо.", "Нет, мы", "Mm-hmm. Yeah.", "I'm sorry", "Что-то там", "Да — да.")) {
+            loader.sure = 0.4f
+            loader.answers += answer
+            val listening = listen(afterPause)
+            listening.say(Sound.silence(500), Sound.speech(2000))
+            listening.finishNow()
+        }
+        assertEquals(List(7) { "Ended" }, told)
+        assertEquals(7, loader.pieces.size)
+    }
+
+    @Test
+    fun `what gave a text is not asked about again`() {
+        loader.answers += "one piece"
+        val listening = listen(afterPause)
+        listening.say(Sound.silence(500), Sound.speech(1000), Sound.silence(1000))
+        loader.sure = 0.4f
+        listening.say(Sound.speech(1000), Sound.silence(8000))
+        listening.finishNow()
+        assertTold("Began", "final one piece", "Silence", "Ended")
+        assertEquals(1, loader.pieces.size)
+    }
+
+    @Test
+    fun `a knock that gave no text does not hide the speech after it`() {
+        loader.answers += ""
+        doubt()
+        val listening = listen(afterPause)
+        loader.sure = 0.9f
+        listening.say(Sound.silence(500), Sound.speech(110), Sound.silence(1000))
+        assertTold("Began", "final ")
+        loader.sure = 0.4f
+        repeat(6) { listening.say(Sound.speech(1000), Sound.silence(100)) }
+        assertEquals("it does not end in the middle of the sentence", 2, told.size)
+        listening.say(Sound.silence(5000))
+        assertTold("Began", "final ", "Began", "final call me that again", "Silence")
+        listening.finishNow()
+        assertEquals("asked once", 2, loader.pieces.size)
+    }
+
+    @Test
+    fun `a short piece without a text in the middle of doubtful speech does not hide the rest`() {
+        loader.answers += ""
+        doubt()
+        val listening = listen(afterPause)
+        listening.say(Sound.silence(500), Sound.speech(1000))
+        loader.sure = 0.9f
+        listening.say(Sound.speech(110))
+        loader.sure = 0.34f // in doubt, and under the end of a piece
+        listening.say(Sound.speech(2000))
+        assertTold("Began", "final ")
+        listening.finishNow()
+        assertTold("Began", "final ", "Began", "final call me that again", "Ended")
+        assertEquals("all of it, also from before the piece", 3_600 * 16.0, loader.pieces.last().size.toDouble(), 600.0)
+    }
+
+    @Test
+    fun `what is said while the model is asked is heard before the listening ends`() {
+        for (answer in listOf("call me that again", "")) {
+            told.clear()
+            loader.pieces.clear()
+            loader.sure = 0.4f
+            loader.answers += answer
+            val listening = listen(afterPause)
+            loader.whileRecognizing = {
+                loader.whileRecognizing = {}
+                loader.sure = 0.9f
+                for (i in 0 until 10) listening.feed(Sound.speech(100))
+            }
+            listening.say(Sound.silence(500), Sound.speech(2000), Sound.silence(5100))
+            val first = if (answer.isEmpty()) emptyList() else listOf("Began", "final $answer")
+            assertEquals(first + "Began", told)
+            listening.say(Sound.silence(5600)) // it counts from the end of the piece, 0.8 s after the speech
+            assertEquals(first + listOf("Began", "final piece 2"), told)
+            listening.say(Sound.silence(400))
+            assertEquals(first + listOf("Began", "final piece 2", "Silence"), told)
+            listening.cancel()
+            worker.run()
+        }
+    }
+
+    private val finals get() = told.filter { it.startsWith("final") }
+
+    /** What the model was given, in ms. */
+    private val asked get() = loader.pieces.map { it.size / 16 }
+
+    private fun assertAsked(ms: Int) = assertEquals("$asked", ms.toDouble(), asked.sum().toDouble(), 100.0)
+
+    @Test
+    fun `a sentence that goes on over the cut after noise is written once`() {
+        loader.answers += listOf("", "call me that again", "he murmured ecstatically")
+        val listening = listen(afterPause)
+        listening.say(Sound.speech(16_000))
+        listening.say(Sound.silence(300))
+        repeat(60) { listening.say(Sound.speech(100)) }
+        listening.finishNow()
+        assertEquals(listOf("final ", "final call me that again", "final he murmured ecstatically"), finals)
+        assertFalse("Silence" in told)
+        assertAsked(22_300)
+    }
+
+    @Test
+    fun `a word or two in the rest after noise are not believed, and its sound is asked about with the whole`() {
+        for (whole in listOf("", "call me that again")) {
+            told.clear()
+            loader.pieces.clear()
+            loader.answers += listOf("", "Okay.", whole)
+            val listening = listen(afterPause)
+            repeat(12) { listening.say(Sound.speech(1000), Sound.silence(300)) }
+            repeat(44) { listening.say(Sound.speech(100)) } // to the twentieth second
+            val text = if (whole.isEmpty()) listOf("Silence") else listOf("Began", "final $whole")
+            assertEquals(listOf("Began", "final ", "Began", "final ") + text, told)
+            assertEquals(20_000.0, asked.last().toDouble(), 100.0)
+            listening.cancel()
+            worker.run()
+        }
+    }
+
+    @Test
+    fun `sound that became a text is not the begin of the next piece`() {
+        doubt()
+        val listening = listen(afterPause)
+        repeat(10) { listening.say(Sound.silence(1000), Sound.speech(1000)) }
+        assertTold("Began", "final call me that again")
+        loader.sure = 0.9f
+        listening.say(Sound.speech(1000))
+        listening.finishNow()
+        assertEquals(2, finals.size)
+        assertAsked(21_000)
+    }
+
+    @Test
+    fun `a thin voice that goes on while the model is asked is asked about too`() {
+        loader.sure = 0.4f
+        loader.answers += listOf("call me that again", "he murmured once more")
+        val listening = listen(afterPause)
+        loader.whileRecognizing = {
+            loader.whileRecognizing = {}
+            for (i in 0 until 20) listening.feed(Sound.speech(100))
+        }
+        listening.say(Sound.silence(500), Sound.speech(2000), Sound.silence(5100))
+        assertTold("Began", "final call me that again")
+        listening.say(Sound.silence(4900))
+        assertTold("Began", "final call me that again")
+        listening.say(Sound.silence(200))
+        assertTold("Began", "final call me that again", "Began", "final he murmured once more", "Silence")
+    }
+
+    @Test
+    fun `a thin voice is written to its end, each part of it once`() {
+        for (stopped in listOf(false, true)) {
+            told.clear()
+            loader.pieces.clear()
+            loader.sure = 0.4f
+            loader.answers += listOf("the first part of it", "the second part of it", "the third part of it")
+            val listening = listen(afterPause)
+            repeat(25) { listening.say(Sound.silence(500), Sound.speech(1500)) }
+            assertEquals(listOf("final the first part of it", "final the second part of it"), finals)
+            assertFalse("Silence" in told)
+            if (stopped) {
+                listening.finishNow()
+                assertAsked(50_000)
+                assertEquals("Ended", told.last())
+            } else {
+                repeat(51) { listening.say(Sound.silence(100)) }
+                assertAsked(55_000)
+                assertEquals("Silence", told.last())
+                listening.finishNow()
+            }
+            assertEquals("final the third part of it", finals.last())
+            assertEquals(3, loader.pieces.size)
+        }
+    }
+
+    @Test
+    fun `an answer that is not believed ends the questions`() {
+        loader.sure = 0.4f
+        loader.answers += "Угу."
+        val listening = listen(afterPause)
+        repeat(10) { listening.say(Sound.silence(1000), Sound.speech(1000)) }
+        assertTold("Silence")
+        repeat(5) { listening.say(Sound.silence(1000), Sound.speech(1000)) }
+        listening.finishNow()
+        assertTold("Silence", "Ended")
+        assertEquals(1, loader.pieces.size)
+    }
+
+    /** [share]: the time the model takes for a second of sound; the noise goes on meanwhile. */
+    private fun endOfNoise(share: Int): Int {
+        told.clear()
+        loader.pieces.clear()
+        repeat(20) { loader.answers += "" }
+        val listening = listen(afterPause)
+        var blocks = 0
+        fun noise() = listening.feed(if (blocks++ % 13 < 10) Sound.speech(100) else Sound.silence(100))
+        loader.whileRecognizing = { repeat(loader.pieces.last().size / 1600 * share / 100) { noise() } }
+        while ("Silence" !in told && blocks < 1000) {
+            noise()
+            worker.run()
+        }
+        listening.cancel()
+        worker.run()
+        loader.answers.clear()
+        return blocks
+    }
+
+    @Test
+    fun `noise taken for speech still ends the listening at twenty seconds`() {
+        assertEquals(200.0, endOfNoise(0).toDouble(), 2.0)
+        assertEquals("the piece, the rest after its cut, and both together", 3, loader.pieces.size)
+    }
+
+    @Test
+    fun `noise ends the listening also when the model takes its time`() {
+        val blocks = endOfNoise(20)
+        assertTrue("$blocks, asked $asked", blocks < 350)
+        assertEquals("the long ones, then ever less that came meanwhile: $asked", 6, loader.pieces.size)
+    }
+
+    @Test
+    fun `what is said while live text is finished is heard as well, and no word comes twice`() {
+        loader.lastWord = 3
+        val listening = listen(live)
+        loader.whileFinishing = {
+            loader.whileFinishing = {}
+            loader.lastWord = Int.MAX_VALUE
+            for (i in 0 until 10) listening.feed(Sound.speech(100))
+        }
+        for (i in 0 until 205) listening.say(Sound.speech(100))
+        val finals = { told.filter { it.startsWith("final") || it == "Silence" } }
+        assertEquals(listOf("final w1 w2 w3"), finals())
+        listening.finishNow()
+        assertEquals(2, finals().size)
+        assertEquals("final " + (1..told.count { it.startsWith("live") } - 3).joinToString(" ") { "w$it" }, finals().last())
+        assertEquals(0, loader.openStreams)
+    }
+
+    @Test
+    fun `a cancelled listening does not ask the model, and a cancel meanwhile drops the text`() {
+        doubt()
+        val first = listen(afterPause)
+        first.say(Sound.silence(500), Sound.speech(2000))
+        first.feed(Sound.silence(8000))
+        first.cancel()
+        worker.run()
+        assertTrue(loader.pieces.isEmpty())
+        val second = listen(afterPause)
+        loader.whileRecognizing = { second.cancel() }
+        second.say(Sound.silence(500), Sound.speech(2000), Sound.silence(8000))
+        assertEquals(1, loader.pieces.size)
+        assertTold()
+    }
+
+    @Test
+    fun `no more than the last twenty seconds are kept for it`() {
+        val unheard = Unheard()
+        repeat(Pieces.MAX * 3) { unheard.add(FloatArray(SpeechDetector.WINDOW) { _ -> if (it % 40 < 20) 0.3f else 0.001f }, 0.4f) }
+        assertEquals(Pieces.MAX, unheard.size)
+        assertEquals(Pieces.MAX * SpeechDetector.WINDOW, unheard.take()!!.size)
+        assertEquals("let go of", 0, unheard.size)
+        unheard.add(FloatArray(SpeechDetector.WINDOW), 0.4f)
+        assertEquals("and no more is kept", 0, unheard.size)
+    }
+
+    @Test
+    fun `a light model too slow for live text is not asked about doubts`() {
+        liveTakes(100)
+        val listening = listen(live)
+        listening.say(Sound.speech(11_000), Sound.silence(1_000))
+        told.clear()
+        doubt()
+        listening.say(Sound.speech(1_000), Sound.silence(8_000))
+        listening.finishNow()
+        assertTold("Silence", "Ended")
+        assertTrue(loader.pieces.isEmpty())
+    }
     // ------------------------------------------------------------------ cancel
 
     @Test

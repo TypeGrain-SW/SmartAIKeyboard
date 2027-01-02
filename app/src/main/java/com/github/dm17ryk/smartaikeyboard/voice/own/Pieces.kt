@@ -24,8 +24,12 @@ internal class Pieces(
     var speaking = false
         private set
 
+    /** What the detector said of the last window. */
+    var chance = 0f
+        private set
+
     fun add(window: FloatArray) {
-        val chance = detector.speech(level.next(window))
+        chance = detector.speech(level.next(window))
         windows += window
         chances += chance
         if (speaking) goOn(chance) else wait(chance)
@@ -70,6 +74,13 @@ internal class Pieces(
     /** No more sound comes: speech that has begun is a piece. */
     fun finish() {
         if (speaking) end(windows.size, 0)
+    }
+
+    /** What was heard so far is a text already: the next piece begins after it. */
+    fun forget() {
+        windows.clear()
+        chances.clear()
+        speech = 0
     }
 
     private fun drop(count: Int) = repeat(count) {
