@@ -450,7 +450,7 @@ class Corrector(
         val spellingSlipRareLead: Double = 3.0,
         /**
          * Last letters where a slip never makes such a rarer word ([spellingSlipRareLength]): there the
-         * typed word is often another form the dictionary lacks ("родившейся", not "родившийся").
+         * typed word is often another form the dictionary lacks ("встретившейся", not "встретившийся").
          */
         val spellingSlipRareEnding: Int = 4,
         /** Cost of an intended letter that was never registered. */
