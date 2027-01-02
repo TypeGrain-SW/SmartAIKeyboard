@@ -62,6 +62,16 @@ internal class MappedLongIntMap(
         for (i in 0 until capacity) if (isUsed(i)) action(keys.get(i), values.get(i))
     }
 
+    override fun leastValue(): Int {
+        var least = Int.MAX_VALUE
+        for (i in 0 until capacity) if (isUsed(i)) {
+            val value = values.get(i)
+            if (value in 1 until least) least = value
+            if (least == 1) break
+        }
+        return if (least == Int.MAX_VALUE) 0 else least
+    }
+
     companion object {
         /** Longs of the bit per slot of a map of [capacity] slots. */
         fun usedLongs(capacity: Int): Int = (capacity + 63) / 64

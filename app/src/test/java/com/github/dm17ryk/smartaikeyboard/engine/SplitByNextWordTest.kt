@@ -83,7 +83,10 @@ class SplitByNextWordTest {
         val pairs = BigramModel.load("tom a\t9000\na v\t90000\nv parku\t5000\nviděl tom\t50\n".reader().buffered(), words)
         val cs = Languages.buildCorrector(LanguageRules.DEFAULT, words, TestData.letterRows("en"), true, bigrams = pairs,
             properNouns = ProperNouns.load("Toma\n".reader().buffered()))
+        assertEquals("tom a", made(cs, "toma", "viděl", "v"))
         assertNull(made(cs, "Toma", "viděl", "v"))
+        // At the start of a sentence every word has a capital.
+        assertEquals("Tom a", made(cs, "Toma", BigramModel.START, "v"))
         // Names of the English and Russian lists.
         val enNames = TestData.corrector("en", withNames = true)
         val ruNames = TestData.corrector("ru", withNames = true)
@@ -180,6 +183,16 @@ class SplitByNextWordTest {
         val cs = small(czechWords, "$czechPairs    v ostatní 1")
         assertEquals("tom a", made(cs, "toma", BigramModel.START, "už"))
         assertEquals("tom a", made(cs, "toma", BigramModel.START, "v"))
+    }
+
+    @Test
+    fun `the pairs of the app's own lists count as not cut (#1081)`() {
+        for (lang in listOf("en", "ru", "he")) assertFalse(
+            "$lang: no pair of the list has the count 1 any more, so a pair it lacks now counts as perhaps seen (BigramModel.isCut). " +
+                "Fewer listed words are then split by the next word, and more splits are offered: run ContextEvalTest and look at " +
+                "the glued pairs split back before you take the new list, or keep the pairs with the count 1.",
+            TestData.bigrams(lang).isCut,
+        )
     }
 
     @Test

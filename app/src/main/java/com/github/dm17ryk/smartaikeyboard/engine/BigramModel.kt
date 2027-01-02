@@ -91,9 +91,10 @@ class BigramModel private constructor(
 
     /**
      * The least count a pair has in the data (#1081): 1 in the app's own lists, but 5 to 57 in the language packs, which are
-     * cut to their most frequent pairs. All pairs are gone through once, when first asked for, as [frequentPairs] does.
+     * cut to their most frequent pairs. The counts are gone through once, up to the first 1; a corrector asks for it while it
+     * is built, so that no typed word waits for it.
      */
-    private val leastKept: Int by lazy { pairs.leastCount() }
+    private val leastKept: Int by lazy { pairs.map.leastValue() }
 
     /** Whether the data was cut to its more frequent pairs ([leastKept]): a pair it lacks may have been seen. */
     val isCut: Boolean get() = leastKept > 1
@@ -176,13 +177,6 @@ class BigramModel private constructor(
             var total = 0L
             for (contextId in 0 until contexts - 1) total += total(contextId)
             return total
-        }
-
-        /** The least count a pair has; 0 without pairs. */
-        fun leastCount(): Int {
-            var least = Int.MAX_VALUE
-            map.forEach { _, count -> if (count in 1 until least) least = count }
-            return if (least == Int.MAX_VALUE) 0 else least
         }
 
         /**

@@ -3956,7 +3956,7 @@ class Corrector(
      * likelier than the word, read as [splitBack] reads it, after the word before.
      */
     private fun offeredSplit(typed: String, context: Int?): MissedSpace? {
-        val model = bigrams?.takeIf { it.isCut } ?: return null
+        val model = bigrams?.takeIf { pairsCut } ?: return null
         var best: Suggestion? = null
         var bestScore = atMostInContext(context, typed)
         for (i in 1 until typed.length) {
@@ -4442,6 +4442,9 @@ class Corrector(
      * [MIN_SLIP_SPLIT] letters together (#414). Apart from them: here a slip may be only a near key.
      */
     private val oneLetterPairs: GluedPairs? = buildGluedPairs(oneLetter = true)
+
+    /** [BigramModel.isCut], read with the corrector for the same reason (#1081): the first call goes through the pair counts. */
+    private val pairsCut: Boolean = bigrams?.isCut == true
 
     /** The glued pairs as (letters, first word id, second word id), in their order: what a test compares (#644 stage 2). */
     internal fun gluedPairList(): List<Triple<String, Int, Int>> =
