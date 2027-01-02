@@ -120,6 +120,10 @@ And these with the third (Romanian, Dutch, Czech, Greek, Hungarian, Swedish):
   the language two times in three, or small in three of ten and among them nine times in ten (`AT_HOME`).
 - **Words of their own** (`OWN_WORDS`): some real words look like a slip or like a word without its accents: Dutch "kokken"
   (cooks) beside "koken", Hungarian "torok" (throat) beside "török". Read by hand from the commonest dropped words.
+- **The stock names of Tatoeba** (`STOCK_NAMES`): "Yanni" and "Ziri" stand nearly always at the start of a sentence, where a capital
+  says nothing, so they were common words in small letters (Basque "laylak" was the 110th). The listed ones count by Wikipedia alone
+  and have their capital. Belarusian, Czech, Danish, Finnish, Polish, Romanian, Slovak, Serbian and Ukrainian have a few, too, behind
+  the 1,000th word; they can be listed when those packs are built the next time.
 
 And these with the fourth (Catalan, Belarusian, Slovenian, Lithuanian, Latvian, Estonian, Macedonian):
 
