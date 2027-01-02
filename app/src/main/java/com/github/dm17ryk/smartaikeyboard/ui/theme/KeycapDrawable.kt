@@ -1,5 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ui.theme
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.TimeInterpolator
 import android.animation.ValueAnimator
 import android.graphics.Canvas
@@ -10,10 +12,12 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RadialGradient
+import android.graphics.RecordingCanvas
 import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import androidx.annotation.VisibleForTesting
@@ -37,6 +41,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.OutlineShape
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SculptRow
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.SkinCapPainter
 import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.TypeCapPainter
+import com.github.dm17ryk.smartaikeyboard.ui.theme.skins.capsReachDp
 import kotlin.math.PI
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -306,7 +311,7 @@ class KeycapDrawable(
 
     /** Light under the key (see [KeyLights]): ARGB whose alpha is the intensity; 0 is dark. */
     var light: Int = 0
-        set(value) { if (field != value) { field = value; invalidateSelf() } }
+        set(value) { if (field != value) { field = value; invalidatePress() } }
 
     /** Called when the key goes down (true) and comes back up (false), for the key lights. */
     var onLightPress: ((Boolean) -> Unit)? = null
@@ -515,6 +520,7 @@ class KeycapDrawable(
         val skirtBottom = b.bottom - shadow
 
         val skin = skinCap
+        if (drawFromPictures(canvas, b)) return
         if (skin != null) {
             // A light under the whole key, round its outline (#494).
             rect.set(b.left.toFloat(), b.top + shift, b.right.toFloat(), skirtBottom)
@@ -559,10 +565,29 @@ class KeycapDrawable(
         val r = radius(face)
         val skin = skinCap
         skin?.drawUnder(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio))
-        fill.color = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * p))
+        fill.color = faceColor(p)
         part(canvas, CapOutline.FACE, face, r, fill)
-        drawSurface(canvas, r)
-        skin?.drawFace(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, p, palette.side)
+        drawFaceBelow(canvas, p)
+        drawFaceAbove(canvas, lipColor)
+        // The legends sink with the face: the snow keeps above where the highest one is now.
+        newYear?.let { ny ->
+            legendSpace.clear()
+            newYearLegends?.invoke(legendSpace)
+            val legends = if (legendsOn == null) legendSpace else onFace(legendSpace, legendsOn)
+            ny.draw(canvas, face, cornerRatio, legends, newYearSeed?.invoke() ?: 0, showsPicture)
+        }
+    }
+
+    /** The shape's shading and a skin's effects on the face, which may follow the press ([p] of the way). */
+    private fun drawFaceBelow(canvas: Canvas, p: Float) {
+        drawSurface(canvas, radius(face))
+        skinCap?.let { it.drawFace(canvas, it.outline.at(CapOutline.FACE, face, cornerRatio), face, p, palette.side) }
+    }
+
+    /** What lies over them, whatever the press: the plate, the neighbours' light, the lit edge, a skin's lights and lines. */
+    private fun drawFaceAbove(canvas: Canvas, lipColor: Int) {
+        val r = radius(face)
+        val skin = skinCap
         decor?.draw(canvas, face, r)
         drawReflections(canvas, r)
 
@@ -572,13 +597,100 @@ class KeycapDrawable(
             part(canvas, CapOutline.FACE, face, r, lip)
         }
         skin?.drawOver(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face)
-        // The legends sink with the face: the snow keeps above where the highest one is now.
-        newYear?.let { ny ->
-            legendSpace.clear()
-            newYearLegends?.invoke(legendSpace)
-            val legends = if (legendsOn == null) legendSpace else onFace(legendSpace, legendsOn)
-            ny.draw(canvas, face, cornerRatio, legends, newYearSeed?.invoke() ?: 0, showsPicture)
+    }
+
+    /**
+     * Draws the plain cap in [b] while it goes down or up, from pictures of what stays as it is ([KeyPictures]), and only
+     * the color the press changes anew; false when it is not such a frame. At rest and held the cap is always drawn
+     * itself, so what stands on the screen does not go through a picture.
+     */
+    private fun drawFromPictures(canvas: Canvas, b: android.graphics.Rect): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || canvas !is RecordingCanvas || !takesPictures()) return false
+        val skin = skinCap ?: return false
+        val moving = animator?.isRunning == true
+        if (!moving) {
+            if (pressed) pictures?.hold(canvas)
+            picturesShown = false
+            return false
         }
+        val p = pictures ?: KeyPictures(picturesReach(skin)).also { pictures = it }
+        drawInParts(canvas, skin, b) { part, draw -> p.lay(canvas, part, b, draw) }
+        picturesShown = true
+        return true
+    }
+
+    private fun takesPictures() = hasPictures && depth <= 0f && shadow <= 0f
+
+    /** The cap in [b] as it is now: [lay] draws each part that stays as it is, between them goes what the press changes. */
+    private inline fun drawInParts(canvas: Canvas, skin: SkinCapPainter, b: android.graphics.Rect, lay: (KeyPart, (Canvas) -> Unit) -> Unit) {
+        rect.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
+        face.set(b.left + inset, b.top + topInset, b.right - inset, b.bottom.toFloat())
+        if (skin.drawsUnder) lay(KeyPart.UNDER) { c ->
+            skin.drawBehind(c, skin.outline.at(CapOutline.SIDE, rect, cornerRatio))
+            skin.drawUnder(c, skin.outline.at(CapOutline.FACE, face, cornerRatio))
+        }
+        fill.shader = null
+        fill.color = faceColor(press)
+        part(canvas, CapOutline.FACE, face, radius(face), fill)
+        val dark = skin.followsPress == SkinCapPainter.Press.DARK
+        lay(KeyPart.OVER) { c -> drawFaceBelow(c, 0f); if (!dark) drawFaceAbove(c, plainLip) }
+        if (dark) {
+            skin.drawPressed(canvas, skin.outline.at(CapOutline.FACE, face, cornerRatio), face, press)
+            lay(KeyPart.TOP) { c -> drawFaceAbove(c, plainLip) }
+        }
+        drawCapLights(canvas)
+    }
+
+    /** Draws the cap in its parts straight on [canvas], for a test: the same as [draw]. False when it has no pictures. */
+    @VisibleForTesting
+    internal fun drawInParts(canvas: Canvas): Boolean {
+        val skin = skinCap ?: return false
+        if (!takesPictures()) return false
+        keyWide()
+        drawInParts(canvas, skin, capBox()) { _, draw -> draw(canvas) }
+        return true
+    }
+
+    /** Whether this cap's effects are worth pictures and can be taken apart from its press. */
+    private val hasPictures: Boolean =
+        skinCap != null && newYear == null && !morph && !shape.rimmed && !mechanical && skinCap.followsPress != SkinCapPainter.Press.OWN
+
+    private var pictures: KeyPictures? = null
+
+    /** How far a picture reaches past the cap's box: the glow and the halo round it, and their soft edge. */
+    private fun picturesReach(skin: SkinCapPainter): Int =
+        skin.haloPx + ceil(capsReachDp(look?.caps.orEmpty()) * density).toInt() + PICTURE_MARGIN_PX
+
+    /** Whether the screen shows the key from its pictures, for a test: never at rest nor held. */
+    @VisibleForTesting
+    internal var picturesShown = false
+        private set
+
+    /** Whether the key asks to be drawn because of its press or its light alone, which its pictures do not hold. */
+    private var onlyPress = false
+
+    override fun invalidateSelf() {
+        if (!onlyPress && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) pictures?.forget()
+        super.invalidateSelf()
+    }
+
+    private fun invalidatePress() {
+        onlyPress = true
+        try { invalidateSelf() } finally { onlyPress = false }
+    }
+
+    /** The cap's own color, pressed [p] of the way. */
+    private fun faceColor(p: Float): Int = faded(ColorUtils.blendARGB(palette.top, palette.side, PRESS_DARKEN * p))
+
+    /**
+     * Whether the key pressed [a] and [b] of the way is the same picture, to the pixel (#1143). A keycap without a side
+     * ([KeyShape.FLAT], most skins) does not move, it only gets a little darker, in a few steps: between them every
+     * frame of the press would draw all of a skin's effects again for nothing.
+     */
+    private fun pressedAlike(a: Float, b: Float): Boolean {
+        if (a == b) return true
+        if (morph || shape.rimmed || mechanical || depth > 0f) return false
+        return faceColor(a) == faceColor(b) && skinCap?.pressedAlike(a, b) != false
     }
 
     /** [on]'s legends, on the top [top], moved to where they are on the [face] laid out for it ([drawScaledSkinFace]). */
@@ -1155,6 +1267,7 @@ class KeycapDrawable(
         shading.reset()
         rimPainter?.reset()
         skinCap?.outline?.reset()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) pictures?.forget()
         forgetClips()
         reportFace()
     }
@@ -1365,10 +1478,15 @@ class KeycapDrawable(
                 else -> DecelerateInterpolator(1.6f)
             }
             addUpdateListener {
+                val last = press
                 press = it.animatedValue as Float
                 reportFace()
-                invalidateSelf()
+                if (!pressedAlike(last, press)) invalidatePress()
             }
+            // The key at rest or held is drawn itself, not from its pictures.
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { if (picturesShown) invalidatePress() }
+            })
             start()
         }
     }
@@ -1385,6 +1503,8 @@ class KeycapDrawable(
         /** The legend colors count on it (see [KeyLights.litFace]). */
         const val PRESS_DARKEN = KeyLights.PRESS_DARKEN
         const val PRESS_MS = 35L
+        /** Room round a key's pictures for the soft edge of what it draws. */
+        const val PICTURE_MARGIN_PX = 2
         const val MORPH_MARGIN_DP = 3f
         const val LED_DP = 2f
         const val MIN_WALL_DP = 3f

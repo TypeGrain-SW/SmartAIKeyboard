@@ -19,7 +19,15 @@ class VoiceTypingTest {
         override var privacy = FieldPrivacy.NORMAL
         override var incognito = false
         override var onlineConsent = false
-        override var microphoneAllowed = true
+        var microphoneAllowed = true
+        var languageAllowed: String? = null
+
+        /** The engine chosen in the settings, and whether Typegrain's own has its yes. */
+        var chosen: Recognizer = Recognizer.Phone()
+        var ownAgreed = true
+        override fun microphoneAllowed(language: String, listens: Recognizer?) = microphoneAllowed && (ownAgreed || (listens ?: chosen) is Recognizer.Phone) &&
+            (listens != null || languageAllowed.let { it == null || language.startsWith(it) })
+        override var screenOn = true
         var writable = true
         var onInsert: () -> Unit = {}
         override fun insert(segment: String): Boolean {
@@ -69,6 +77,33 @@ class VoiceTypingTest {
         assertEquals("tr-TR", spoken)
     }
 
+    /** Each engine has a consent of its own, and the language decides which one listens (the review of #1242). */
+    @Test
+    fun `the consent asked about while it listens is that of who listens, at the tap that of the keyboard's language`() {
+        host.languageAllowed = "en"
+        listening()
+        host.language = "he"
+        phone.listener.onFinal("One.")
+        timer.advance(1_000)
+        assertTrue("${voice.state}", voice.state is State.Listening || voice.state == State.Starting)
+        voice.start()
+        assertEquals(State.NeedsPermission, voice.state)
+    }
+
+    @Test
+    fun `a model that arrives while the phone's recognizer listens does not end it`() {
+        listening()
+        host.chosen = Recognizer.Own
+        host.ownAgreed = false
+        voice.privacyChanged()
+        phone.listener.onFinal("One.")
+        timer.advance(0)
+        phone.listener.onReady()
+        assertTrue("${voice.state}", voice.state is State.Listening)
+        voice.start()
+        assertEquals("its own yes is asked for at the next tap", State.NeedsPermission, voice.state)
+    }
+
     @Test
     fun `the second time it listens at once`() {
         listening()
@@ -88,6 +123,111 @@ class VoiceTypingTest {
         assertEquals(1, service.opened.size)
         service.questions.last()(nothing)
         assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+    }
+
+    @Test
+    fun `a language that a silent recognizer turned out not to have is looked for elsewhere at the same tap, for five minutes`() {
+        service.canAsk = false // Android 12
+        host.onlineConsent = true
+        host.language = "he"
+        voice.start()
+        assertEquals(SpeechSource.ON_DEVICE, phone.source)
+        phone.listener.onError(SpeechErrors.LANGUAGE_NOT_SUPPORTED)
+        assertEquals("online, as the user allowed", SpeechSource.DEFAULT, phone.source)
+        assertEquals(State.Starting, voice.state)
+        voice.cancel()
+        host.onlineConsent = false
+        voice.start()
+        assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+        timer.advance(VoiceTyping.MISSING_MS - 1)
+        voice.start()
+        assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+        timer.advance(1)
+        val opened = service.opened.size
+        voice.start()
+        assertEquals("the user may have added it", SpeechSource.ON_DEVICE, phone.source)
+        assertEquals(opened + 1, service.opened.size)
+        phone.listener.onError(SpeechErrors.LANGUAGE_NOT_SUPPORTED)
+        assertEquals("without the consent nothing goes online", State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+        assertEquals(opened + 1, service.opened.size)
+        host.language = "en"
+        voice.start()
+        assertEquals("another language is tried", SpeechSource.ON_DEVICE, phone.source)
+    }
+
+    @Test
+    fun `with no other way the recognizer is tried again after that was said, as the language may be there now`() {
+        service.canAsk = false
+        service.present -= SpeechSource.DEFAULT
+        voice.start()
+        phone.listener.onError(SpeechErrors.LANGUAGE_UNAVAILABLE)
+        assertEquals(State.Unavailable(VoiceRoute.NoLanguage), voice.state)
+        assertEquals("not at this tap", 1, service.opened.size)
+        voice.start()
+        assertEquals(2, service.opened.size)
+    }
+
+    @Test
+    fun `going on another way keeps to what is allowed by then, and to the user's stop`() {
+        service.canAsk = false
+        for (change in listOf<() -> Unit>({ host.incognito = true }, { host.privacy = FieldPrivacy.NO_LEARNING })) {
+            host.onlineConsent = true
+            host.incognito = false
+            host.privacy = FieldPrivacy.NORMAL
+            timer.advance(VoiceTyping.MISSING_MS)
+            voice.start()
+            change()
+            phone.listener.onError(SpeechErrors.LANGUAGE_NOT_SUPPORTED)
+            assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+        }
+        host.privacy = FieldPrivacy.NORMAL
+        timer.advance(VoiceTyping.MISSING_MS)
+        voice.start()
+        phone.listener.onReady()
+        voice.stop()
+        val opened = service.opened.size
+        phone.listener.onError(SpeechErrors.LANGUAGE_NOT_SUPPORTED)
+        assertEquals(State.Failed(SpeechError.LANGUAGE_NOT_SUPPORTED), voice.state)
+        assertEquals(opened, service.opened.size)
+    }
+
+    @Test
+    fun `the same on a newer phone whose recognizer does not answer`() {
+        host.onlineConsent = true
+        voice.start()
+        timer.advance(SpeechSupportCheck.WAIT_MS)
+        assertEquals(SpeechSource.ON_DEVICE, phone.source)
+        phone.listener.onError(SpeechErrors.LANGUAGE_NOT_SUPPORTED)
+        timer.advance(SpeechSupportCheck.WAIT_MS)
+        assertEquals(SpeechSource.DEFAULT, phone.source)
+    }
+
+    @Test
+    fun `the recognizer that just failed is not taken again at the same tap, though it now says that it has the language`() {
+        host.onlineConsent = true
+        voice.start()
+        timer.advance(SpeechSupportCheck.WAIT_MS)
+        service.questions.clear()
+        phone.listener.onError(SpeechErrors.LANGUAGE_NOT_SUPPORTED)
+        assertEquals(listOf(SpeechSource.ON_DEVICE, SpeechSource.DEFAULT), service.asked.takeLast(2))
+        service.questions.toList().forEach { it(english) }
+        assertEquals(SpeechSource.DEFAULT, phone.source)
+        assertEquals(2, service.opened.size)
+    }
+
+    @Test
+    fun `with the screen off nothing listens`() {
+        host.screenOn = false
+        voice.start()
+        service.questions.last()(english)
+        assertEquals(State.Off, voice.state)
+        assertEquals(0, service.opened.size)
+        host.screenOn = true
+        listening()
+        host.screenOn = false
+        phone.listener.onFinal("One.")
+        timer.advance(60_000)
+        assertEquals("not the next one either", State.Off, voice.state)
     }
 
     @Test
@@ -307,5 +447,118 @@ class VoiceTypingTest {
         assertEquals(State.Failed(SpeechError.LANGUAGE_NOT_DOWNLOADED), voice.state)
         voice.start()
         assertEquals(2, service.questions.size)
+    }
+
+    private val dead = State.Failed(SpeechError.NOT_ANSWERING)
+    private val silent = State.Failed(SpeechError.NOTHING_HEARD)
+
+    /** One listening, from the tap to its end by [end]. */
+    private fun listening(sound: Boolean, end: () -> Unit = { phone.listener.onError(SpeechErrors.NO_MATCH) }): State {
+        voice.start()
+        if (voice.recognizer == null) service.questions.last()(english) // later it is known, and listens at once
+        phone.listener.onReady()
+        if (sound) phone.listener.onSpeechBegan()
+        end()
+        return voice.state
+    }
+
+    @Test
+    fun `sound and no word, twice in a row, is a recognizer that does not answer`() {
+        assertEquals(silent, listening(sound = true))
+        assertEquals(dead, listening(sound = true))
+        assertEquals("until a word comes", dead, listening(sound = true))
+        listening(sound = true) { phone.listener.onFinal("Word."); voice.stop() }
+        assertEquals(silent, listening(sound = true))
+    }
+
+    @Test
+    fun `a user who says nothing hears that nothing was heard, however often`() {
+        repeat(4) { assertEquals(silent, listening(sound = false)) }
+        listening(sound = true)
+        listening(sound = false)
+        assertEquals("not in a row", silent, listening(sound = true))
+    }
+
+    @Test
+    fun `a stop after speaking in vain counts, leaving does not`() {
+        val stop = { voice.stop(); timer.advance(VoiceSession.FINAL_MS) }
+        assertEquals(State.Off, listening(sound = true, stop))
+        assertEquals(State.Off, listening(sound = true) { voice.cancel() })
+        assertEquals(dead, listening(sound = true, stop))
+    }
+
+    @Test
+    fun `an error with a reason of its own is told as that`() {
+        listening(sound = true)
+        assertEquals(State.Failed(SpeechError.NO_NETWORK), listening(sound = true) { phone.listener.onError(SpeechErrors.NETWORK) })
+        assertEquals(silent, listening(sound = true))
+    }
+
+    @Test
+    fun `another recognizer starts anew, and Typegrain's own is never the phone's`() {
+        listening(sound = true)
+        service.recognizer = Recognizer.Phone("com.example.other", "Other")
+        assertEquals(silent, listening(sound = true))
+        service.recognizer = Recognizer.Own
+        repeat(3) { assertEquals(silent, listening(sound = true)) }
+    }
+
+    @Test
+    fun `who listens is known while it listens`() {
+        service.recognizer = Recognizer.Phone("com.example.speech", "Speech")
+        voice.start()
+        assertEquals(null, voice.recognizer)
+        service.questions.last()(english)
+        assertEquals(service.recognizer, voice.recognizer)
+        phone.listener.onReady()
+        phone.listener.onError(SpeechErrors.SERVER_DISCONNECTED)
+        assertEquals("the microphone is off for a moment", State.Starting, voice.state)
+        timer.advance(VoiceSession.REOPEN_MS)
+        phone.listener.onReady()
+        assertTrue(voice.state is State.Listening)
+        assertEquals(1, service.opened.size)
+        voice.cancel()
+        assertEquals(null, voice.recognizer)
+    }
+
+    @Test
+    fun `made private before the new try, the default service is not opened again`() {
+        host.onlineConsent = true
+        voice.start()
+        service.questions.toList().forEach { it(nothing) }
+        assertEquals(SpeechSource.DEFAULT, phone.source)
+        phone.listener.onError(SpeechErrors.SERVER_DISCONNECTED)
+        host.incognito = true
+        timer.advance(60_000)
+        assertEquals(1, phone.listeners.size)
+        assertEquals(State.Off, voice.state)
+    }
+
+    @Test
+    fun `a microphone taken away - the panel writes on, then tells why`() {
+        listening()
+        phone.listener.onPartial("so far")
+        phone.listener.onMicrophoneLost(SpeechErrors.AUDIO)
+        assertEquals("so far", (voice.state as State.Finishing).text)
+        phone.listener.onPartial("so far and")
+        assertEquals("so far and", (voice.state as State.Finishing).text)
+        phone.listener.onFinal("So far and on.")
+        assertEquals(listOf("So far and on."), inserted)
+        assertEquals(State.Failed(SpeechError.MICROPHONE), voice.state)
+    }
+
+    @Test
+    fun `an error with a reason after Stop is told as that reason, and is never a recognizer that does not answer`() {
+        for (code in listOf(
+            SpeechErrors.NETWORK, SpeechErrors.AUDIO, SpeechErrors.RECOGNIZER_BUSY, SpeechErrors.INSUFFICIENT_PERMISSIONS,
+            SpeechErrors.LANGUAGE_NOT_SUPPORTED, SpeechErrors.LANGUAGE_UNAVAILABLE, SpeechErrors.SERVER_DISCONNECTED,
+        )) {
+            repeat(3) {
+                val state = listening(sound = true) { voice.stop(); phone.listener.onError(code) }
+                assertEquals("$code", State.Failed(SpeechErrors.of(code)), state)
+            }
+            assertEquals("$code did not count", silent, listening(sound = true))
+            listening(sound = false)
+        }
     }
 }

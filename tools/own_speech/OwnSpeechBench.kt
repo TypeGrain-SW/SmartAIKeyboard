@@ -17,6 +17,7 @@ import kotlin.system.exitProcess
  *   join=<n>         <n> sentences in one go, without a stop between them
  *   gain=<x>         the sound made louder or quieter first
  *   pause            the light models without live text: each piece after its pause
+ *   marks            the result shows where one piece ends and the next begins
  *   cancel           instead of all this: how soon it is ready again after a cancel in the middle of speech
  */
 fun main(args: Array<String>) {
@@ -81,9 +82,10 @@ fun main(args: Array<String>) {
             seconds += sound.size / 16_000.0
             pieces += heard.size
             val said = heard.joinToString(" ")
+            val written = if ("marks" in options) heard.joinToString(" \u00a6 ") else said
             wrong += distance(plain(text), plain(said))
             words += plain(text).size
-            file.println("$text\t$said")
+            file.println("$text\t$written")
         }
     }
     println("$kind ${options.filterKeys { it in setOf("part", "join", "gain", "language") }} sentences ${sentences.size} pieces $pieces " +

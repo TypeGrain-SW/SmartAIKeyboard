@@ -3,7 +3,7 @@
 Copies the models of own speech recognition into a debug build of Typegrain on a phone (#998).
 
 .DESCRIPTION
-For a try on a phone, as the app cannot download them yet (#997). The files and their checksums are the list in
+For a try on a phone with the files of this PC, without the catalogue the app downloads them from (#997). The files and their checksums are the list in
 voice/own/ModelFiles.kt. Each file is checked on this PC, pushed to /data/local/tmp, copied from there into the
 app's private folder with run-as (a debug build allows that), and checked again there. The copy in
 /data/local/tmp is removed at the end, also after an error. Nothing else on the phone is changed.

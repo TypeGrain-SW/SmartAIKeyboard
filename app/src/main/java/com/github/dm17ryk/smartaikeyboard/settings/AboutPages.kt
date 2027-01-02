@@ -111,15 +111,53 @@ fun whatsNewPage(host: SettingsHost): PageContent {
     val root = ctx.column {
         addView(ctx.note(ctx.getString(R.string.about_whats_new_intro, dateTime(installed))))
         if (notes.isEmpty()) addView(ctx.note(R.string.about_whats_new_empty))
-        notes.groupBy { day(it.mergedAt) }.forEach { (_, sameDay) ->
-            addView(ctx.section(DateFormat.getDateInstance(DateFormat.FULL).format(Date(sameDay.first().mergedAt))))
-            sameDay.forEach { dated ->
-                val isNew = ChangeLog.state(ctx, dated.note.id, installed).firstSeen >= installed
-                addView(ctx.changeRow(dated.note, isNew), navRowParams(ctx))
+        addView(ctx.changeList(notes.size, ChangesShown()) { i ->
+            val dated = notes[i]
+            if (i == 0 || day(dated.mergedAt) != day(notes[i - 1].mergedAt)) {
+                addView(ctx.section(DateFormat.getDateInstance(DateFormat.FULL).format(Date(dated.mergedAt))))
             }
-        }
+            val isNew = ChangeLog.state(ctx, dated.note.id, installed).firstSeen >= installed
+            addView(ctx.changeRow(dated.note, isNew), navRowParams(ctx))
+        })
     }
     return PageContent(root)
+}
+
+/**
+ * What's new and the test guide put up this many changes of a list at first, and as many more with each
+ * tap on "Show more": all of them at once, hundreds by now, froze a slow phone (#1270).
+ */
+internal const val CHANGES_AT_ONCE = 25
+
+/** How many changes of a list are up; a page that builds its list anew keeps it, so what was shown stays. */
+internal class ChangesShown(var count: Int = CHANGES_AT_ONCE)
+
+/** A list of [size] changes: the first [shown] of them, each put up by [add], and "Show more" under them while some are left. */
+internal fun Context.changeList(size: Int, shown: ChangesShown, add: LinearLayout.(Int) -> Unit): LinearLayout = column {
+    val list = this
+    fun putUp(from: Int) {
+        val end = minOf(shown.count, size)
+        for (i in from until end) list.add(i)
+        if (end == size) return
+        lateinit var more: View
+        more = button(getString(R.string.catalog_show_more, size - end)) {
+            val next = list.childCount
+            shown.count = end + CHANGES_AT_ONCE
+            putUp(end)
+            // With a keyboard or a D-pad the focus goes on to the first new change: not past it to the next button, and not to the top of the page.
+            if (more.isFocused) list.getChildAt(next)?.takeFocus()
+            list.removeView(more)
+        }
+        list.addView(more, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    }
+    putUp(0)
+}
+
+/** The focus on this view or on a button in it; one that only shows text takes none by itself. */
+private fun View.takeFocus() {
+    if (requestFocus()) return
+    isFocusable = true
+    requestFocus()
 }
 
 /**
@@ -130,21 +168,23 @@ fun testGuidePage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val intro = ctx.note(R.string.about_guide_intro)
     val root = ctx.column {}
+    val untriedShown = ChangesShown()
+    val triedShown = ChangesShown()
     // Rebuilt whenever what was tried may have changed (back from another app, Done switched), so each
     // change moves to its group and the counts stay right.
     fun fill() {
         val (untried, tried) = ChangeLog.guide(ctx).partition { !it.tried }
-        fun addCards(list: List<GuideEntry>) = list.forEach { entry ->
-            root.addView(ctx.guideCard(entry) { root.post { fill() } }, navRowParams(ctx))
+        fun cards(list: List<GuideEntry>, shown: ChangesShown) = ctx.changeList(list.size, shown) { i ->
+            addView(ctx.guideCard(list[i]) { root.post { fill() } }, navRowParams(ctx))
         }
         root.removeAllViews()
         root.addView(intro)
         root.addView(ctx.section(ctx.getString(R.string.about_guide_to_test, untried.size)))
         if (untried.isEmpty()) root.addView(ctx.note(R.string.about_guide_all_tried))
-        addCards(untried)
+        root.addView(cards(untried, untriedShown))
         if (tried.isNotEmpty()) {
             root.addView(ctx.section(ctx.getString(R.string.about_guide_tried_section, tried.size)))
-            addCards(tried)
+            root.addView(cards(tried, triedShown))
         }
     }
     fill()

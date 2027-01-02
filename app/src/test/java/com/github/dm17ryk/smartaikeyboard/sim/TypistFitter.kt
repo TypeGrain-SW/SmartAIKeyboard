@@ -371,6 +371,13 @@ internal class TypistFitter(private val layouts: Map<String, SimKeyboard>) {
 
         private const val LOG_START = "log_start"
 
+        /**
+         * The logs of [logs] ([readLogs]) that may be used for the model: those begun under a consent that names it
+         * ("forModel", DebugLog). A log sent under an older text is not used (#1179).
+         */
+        fun agreed(logs: List<List<Map<String, Any?>>>): List<List<Map<String, Any?>>> =
+            logs.filter { it.firstOrNull()?.let { start -> start["e"] == LOG_START && start["forModel"] == true } == true }
+
         @Suppress("UNCHECKED_CAST")
         fun parseLine(line: String): Map<String, Any?>? =
             if (line.isBlank()) null else runCatching { Json.parse(line) as? Map<String, Any?> }.getOrNull()

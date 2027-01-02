@@ -778,15 +778,17 @@ internal class SlipFit(private val layouts: Map<String, SimKeyboard>) {
             fun bin(ms: Long) = LOST_EDGES.indexOfLast { ms >= it }
             val presses = IntArray(LOST_EDGES.size).also { a -> result.intervals.forEach { a[bin(it)]++ } }
             val lost = IntArray(LOST_EDGES.size).also { a -> result.lostAt.forEach { a[bin(it)]++ } }
+            val p = lostChances(presses.toList(), lost.toList(), omissionRate)
+            return LOST_EDGES.indices.map { LostBin(LOST_EDGES[it], LOST_EDGES.getOrNull(it + 1), presses[it], lost[it], p[it]) }
+        }
+
+        /** The chance of a lost press by bin, from [lost] against [presses] there, at the level [omissionRate]. */
+        fun lostChances(presses: List<Int>, lost: List<Int>, omissionRate: Double): List<Double> {
             val total = presses.sum() + lost.sum()
             val overall = if (total == 0) 0.0 else lost.sum().toDouble() / total
-            val raw = DoubleArray(LOST_EDGES.size) { (lost[it] + LOST_SMOOTHING * overall) / (presses[it] + lost[it] + LOST_SMOOTHING) }
+            val raw = presses.indices.map { (lost[it] + LOST_SMOOTHING * overall) / (presses[it] + lost[it] + LOST_SMOOTHING) }
             val mean = if (total == 0) 0.0 else raw.indices.sumOf { raw[it] * (presses[it] + lost[it]) } / total
-            val scale = if (mean > 0) omissionRate / mean else 0.0
-            return LOST_EDGES.indices.map { b ->
-                val p = if (mean > 0) min(MAX_LOST, raw[b] * scale) else omissionRate
-                LostBin(LOST_EDGES[b], LOST_EDGES.getOrNull(b + 1), presses[b], lost[b], max(0.0, p))
-            }
+            return raw.map { max(0.0, if (mean > 0) min(MAX_LOST, it * omissionRate / mean) else omissionRate) }
         }
 
         private const val MAX_LOST = 0.5

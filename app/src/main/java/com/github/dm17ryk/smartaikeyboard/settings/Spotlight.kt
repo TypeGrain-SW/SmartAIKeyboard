@@ -9,6 +9,8 @@ import android.os.Build
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.CompoundButton
@@ -92,8 +94,20 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
     }
     var faded = false
     putRing(target)
-    // Built anew, it gets the ring while that lasts, not the focus: the user may have moved to another control since.
-    holdPlace(scroll, target, again) { rebuilt -> if (!faded) putRing(rebuilt) }
+    fun takeFocus() {
+        ringed.requestFocus() // keyboard and switch access users
+        ringed.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+    }
+    var watch: FocusWatch? = null
+    holdPlace(scroll, target, again) { rebuilt ->
+        if (faded) return@holdPlace
+        putRing(rebuilt)
+        // Built anew while it had the focus: it gets it again, once.
+        if (watch?.idle == true) {
+            watch?.end()
+            takeFocus()
+        }
+    }
     if (motion) {
         ObjectAnimator.ofInt(ring, "alpha", 255, PULSE_LOW_ALPHA).apply {
             duration = PULSE_MS
@@ -117,10 +131,49 @@ internal fun spotlight(scroll: ScrollView, target: View, brief: Boolean = false,
     }
     // After the page change settled, so its own accessibility events do not take the focus back.
     scroll.postDelayed({
-        if (!target.isAttachedToWindow) return@postDelayed
-        target.requestFocus() // keyboard and switch access users
-        target.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
+        if (!scroll.isAttachedToWindow) return@postDelayed
+        // The setting that has the ring now: it may be built anew already, or be about to be.
+        if (ringed.isAttachedToWindow) takeFocus()
+        watch = FocusWatch(scroll, ringed)
     }, FOCUS_DELAY_MS)
+}
+
+/**
+ * Watches, from the moment [held] was given the focus, whether the user does anything (#1195): the keyboard's or the
+ * screen reader's focus goes to another control (a part of a view that draws its own too), a touch or a key. Then
+ * [idle] is false for good. It goes by the events: after a page is drawn anew nothing tells who had the focus.
+ */
+private class FocusWatch(private val scroll: ScrollView, held: View) {
+    var idle = true
+        private set
+
+    /** Holds the page and the header. */
+    private val screen = scroll.parent as? View
+
+    // Android itself moves the keyboard's focus on when it takes [held] away: that is not the user.
+    private val keyboard = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
+        if (now != null && now !== held && held.isAttachedToWindow) end()
+    }
+
+    init {
+        (scroll as? PageScrollView)?.run {
+            onUserInput?.invoke() // ends the watch of a setting pointed out before
+            onUserInput = ::end
+        }
+        scroll.viewTreeObserver.addOnGlobalFocusChangeListener(keyboard)
+        screen?.accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onRequestSendAccessibilityEvent(host: ViewGroup, child: View, event: AccessibilityEvent): Boolean {
+                if (event.eventType == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) end()
+                return super.onRequestSendAccessibilityEvent(host, child, event)
+            }
+        }
+    }
+
+    fun end() {
+        idle = false
+        scroll.viewTreeObserver.removeOnGlobalFocusChangeListener(keyboard)
+        screen?.accessibilityDelegate = null
+    }
 }
 
 /** How far [scroll] scrolls to show [target] in the upper third of the screen. */

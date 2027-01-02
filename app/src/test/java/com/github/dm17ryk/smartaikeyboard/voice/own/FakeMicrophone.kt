@@ -14,6 +14,20 @@ internal class FakeMicrophone(private val opensAtOnce: Boolean = true) : Microph
         if (opensAtOnce) events.opened()
     }
 
+    /** What is recorded and not yet read when the user is done. */
+    var heldBack: FloatArray? = null
+
+    /** Its thread has ended already: nobody says that there is no more sound. */
+    var isBroken = false
+
+    override fun finish() {
+        val to = events ?: return
+        heldBack?.let { say(it) }
+        heldBack = null
+        events = null
+        if (!isBroken) to.drained()
+    }
+
     override fun close() {
         events = null
     }

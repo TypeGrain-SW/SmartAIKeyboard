@@ -16,14 +16,15 @@ import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
+import com.github.dm17ryk.smartaikeyboard.voice.Recognizer
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechError
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceRoute
 import com.github.dm17ryk.smartaikeyboard.voice.VoiceTyping.State
 
 /**
  * The listening panel of voice typing (#948), in place of the keys: what is going on, the words as they are
- * understood, and one large button that starts and stops listening. When it cannot listen it says why, with
- * the one thing that helps ([VoiceMessage.help]) as a button. ABC goes back to the keys.
+ * understood, who listens (#1222), and one large button that starts and stops listening. When it cannot listen
+ * it says why, with the one thing that helps ([VoiceMessage.help]) as a button. ABC goes back to the keys.
  */
 class VoicePanelView(context: Context) : LinearLayout(context) {
 
@@ -69,7 +70,7 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         setOnClickListener { v -> help?.let { feedback(v); onHelp(it) } }
         PanelControl.describeAs(this, "android.widget.Button")
     }
-    private val note = BarNote(context)
+    private val note = BarNote(context, mostLines = 3)
     private val abc = AbcButton(context) { feedback(it); onAbc() }
 
     init {
@@ -87,19 +88,25 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         addView(LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(abc, LayoutParams(WRAP, MATCH))
-            addView(note, LayoutParams(0, MATCH, 1f))
-        }, LayoutParams(MATCH, dp(BAR_DP)))
+            minimumHeight = dp(BAR_DP)
+            addView(abc, LayoutParams(WRAP, dp(BAR_DP)))
+            addView(note, LayoutParams(0, WRAP, 1f))
+        }, LayoutParams(MATCH, WRAP)) // higher with a large font: who listens is never cut short
         show(State.Off, "", onlyHere = false, online = false)
     }
 
     /**
      * Shows [state] for [language], a name as written inside a sentence. [onlyHere]: going online is ruled out in
-     * this field whatever the settings say; [online]: the recognizer in use may send the audio. [offer]: the size ("248 MB") of
+     * this field whatever the settings say; [online]: the recognizer in use may send the audio. [recognizer]:
+     * who listens, null while nobody does. [offer]: the size ("248 MB") of
      * Typegrain's own model for the language, when the user chose own recognition and does not have it yet (#999); it is
-     * offered while nobody speaks and nothing else has to be done first.
+     * offered while nobody speaks and nothing else has to be done first. [ownReady]: such a model is on the phone, and
+     * could take over from a recognizer of the phone that does not answer or does not have the language.
      */
-    fun show(state: State, language: String, onlyHere: Boolean, online: Boolean, offer: String? = null) {
+    fun show(
+        state: State, language: String, onlyHere: Boolean, online: Boolean, offer: String? = null,
+        recognizer: Recognizer? = null, ownReady: Boolean = false,
+    ) {
         val message = VoiceMessage.of(state, onlyHere)
         val text = context.getString(message.text, language)
         if (status.text.toString() != text) status.text = text
@@ -109,7 +116,10 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             else -> ""
         }
         val busy = state is State.Starting || state is State.Listening || state is State.Finishing
-        help = message.help ?: VoiceHelp.OWN_MODEL.takeIf { offer != null && !busy }
+        help = if (ownReady && !busy) VoiceHelp.USE_OWN else message.help ?: when {
+            offer != null && !busy -> VoiceHelp.OWN_MODEL
+            else -> null
+        }
         helpButton.visibility = if (help == null) GONE else VISIBLE
         help?.let { helpButton.text = if (it == VoiceHelp.OWN_MODEL) context.getString(it.label, offer) else context.getString(it.label) }
         // Something else has to be done first: no microphone to tap in vain.
@@ -117,12 +127,15 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
         active = state is State.Starting || state is State.Listening
         mic.isEnabled = state !is State.Finishing
         mic.contentDescription = context.getString(if (active) R.string.voice_stop else R.string.voice_start)
-        note.text = when {
-            !active && state !is State.Finishing -> ""
-            online -> context.getString(R.string.voice_online_note)
-            else -> context.getString(R.string.voice_on_phone_note)
+        note.text = if (!busy || recognizer == null) "" else {
+            context.getString(if (online) R.string.voice_online_note else R.string.voice_on_phone_note, nameOf(recognizer))
         }
         paint()
+    }
+
+    private fun nameOf(recognizer: Recognizer): String = when (recognizer) {
+        Recognizer.Own -> context.getString(R.string.app_name)
+        is Recognizer.Phone -> recognizer.label ?: context.getString(R.string.voice_phone_recognizer)
     }
 
     fun applyTheme(theme: KeyboardTheme, keys: KeyboardStyle) {
@@ -173,6 +186,9 @@ enum class VoiceHelp(@StringRes val label: Int) {
 
     /** Typegrain's own model for the language can be downloaded: the settings page, where its Download is (#999). */
     OWN_MODEL(R.string.voice_own_offer),
+
+    /** From the phone's recognizer, which does not answer, to Typegrain's own, whose model is here (#1222). */
+    USE_OWN(R.string.voice_use_own),
 }
 
 /** What the panel says for a state ([text] may name the language), and what the user can do about it. */
@@ -204,6 +220,7 @@ internal data class VoiceMessage(@StringRes val text: Int, val help: VoiceHelp? 
 
         private fun of(error: SpeechError): VoiceMessage = when (error) {
             SpeechError.NOTHING_HEARD -> VoiceMessage(R.string.voice_nothing_heard)
+            SpeechError.NOT_ANSWERING -> VoiceMessage(R.string.voice_not_answering)
             SpeechError.NO_NETWORK -> VoiceMessage(R.string.voice_no_network)
             SpeechError.LANGUAGE_NOT_SUPPORTED, SpeechError.LANGUAGE_NOT_DOWNLOADED ->
                 VoiceMessage(R.string.voice_no_language, VoiceHelp.SETTINGS)
@@ -211,6 +228,7 @@ internal data class VoiceMessage(@StringRes val text: Int, val help: VoiceHelp? 
             SpeechError.MICROPHONE -> VoiceMessage(R.string.voice_microphone_busy)
             SpeechError.BUSY -> VoiceMessage(R.string.voice_busy)
             SpeechError.NO_RECOGNIZER -> VoiceMessage(R.string.voice_no_recognizer)
+            SpeechError.CUT_SHORT -> VoiceMessage(R.string.voice_cut_short)
             SpeechError.SERVICE -> VoiceMessage(R.string.voice_failed)
         }
 

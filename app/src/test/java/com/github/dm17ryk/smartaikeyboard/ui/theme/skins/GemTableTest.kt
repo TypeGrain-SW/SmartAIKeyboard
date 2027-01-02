@@ -60,6 +60,12 @@ class GemTableTest {
             cap.setLegendExtent(-22f, -28f, 24f, 26f)
             cap.draw(canvas)
             assertEquals("${skin.id}: a new label builds the stone once more", 2, cap.gemBuilds)
+            // Shift on and off again: both stones are kept (#1203).
+            repeat(2) {
+                cap.setLegendInk(-40f, -50f, 44f, 52f); cap.setLegendExtent(-42f, -56f, 46f, 52f); cap.draw(canvas)
+                cap.setLegendInk(-20f, -24f, 22f, 26f); cap.setLegendExtent(-22f, -28f, 24f, 26f); cap.draw(canvas)
+            }
+            assertEquals("${skin.id}: the labels it had before build nothing", 2, cap.gemBuilds)
         }
     }
 

@@ -9,6 +9,7 @@
     <string name="voice_finishing">כותב את המילים האחרונות…</string>
     <string name="voice_needs_permission">הקלדה קולית צריכה את רשותכם להשתמש במיקרופון.</string>
     <string name="voice_nothing_heard">לא נשמע דבר.</string>
+    <string name="voice_not_answering">זיהוי הדיבור של הטלפון לא עונה.</string>
     <string name="voice_no_network">אין חיבור לאינטרנט.</string>
     <string name="voice_no_language">זיהוי הדיבור בטלפון הזה לא מכיר את השפה: %1$s.</string>
     <string name="voice_needs_online">לא זמין בטלפון הזה בלי אינטרנט: %1$s. אפשר לאשר זיהוי מקוון בהגדרות ההקלדה הקולית.</string>
@@ -20,17 +21,19 @@
     <string name="voice_busy">זיהוי הדיבור עסוק. נסו שוב בעוד רגע.</string>
     <string name="voice_no_recognizer">אין בטלפון הזה זיהוי דיבור ש-Typegrain יכולה להשתמש בו.</string>
     <string name="voice_failed">זיהוי הדיבור הפסיק לפעול. נסו שוב.</string>
+    <string name="voice_cut_short">ייתכן שסוף הדברים שאמרתם חסר.</string>
     <string name="voice_start">התחלת ההקשבה</string>
     <string name="voice_stop">הפסקת ההקשבה</string>
     <string name="voice_allow">הגדרה</string>
     <string name="voice_download">הורדה</string>
     <string name="voice_open_settings">הגדרות</string>
-    <string name="voice_on_phone_note">הזיהוי נעשה בטלפון הזה</string>
-    <string name="voice_online_note">ייתכן שהשמע יישלח לאינטרנט</string>
+    <string name="voice_on_phone_note">השמע נשאר בטלפון. מזהה: %1$s</string>
+    <string name="voice_online_note">ייתכן שהשמע יישלח לאינטרנט. מזהה: %1$s</string>
+    <string name="voice_phone_recognizer">שירות של הטלפון</string>
 
     <string name="page_voice">הקלדה קולית</string>
     <string name="page_voice_desc">לדבר במקום להקליד: זיהוי הדיבור, שפות, פרטיות</string>
-    <string name="voice_intro">לחצו לחיצה ארוכה על מקש הפסיק ובחרו במיקרופון, או הקישו על "הקלדה קולית" בכלים. מה שתגידו ייכתב במקום שבו נמצא הסמן.</string>
+    <string name="voice_intro">לחצו לחיצה ארוכה על מקש הפסיק ובחרו במיקרופון, או הקישו על \"הקלדה קולית\" בכלים. מה שתגידו ייכתב במקום שבו נמצא הסמן.</string>
     <string name="voice_engine_section">זיהוי דיבור</string>
     <string name="voice_engine_phone">זיהוי הדיבור של הטלפון</string>
     <string name="voice_engine_own">הזיהוי של Typegrain</string>
@@ -44,6 +47,7 @@
     <string name="voice_microphone_section">מיקרופון</string>
     <string name="voice_microphone_on">המיקרופון מאושר להקלדה קולית.</string>
     <string name="voice_microphone_off">המיקרופון עדיין לא מאושר להקלדה קולית.</string>
+    <string name="voice_engine_not_set_up">%1$s עדיין לא הוגדר.</string>
     <string name="voice_microphone_stop">כיבוי ההקלדה הקולית</string>
     <string name="voice_languages_section">השפות שלכם בטלפון הזה</string>
     <string name="voice_languages_note">מה ההקלדה הקולית יכולה לעשות בשפות של המקלדת שלכם.</string>
@@ -61,8 +65,10 @@
     <string name="voice_consent_desc">מה ההקלדה הקולית עושה עם המיקרופון</string>
     <string name="voice_consent_what">Typegrain משתמשת במיקרופון כדי לכתוב את מה שאתם אומרים. היא מקליטה שמע רק אחרי שהקשתם על המיקרופון, ורק כל עוד הלוח הקולי פתוח וכתוב בו שהוא מקשיב.</string>
     <string name="voice_consent_phone">השמע עובר לזיהוי הדיבור של הטלפון עצמו ונשאר בטלפון. רק אם תאשרו זיהוי מקוון בהגדרות, שירות הדיבור עשוי לשלוח אותו לשרתים שלו.</string>
+    <string name="voice_consent_own">Typegrain עצמה הופכת את השמע לטקסט, ממש בטלפון הזה. השמע לא יוצא מהטלפון.</string>
     <string name="voice_consent_keep">Typegrain לא שומרת את השמע, לא שולחת אותו לשום מקום ולא לומדת דבר ממה שאתם אומרים. הטקסט נכנס רק לשדה שבו אתם כותבים.</string>
     <string name="voice_consent_after">אחר כך Android תבקש גישה למיקרופון. אפשר לשנות את דעתכם בכל רגע: הגדרות &gt; הקלדה קולית.</string>
+    <string name="voice_consent_change">אפשר לשנות את דעתכם בכל רגע: הגדרות &gt; הקלדה קולית.</string>
     <string name="voice_consent_agree">הסכמה והמשך</string>
     <string name="voice_consent_not_now">לא עכשיו</string>
     <string name="voice_consent_done">ההקלדה הקולית מוכנה. הקישו על המיקרופון ודברו.</string>
@@ -74,14 +80,18 @@
     <string name="voice_own_unfit">המודלים של Typegrain לא זמינים בטלפון הזה. פועל זיהוי הדיבור של הטלפון.</string>
     <string name="voice_models_section">המודלים של Typegrain</string>
     <string name="voice_model_ru_en">רוסית ואנגלית, מדויק יותר</string>
-    <string name="voice_model_ru_en_light">רוסית ואנגלית, קטן ומהיר יותר</string>
+    <string name="voice_model_ru_en_light">רוסית, אוקראינית ואנגלית, קטן ומהיר יותר</string>
     <string name="voice_model_he">עברית (בטא)</string>
     <string name="voice_model_ru_en_does">כותב אחרי כל הפסקה בדיבור, עם סימני פיסוק. גדול יותר וצריך יותר זיכרון.</string>
-    <string name="voice_model_ru_en_light_does">מציג את המילים בזמן הדיבור, עם סימני פיסוק; בטלפון איטי כותב אחרי כל הפסקה. עושה קצת יותר טעויות. אם שני המודלים בטלפון, פועל המדויק יותר.</string>
+    <string name="voice_model_ru_en_light_does">מציג את המילים בזמן הדיבור, עם סימני פיסוק; בטלפון איטי כותב אחרי כל הפסקה. עושה קצת יותר טעויות. אם שני המודלים בטלפון, ברוסית ובאנגלית פועל המדויק יותר.</string>
     <string name="voice_model_he_does">מציג את המילים בזמן הדיבור, עם סימני פיסוק; בטלפון איטי כותב אחרי כל הפסקה. עדיין יש בו הרבה טעויות.</string>
-    <string name="voice_model_size">גודל: %1$s</string>
+    <string name="voice_model_will_take">יתפוס %1$s בטלפון</string>
+    <string name="voice_model_takes">תופס %1$s בטלפון</string>
+    <string name="voice_model_download">הורדה (%1$s)</string>
     <string name="voice_model_here">מוכן, בטלפון הזה</string>
     <string name="voice_model_not_yet">עדיין אי אפשר להוריד</string>
+    <string name="voice_models_ask">להציג מה אפשר להוריד</string>
+    <string name="voice_models_unavailable">מודלי הדיבור אינם זמינים כרגע. נסו שוב מאוחר יותר.</string>
     <string name="voice_model_version">לא זמין בגרסה הזאת של Typegrain</string>
     <string name="voice_model_removing">בהסרה…</string>
     <string name="voice_model_processor">לא זמין: המודל לא פועל על סוג המעבד של הטלפון הזה. נדרש מעבד ARM של 64 סיביות.</string>
@@ -91,4 +101,5 @@
     <string name="voice_model_remove_text">ההסרה תפנה %1$s. בשפות שיישארו בלי מודל יפעל זיהוי הדיבור של הטלפון.</string>
     <string name="voice_lang_own">מוכנה, עם המודל של Typegrain</string>
     <string name="voice_own_offer">המודל של Typegrain: %1$s</string>
+    <string name="voice_use_own">הזיהוי של Typegrain</string>
 </resources>

@@ -116,6 +116,12 @@ Speech recognition library (native library, downloaded by the build)
   trained mainly on YODAS v3, which is under CC BY 3.0. The speech detector that
   comes with them, Silero VAD, is by the Silero Team. License: MIT.
 
+  GigaAM v4 speech model (not in the repository or the APK; the user downloads it)
+  By SberDevices, https://github.com/salute-developers/GigaAM
+  License: MIT. Converted to ONNX and quantized to int8 by the sherpa-onnx
+  project. Its license text, and that of Silero VAD, are in
+  app/src/main/assets/libraries/gigaam-license.txt and silero-vad-license.txt.
+
 On-device AI model (not in the repository or the APK; the user downloads it)
   Gemma 4 E4B by Google DeepMind, GGUF conversion by Unsloth,
   https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF (a fixed revision).

@@ -155,6 +155,13 @@ object DebugLog {
     @Volatile private var startFields: List<Pair<String, Any?>> = emptyList()
     private var current: File? = null // touched only on the writer thread
 
+    /**
+     * The levels agreed to under the consent texts of now: a file begun at one of them says so ("forModel"), and only
+     * such a file is used for the model of typing (#1179).
+     */
+    @Volatile private var agreed: Set<LogLevel> = emptySet()
+    private var currentAgreed = false // of [current]; touched only on the writer thread
+
     fun init(context: Context) {
         logs = PendingLogs(File(File(context.filesDir, DIR), "pending").apply { mkdirs() })
         startFields = listOf(
@@ -165,6 +172,7 @@ object DebugLog {
         )
         debugMode = DebugPrefs(context).enabled
         level = RelayLogs.level(context)
+        agreed = RelayLogs.sentLevels(context)
         FeatureUse.init(context)
     }
 
@@ -207,6 +215,7 @@ object DebugLog {
             current = null
             if (logs?.holdBack() == true) {
                 RelayPrefs(app).logsFullConsent = LogChoice.FULL_CONSENT_VERSION
+                agreed = RelayLogs.sentLevels(app)
             } else {
                 Log.w(TAG, "relay consent not saved: a log from before it could not be held back")
             }
@@ -224,9 +233,11 @@ object DebugLog {
         val now = RelayLogs.level(context)
         level = now
         if (now != null) InstallId.of(context).getOrCreate()
+        // On the writer thread, after a consent saved there ([acceptFullConsent]) and the events logged so far.
+        val app = context.applicationContext
+        writer.execute { agreed = RelayLogs.sentLevels(app) }
         val drop = LogLevel.entries.toSet() - RelayLogs.keptLevels(context)
         if (drop.isEmpty()) return
-        val app = context.applicationContext
         // Queued after the events logged so far, so none of them is written after the delete.
         writer.execute {
             if (current?.let { PendingLogs.levelOf(it) } in drop) current = null
@@ -393,11 +404,13 @@ object DebugLog {
         val pending = logs ?: return
         val kept = scrubbed(raw, at) ?: return
         try {
-            // A file holds one level: a level changed since starts a new file.
-            if (current?.let { PendingLogs.levelOf(it) } != at) current = null
+            // A file holds one level, agreed to or not: either changed since starts a new file.
+            val forModel = at in agreed
+            if (current?.let { PendingLogs.levelOf(it) } != at || currentAgreed != forModel) current = null
             val file = current ?: pending.startFile(STAMP.get()!!.format(Date()), at, MAX_FILE_BYTES).also {
                 current = it
-                scrubbed(line("log_start", startFields), at)?.let { start -> it.appendText(start + "\n", Charsets.UTF_8) }
+                currentAgreed = forModel
+                scrubbed(line("log_start", startFields + ("forModel" to forModel)), at)?.let { start -> it.appendText(start + "\n", Charsets.UTF_8) }
             }
             file.appendText(kept + "\n", Charsets.UTF_8)
             if (file.length() > MAX_FILE_BYTES) current = null

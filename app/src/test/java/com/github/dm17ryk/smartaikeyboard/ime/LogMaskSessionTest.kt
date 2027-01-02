@@ -67,7 +67,10 @@ class LogMaskSessionTest {
         assumeTrue("the debug log exists in debug builds only", Distribution.DEBUG_MODE)
         start()
         val before = DebugLog.recentEvents().toSet()
-        type("mail anna@site.com ok 4827 fine ")
+        type("mail anna@site.com ok 4827 fin")
+        // A "suggest" event is written only for an answer that comes before the next key: one is waited for (#1216).
+        idleUntil("the suggestions for the typed word") { serviceOwn("suggestionsWord") == "fin" }
+        type("e ")
         moveCursor(2) // into "mail": the cursor_word event
         idleUntil("the cursor word") { DebugLog.recentEvents().any { it !in before && "\"e\":\"cursor_word\"" in it } }
         service.onFinishInputView(true) // the text event

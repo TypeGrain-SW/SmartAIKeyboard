@@ -42,7 +42,7 @@ internal data class Timing(val n: Int, val mu: Double, val sigma: Double, val p1
  * no upper end): [lost] lost presses against [presses] that registered in that time.
  */
 internal data class LostBin(val fromMs: Int, val toMs: Int?, val presses: Int, val lost: Int, val p: Double) {
-    fun toJson(): Map<String, Any?> = linkedMapOf("fromMs" to fromMs, "toMs" to toMs, "presses" to presses, "lost" to lost, "p" to p)
+    fun toJson(): Map<String, Any?> = linkedMapOf("fromMs" to fromMs, "toMs" to toMs, "presses" to presses, "lost" to lost, "p" to Json.chance(p))
 
     companion object {
         fun fromJson(m: Map<String, Any?>) = LostBin(
@@ -58,7 +58,7 @@ internal data class LostBin(val fromMs: Int, val toMs: Int?, val presses: Int, v
  * [few]: it happened, but too rarely to say how often ([PublicFit]); [count] is 0 then and not written.
  */
 internal data class Rate(val count: Int, val of: Int, val rate: Double, val fromData: Boolean, val few: Boolean = false) {
-    fun toJson(): Map<String, Any?> = linkedMapOf<String, Any?>("count" to count, "of" to of, "rate" to rate, "source" to if (fromData) "data" else "prior")
+    fun toJson(): Map<String, Any?> = linkedMapOf<String, Any?>("count" to count, "of" to of, "rate" to Json.chance(rate), "source" to if (fromData) "data" else "prior")
         .apply { if (few) remove("count") }
 
     companion object {

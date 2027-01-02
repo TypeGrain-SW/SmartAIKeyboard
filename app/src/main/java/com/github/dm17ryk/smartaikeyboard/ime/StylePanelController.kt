@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.llm.Style
 import com.github.dm17ryk.smartaikeyboard.llm.ThermalPolicy
 import com.github.dm17ryk.smartaikeyboard.settings.label
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
+import com.github.dm17ryk.smartaikeyboard.ui.OldPhoneIcons
 import com.github.dm17ryk.smartaikeyboard.ui.StylePanelView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardTheme
@@ -303,7 +304,7 @@ class StylePanelController(
      */
     private fun showChoices() {
         val t = targets[target]
-        val language = t.code?.let { "${TranslateLogic.flag(it)} ${t.label}" } ?: context.getString(R.string.ai_lang_same)
+        val language = t.code?.let { "${OldPhoneIcons.shown(TranslateLogic.flag(it))} ${t.label}" } ?: context.getString(R.string.ai_lang_same)
         val styleLabel = if (own) "✎ ${context.getString(R.string.style_own)}" else StylePanelLogic.chipLabel(style, style.label(context))
         view.setChoices(language, styleLabel)
         showOwn()

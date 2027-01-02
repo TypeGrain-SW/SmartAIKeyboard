@@ -219,6 +219,30 @@ class Words(unittest.TestCase):
         self.assertAlmostEqual(cleaner.frequency('ტომი'), wiki.share('ტომი'))
         self.assertAlmostEqual(cleaner.frequency('სახლი'), (talk.share('სახლი') + wiki.share('სახლი')) / 2)
 
+    def test_a_stock_name_that_only_starts_sentences_counts_by_wikipedia_alone(self):
+        talk = forms('Yanni sover\nYanni äter\nhunden sover\n' * 9, 'sv')
+        wiki = forms('hunden sover\nhunden äter', 'sv', 30)
+        plain, cleaner = pack_words.Cleaner(talk, wiki, .5), pack_words.Cleaner(talk, wiki, .5, lang='sv')
+        self.assertGreater(plain.frequency('yanni'), .1)
+        self.assertEqual(plain.names(['hunden', 'yanni']), [])
+        self.assertAlmostEqual(cleaner.frequency('yanni'), 1 / wiki.total)  # Wikipedia does not have it: it stays, as the last word
+        self.assertEqual(cleaner.names(['hunden', 'yanni']), ['Yanni'])
+        self.assertIn('yanni', cleaner.clean())
+        seen = forms('hunden sover\nser Yanni', 'sv', 30)
+        self.assertAlmostEqual(pack_words.Cleaner(talk, seen, .5, lang='sv').frequency('yanni'), seen.share('yanni'))
+        # An ordinary word as well ("tom" is "empty"), and a language without capitals.
+        talk = forms('Tom sover\nglaset er tom\n' * 9, 'nb')
+        self.assertEqual(pack_words.Cleaner(talk, forms('glaset er tom', 'nb'), .5, lang='nb').names(['tom']), [])
+        self.assertEqual(pack_words.Cleaner(forms('ტომი სახლი', 'ka'), forms('სახლი', 'ka'), .5, lang='ka').names(['ტომი']), [])
+
+    def test_german_loan_words_stay(self):
+        talk, wiki, english = forms('', 'de'), forms('das Level ist gut\n' + 'das ist gut\n' * 40, 'de', 30), forms('level\n' * 2000, 'en')
+        own = pack_words.Cleaner(talk, wiki, .5, [english], own=pack_words.OWN_WORDS['de'])
+        self.assertIn('level', own.clean())
+        other = pack_words.Cleaner(talk, wiki, .5, [english])
+        self.assertNotIn('level', other.clean())
+        self.assertEqual(other.dropped['level'], 'foreign')
+
     def test_the_joined_form_of_a_name(self):
         text = '\n'.join(['o Tomun evi'] * 9 + ['o Tom-un evi'] * 2 + ['o Tom gəldi'] * 9 + ['bu bir-biri idi'] * 3 + ['bu birbiri idi'] * 9)
         cleaner = pack_words.Cleaner(forms(text, 'az'), forms('', 'az'), .5, lang='az')

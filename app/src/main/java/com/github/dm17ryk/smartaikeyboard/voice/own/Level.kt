@@ -1,6 +1,9 @@
 package com.github.dm17ryk.smartaikeyboard.voice.own
 
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Evens out the microphone's level (#998): some models lose up to a third of the words of quiet speech, and
@@ -46,6 +49,44 @@ internal class RunningLevel {
 
     private companion object {
         const val FALL_PER_SECOND = 0.1f
+    }
+}
+
+/**
+ * Takes the hum out of sound that is still coming (#1221): all under [CUT] Hz, where no speech is needed. Under a loud
+ * hum of a fan or the mains the detector of pauses found no speech at all, and nothing was written.
+ */
+internal class LowCut {
+    /** One second-order section of a Butterworth high-pass. */
+    private class Section(q: Double) {
+        private val w = 2 * PI * CUT / SAMPLE_RATE
+        private val alpha = sin(w) / (2 * q)
+        private val b = (1 + cos(w)) / 2 / (1 + alpha)
+        private val a1 = -2 * cos(w) / (1 + alpha)
+        private val a2 = (1 - alpha) / (1 + alpha)
+        private var x1 = 0.0
+        private var x2 = 0.0
+        private var y1 = 0.0
+        private var y2 = 0.0
+
+        fun next(x: Double): Double {
+            val y = b * (x - 2 * x1 + x2) - a1 * y1 - a2 * y2
+            x2 = x1
+            x1 = x
+            y2 = y1
+            y1 = y
+            return y
+        }
+    }
+
+    // The two sections of the fourth order.
+    private val first = Section(0.5412)
+    private val second = Section(1.3066)
+
+    fun next(samples: FloatArray) = FloatArray(samples.size) { second.next(first.next(samples[it].toDouble())).toFloat() }
+
+    private companion object {
+        const val CUT = 100.0
     }
 }
 

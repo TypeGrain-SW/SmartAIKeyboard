@@ -1132,4 +1132,52 @@ class ExpectedFieldTest {
         field.composed("zzz", 1)
         assertNull(field.state)
     }
+
+    @Test
+    fun `with the text never known, the last edit tells whether the keyboard may have emptied the field (#1179)`() {
+        // Each after a Delete key and a letter typed again, so that neither answer is the one left over.
+        fun after(delete: Boolean, edit: ExpectedField.() -> Unit): Boolean = ExpectedField().run {
+            keyEventSent(this, KeyEvent.KEYCODE_DEL)
+            if (!delete) committed("a", 1)
+            edit()
+            mayHaveEmptied
+        }
+        val takes = mapOf<String, ExpectedField.() -> Unit>(
+            "Delete" to { keyEventSent(this, KeyEvent.KEYCODE_DEL) },
+            "Delete forward" to { keyEventSent(this, KeyEvent.KEYCODE_FORWARD_DEL) },
+            "text before the cursor" to { deleted(3, 0) },
+            "text after the cursor" to { deletedCodePoints(0, 1) },
+            "a letter off the word being typed" to { composed("ab", 1); composed("a", 1) },
+            "a letter off a word picked up" to { regionSet(2, 5); composed("ab", 1) },
+            "the word being typed" to { composed("ab", 1); committed("", 1) },
+            "Cut" to { contextMenuAction(android.R.id.cut) },
+            "what cannot be told" to { unknown() },
+        )
+        for ((how, edit) in takes) assertTrue(how, after(delete = false, edit))
+        val puts = mapOf<String, ExpectedField.() -> Unit>(
+            "a letter" to { composed("a", 1) },
+            "a word in place of the one typed" to { composed("abcd", 1); committed("abc", 1) },
+            "Paste" to { contextMenuAction(android.R.id.paste) },
+            "Send or a new line" to { handedOver() },
+            "Enter" to { keyEventSent(this, KeyEvent.KEYCODE_ENTER) },
+        )
+        for ((how, edit) in puts) assertFalse(how, after(delete = true, edit))
+        val neither = mapOf<String, ExpectedField.() -> Unit>(
+            "a cursor key" to { keyEventSent(this, KeyEvent.KEYCODE_DPAD_LEFT) },
+            "a selection" to { selectionSet(0, 2) },
+            "the end of composing" to { finishedComposing() },
+            "Copy" to { contextMenuAction(android.R.id.copy) },
+        )
+        for ((how, edit) in neither) for (delete in listOf(true, false)) assertEquals("$how, $delete", delete, after(delete, edit))
+    }
+
+    @Test
+    fun `with the text known, a field the keyboard's edits leave text in was emptied by the app (#1179)`() {
+        val field = ExpectedField()
+        field.read(FieldState("ab", 2, 2))
+        field.deleted(1, 0)
+        assertFalse(field.mayHaveEmptied)
+        field.deleted(1, 0)
+        assertTrue(field.mayHaveEmptied)
+    }
 }

@@ -104,6 +104,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Keyboard: the same clipboard panel with mechanical SA keycaps: ABC takes the keys' shape (#462) | phone | light |
 | Keyboard: emoji panel, its bar with the ABC key (#462) | phone | right to left, largest font |
 | Keyboard (Hebrew): the strip offering the text forms of 🙂 | phone | right to left |
+| Settings: My typing with made-up numbers (#1179), its top and its end, `settings/my_typing/`, `settings/my_typing_keys/`; in Russian `settings/my_typing_ru/`, `settings/my_typing_keys_ru/`; before anything was typed `settings/my_typing_empty/` | phone, large tablet turned; the empty page phone only | light, dark, right to left, right to left dark; Russian light, dark, and its top with the largest font; the empty page light, dark, right to left |
 | Settings: the sounds cut from a recording, one picked, and cutting by hand from nothing (#702), `settings/sound_cut/`, `settings/sound_cut_hand/`; in Russian also an edge being dragged to a quiet spot, `settings/sound_cut_ru/`, `settings/sound_cut_hand_ru/`, `settings/sound_cut_drag_ru/` | phone | light, dark, right to left; light |
 | Settings: a stray click left out of the sounds cut (#696), its grey band and its line to hear it and take it back, `settings/sound_cut_left/`, `settings/sound_cut_left_ru/` | phone | light, dark, right to left; light |
 | Settings: choosing the part of a 4:32 file for My sounds (#702), just opened and with two places cut out, `settings/sound_part/`, `settings/sound_part_cut/`; in Russian, `settings/sound_part_ru/`, `settings/sound_part_cut_ru/`; My sounds in Russian (#711), `settings/my_sounds_ru/` | phone | light, dark, right to left; light |
@@ -130,7 +131,7 @@ The step **Screenshot tests** fails when an image changed or a layout check fail
 | Settings home with its announcement (the new key sounds, a Carved stone keys picture) and a "Did you know?" tip above the categories (#181), `settings/home_cards/`; every other Settings image has both cards closed | phone | light, dark, right to left |
 | Settings: crash card, Help & feedback, About | phone, phone turned, large tablet turned | light, dark |
 | Settings: the page "Help make Typegrain better" | phone, phone turned, small tablet, large tablet turned | light, dark, right to left |
-| Settings: the first start's wizard (#1180), each of its pages and Choose on the fourth, `settings/wizard/` | phone; phone turned, small tablet, large tablet turned | light, dark, right to left, 130 % font in both directions, Russian (light, dark, 130 %); light |
+| Settings: the first start's wizard (#1180), each of its pages, the first also after a visit to Android's list with the keyboard still off (#1243), and Choose on the fourth, `settings/wizard/` | phone; phone turned, small tablet, large tablet turned | light, dark, right to left, 130 % font in both directions, Russian (light, dark, 130 %); light |
 | Settings: "Send crash reports automatically" pointed out (its Turn it on) | phone | light, dark |
 | Settings: Emoticons ↔ emoji, top of the page | phone | light, dark, right to left |
 | Settings: Emoticons ↔ emoji, end of the page (emoji to text, kaomoji) | phone | light, right to left |

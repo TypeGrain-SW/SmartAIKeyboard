@@ -9,18 +9,18 @@ package com.github.dm17ryk.smartaikeyboard.voice.own
  * ones are left too: it was measured for Russian only.
  */
 internal class SoundAlikes(private val hints: Hints) {
-    private val own = hints.words.map { it.trim() }.filter { RUSSIAN.matches(it) }.distinctBy(::plain)
+    private val own = hints.learned.map { it.trim() }.filter { RUSSIAN.matches(it) }.distinctBy(::plain)
     private val ownPlain = own.mapTo(HashSet(), ::plain)
 
-    /** By sound; words that sound the same are left out, as nobody can tell which was meant. */
-    private val bySound = own.groupBy { sound(plain(it)) }.filterValues { it.size == 1 }.mapValues { it.value.first() }
+    private val bySound = own.groupBy { sound(plain(it)) }
 
     fun fix(text: String): String = if (bySound.isEmpty()) text else RUSSIAN.replace(text) { fixWord(it.value) }
 
     private fun fixWord(word: String): String {
         val plain = plain(word)
         if (plain.length < SHORTEST || plain in ownPlain) return word
-        val found = bySound[sound(plain)] ?: return word
+        // None for words that sound the same, as nobody can tell which was meant. A blocked one is never put in (#1222).
+        val found = bySound[sound(plain)]?.filterNot(hints::isBlocked)?.singleOrNull() ?: return word
         if (hints.isWord(word.lowercase()) || hints.isWord(plain)) return word
         return if (word.first().isUpperCase()) found.replaceFirstChar { it.uppercaseChar() } else found
     }

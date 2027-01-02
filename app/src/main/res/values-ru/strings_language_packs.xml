@@ -22,6 +22,9 @@
     <string name="language_packs_server">Сервер не отдал файл. Попробуйте позже.</string>
     <string name="language_packs_broken">Файл пришёл повреждённым и не используется. Попробуйте ещё раз.</string>
     <string name="language_packs_space">На телефоне не хватает места, или файл не удалось сохранить.</string>
+    <!-- %1$s is a size, like "120 MB" -->
+    <string name="language_packs_missing">На телефоне не хватает %1$s. Освободите место и попробуйте ещё раз.</string>
+    <string name="language_packs_unavailable">Сейчас языки недоступны. Попробуйте позже.</string>
     <string name="language_packs_cancelled">Отменено</string>
     <string name="language_packs_new_app">Нужна более новая версия Typegrain. Сначала обновите приложение.</string>
     <string name="language_packs_list_refused">Список не прошёл проверку и не используется. Попробуйте позже.</string>

@@ -95,7 +95,7 @@ internal data class TouchShape(
     val rows: Map<String, RowTouch>,
     /** The share of the wrong keys that the logs know of, with where they landed. */
     val caught: Double,
-    /** Wrong letters a press that were aimed at: another letter meant (a spelling error), no miss of the finger. */
+    /** Wrong letters a press that were aimed at: another letter meant (a spelling error), no miss of the finger. Per side: left and right each. */
     val otherwise: Double,
 ) {
     fun wider(spread: Double) = copy(rows = rows.mapValues { it.value.wider(spread) })

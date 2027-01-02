@@ -106,19 +106,20 @@ class OwnSpeechTryTest {
     // ------------------------------------------------------------------ the keyboard
 
     private fun openKeyboard(): KeyboardHarness {
+        OwnSpeechTry.choose(app, OwnSpeechTry.Choice.RUSSIAN_ENGLISH)
         val made = KeyboardHarness(Look.LIGHT)
         keyboard = made
         made.start("en")
         val phone = FakeSpeechService(SpeechSource.ON_DEVICE)
         val modelFor = { _: String -> model(folder.root, OwnModel.Kind.AFTER_PAUSE) }
         made.service.speechService = {
-            OwnSpeechService(phone, modelFor) { OwnRecognition(engine, microphone, modelFor) { Hints() } }
+            OwnSpeechService(phone, modelFor, { listOf("ru", "en", "he") }) { OwnRecognition(engine, microphone, modelFor) { Hints() } }
         }
         return made
     }
 
     private fun allow() {
-        VoicePrefs(app).disclosureAccepted = true
+        VoicePrefs(app).ownDisclosureAccepted = true
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
     }
 
@@ -126,10 +127,11 @@ class OwnSpeechTryTest {
     fun `without the consent or the permission the microphone is not touched`() {
         val keyboard = openKeyboard()
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        VoicePrefs(app).disclosureAccepted = true // a yes to the phone's recognizer is none to this one
         keyboard.useTool(Tool.VOICE)
         assertEquals(VoiceTyping.State.NeedsPermission, keyboard.service.voice.state)
         keyboard.useTool(Tool.VOICE)
-        VoicePrefs(app).disclosureAccepted = true
+        VoicePrefs(app).ownDisclosureAccepted = true
         shadowOf(app).denyPermissions(Manifest.permission.RECORD_AUDIO)
         keyboard.useTool(Tool.VOICE)
         assertEquals(VoiceTyping.State.NeedsPermission, keyboard.service.voice.state)

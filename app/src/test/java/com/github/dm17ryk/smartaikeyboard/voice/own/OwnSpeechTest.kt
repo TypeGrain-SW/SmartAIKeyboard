@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.voice.own
 
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import android.content.ComponentCallbacks2
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,6 +9,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 
 /** The engine's core (#998) with fake models: the order of events, cancel, unloading, errors, silence, long speech. */
 class OwnSpeechTest {
@@ -46,6 +51,23 @@ class OwnSpeechTest {
     private fun assertTold(vararg events: String) = assertEquals(events.toList(), told)
 
     // ------------------------------------------------------------------ the order of events
+
+    @Test
+    fun `a hum under the speech is taken out before a piece is looked for and recognized`() {
+        // 50 Hz, four times as loud as the voice: GigaAM's detector found no speech under such a hum (#1221).
+        val sound = FloatArray(SAMPLE_RATE) { 0.4f * wave(50, it) + 0.1f * wave(500, it) }
+        val listening = listen(afterPause)
+        listening.say(Sound.silence(500), sound)
+        listening.finishNow()
+        val piece = loader.pieces.single()
+        fun strength(hz: Int) = hypot(
+            piece.indices.sumOf { (piece[it] * wave(hz, it)).toDouble() },
+            piece.indices.sumOf { (piece[it] * cos(2 * PI * hz * it / SAMPLE_RATE)) },
+        )
+        assertTrue("the hum is still there", strength(50) < strength(500) / 2)
+    }
+
+    private fun wave(hz: Int, at: Int) = sin(2 * PI * hz * at / SAMPLE_RATE).toFloat()
 
     @Test
     fun `after a pause the text comes, and the next piece begins with the next speech`() {
@@ -498,6 +520,57 @@ class OwnSpeechTest {
         told.clear()
         useOnceWith(afterPause, hints)
         assertTold("Began", "final Озеро Кочамо.", "Ended")
+    }
+
+    @Test
+    fun `a word blocked while it listens is given to no model from the next piece on`() {
+        for (model in listOf(live, afterPause)) {
+            var blocked = BlockedWords.EMPTY
+            loader.hints.clear()
+            loader.answers.clear()
+            repeat(2) { loader.answers += "Качама" }
+            told.clear()
+            val listening = listen(model, Hints(listOf("Кочамо", "Соланки"), blocked = { blocked }) { false })
+            listening.say(Sound.speech(1000), Sound.silence(1100))
+            assertEquals("${model.kind}", listOf("Кочамо", "Соланки"), loader.hints.last())
+            blocked = BlockedWords.of(listOf("Кочамо"))
+            listening.say(Sound.silence(200), Sound.speech(1000), Sound.silence(1100))
+            assertEquals("${model.kind}", listOf("Соланки"), loader.hints.last())
+            if (model === afterPause) assertEquals(listOf("final Кочамо", "final Качама"), told.filter { it.startsWith("final") })
+            listening.finishNow()
+            assertEquals(0, loader.openStreams)
+        }
+    }
+
+    @Test
+    fun `what is said after the end for want of new text is still heard, as Stop may come before that end is told`() {
+        loader.lastWord = 3
+        val listening = listen(live)
+        listening.say(Sound.speech(21_000))
+        assertEquals(listOf("final w1 w2 w3", "Silence"), told.filter { it.startsWith("final") || it == "Silence" })
+        loader.lastWord = Int.MAX_VALUE
+        told.clear()
+        listening.say(Sound.speech(500))
+        listening.finishNow()
+        // The rest of the 21 s has its words too.
+        assertTrue(told.toString(), told.any { it.startsWith("final w1 w2 w3 w4 w5") })
+        assertEquals("Ended", told.last())
+        assertEquals(0, loader.openStreams)
+    }
+
+    @Test
+    fun `a word blocked in the middle of speech loses nothing of it`() {
+        var blocked = BlockedWords.EMPTY
+        val listening = listen(live, Hints(listOf("Кочамо"), blocked = { blocked }) { false })
+        listening.say(Sound.speech(300))
+        blocked = BlockedWords.of(listOf("Кочамо"))
+        listening.say(Sound.speech(300), Sound.silence(1100))
+        assertEquals("final w1 w2 w3 w4 w5 w6", told.last { it.startsWith("final") })
+        listening.say(Sound.silence(200))
+        assertEquals(listOf(listOf("Кочамо"), emptyList()), loader.hints)
+        assertEquals(1, loader.openStreams)
+        listening.finishNow()
+        assertEquals(0, loader.openStreams)
     }
 
     private fun useOnceWith(model: OwnModel, hints: Hints) {

@@ -33,6 +33,12 @@ internal class MaterialPainter(
     } else null
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (screw) 0xFF4C2906.toInt() else 0xFF0B1017.toInt() }
 
+    /** Whether a key pressed [a] and [b] of the way looks the same. */
+    fun pressedAlike(a: Float, b: Float): Boolean = pressAlpha(a) == pressAlpha(b)
+
+    /** How strong the texture is on a key pressed [press] of the way, 0..255. */
+    private fun pressAlpha(press: Float): Int = 255 - (press.coerceIn(0f, 1f) * 85).toInt()
+
     fun draw(canvas: Canvas, face: Path, box: RectF, press: Float) {
         if (box.isEmpty) return
         val w = sampleSize(box.width(), 480)
@@ -48,7 +54,7 @@ internal class MaterialPainter(
         matrix.postTranslate(box.left, box.top)
         paint.shader?.setLocalMatrix(matrix)
         // Let the moving, pressed face show through the texture.
-        paint.alpha = 255 - (press.coerceIn(0f, 1f) * 85).toInt()
+        paint.alpha = pressAlpha(press)
         canvas.drawPath(face, paint)
         val dome = fastener ?: return
         if (screw && box.width() < box.height() * 0.92f) return

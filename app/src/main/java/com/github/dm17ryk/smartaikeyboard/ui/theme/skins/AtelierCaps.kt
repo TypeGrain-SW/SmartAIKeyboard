@@ -163,6 +163,15 @@ internal class AtelierCaps(look: CapLook, private val density: Float, private va
         builtW = -1f
     }
 
+    /** Whether its drawing follows the press at all. */
+    val followsPress: Boolean get() = sun != null
+
+    /** Whether a key pressed [a] and [b] of the way looks the same. */
+    fun pressedAlike(a: Float, b: Float): Boolean = sun == null || pressAlpha(a) == pressAlpha(b)
+
+    /** How strong the dark over a key pressed [press] of the way is, 0..255. */
+    private fun pressAlpha(press: Float): Int = (OPAQUE * KeyLights.PRESS_DARKEN * press.coerceIn(0f, 1f)).toInt()
+
     /** On the face (clipped to it): the sunburst, darkened as the key is pressed ([press] 0..1), and the quilting. */
     fun drawFace(canvas: Canvas, face: Path, box: RectF, press: Float) {
         if (sun == null && quilt == null) return
@@ -173,9 +182,8 @@ internal class AtelierCaps(look: CapLook, private val density: Float, private va
             local.setTranslate(box.centerX(), box.centerY())
             sunPaint.shader?.setLocalMatrix(local)
             canvas.drawPath(face, sunPaint)
-            val p = press.coerceIn(0f, 1f)
-            if (p > 0f) {
-                fill.color = ColorUtils.setAlphaComponent(sun.dark, (OPAQUE * KeyLights.PRESS_DARKEN * p).toInt())
+            if (press > 0f) {
+                fill.color = ColorUtils.setAlphaComponent(sun.dark, pressAlpha(press))
                 canvas.drawPath(face, fill)
             }
         }

@@ -1,0 +1,54 @@
+date	build	model	language	case	recordings	speakers	wrong over the air	wrong from the file	nothing written	dB above the room	volume	recorder
+2027-01-01 15:56	phone-6c566072	gigaam	ru	plain	5	female 3, male 2	0.0 %	0.0 %	0	22.9	13	com.typegrain.keyboard
+2027-01-01 16:01	phone-6c566072	tiny	ru	plain	5	female 3, male 2	3.8 %	3.8 %	0	23.4	13	com.typegrain.keyboard
+2027-01-01 16:05	phone-6c566072	phone	ru	plain: the tablet has no such language	5	female 3, male 2	-	-	-	27.2	13	
+2027-01-01 16:10	phone-6c566072	gigaam	en	plain	5	female 3, male 2	7.6 %	7.6 %	0	26.9	13	com.typegrain.keyboard
+2027-01-01 16:14	phone-6c566072	tiny	en	plain	5	female 3, male 2	11.4 %	2.5 %	0	26	13	com.typegrain.keyboard
+2027-01-01 16:17	phone-6c566072	phone	en	plain	5	female 3, male 2	65.8 %	-	1	29	13	com.google.android.as
+2027-01-01 16:22	phone-6c566072	tiny	he	plain	5	male 5	13.3 %	11.7 %	0	27.9	13	com.typegrain.keyboard
+2027-01-01 16:26	phone-6c566072	phone	he	plain: the tablet has no such language	5	male 5	-	-	-	26.6	13	
+2027-01-01 16:47	phone-6c566072	gigaam	ru	long	4	unknown 4	3.1 %	1.8 %	0	26.4	13	com.typegrain.keyboard
+2027-01-01 17:03	phone-6c566072	tiny	ru	long	4	unknown 4	3.9 %	3.4 %	0	25.7	13	com.typegrain.keyboard
+2027-01-01 17:06	phone-6c566072	gigaam	ru	plain	5	female 3, male 2	71.8 %	-	1	1.6	3	com.typegrain.keyboard
+2027-01-01 17:10	phone-6c566072	gigaam	ru	plain	5	female 3, male 2	5.1 %	-	0	4.4	5	com.typegrain.keyboard
+2027-01-01 17:13	phone-6c566072	gigaam	ru	plain	5	female 3, male 2	0.0 %	-	0	9.9	7	com.typegrain.keyboard
+2027-01-01 17:17	phone-6c566072	gigaam	ru	plain	5	female 3, male 2	0.0 %	-	0	17.7	10	com.typegrain.keyboard
+2027-01-01 17:21	phone-6c566072	gigaam	ru	plain	5	female 3, male 2	0.0 %	0.0 %	0	22.9	13	com.typegrain.keyboard
+2027-01-01 17:25	phone-6c566072	gigaam	ru	plain	5	female 3, male 2	0.0 %	-	0	26.2	15	com.typegrain.keyboard
+2027-01-01 17:28	phone-6c566072	tiny	ru	plain	5	female 3, male 2	100.0 %	-	5	0.8	3	com.typegrain.keyboard
+2027-01-01 17:31	phone-6c566072	tiny	ru	plain	5	female 3, male 2	25.6 %	-	0	6.8	5	com.typegrain.keyboard
+2027-01-01 17:35	phone-6c566072	tiny	ru	plain	5	female 3, male 2	3.8 %	-	0	13.3	7	com.typegrain.keyboard
+2027-01-01 17:38	phone-6c566072	tiny	ru	plain	5	female 3, male 2	3.8 %	-	0	19.5	10	com.typegrain.keyboard
+2027-01-01 17:42	phone-6c566072	tiny	ru	plain	5	female 3, male 2	3.8 %	3.8 %	0	24.1	13	com.typegrain.keyboard
+2027-01-01 17:46	phone-6c566072	tiny	ru	plain	5	female 3, male 2	3.8 %	-	0	29.7	15	com.typegrain.keyboard
+2027-01-01 17:49	phone-6c566072	gigaam	ru	room	6	female 3, male 3	0 words written	-	6	23	13	com.typegrain.keyboard
+2027-01-01 17:52	phone-6c566072	tiny	ru	room	6	female 3, male 3	0 words written	-	6	21.5	13	com.typegrain.keyboard
+2027-01-01 17:55	phone-6c566072	gigaam	en	room	6	female 3, male 3	0 words written	-	6	27	13	com.typegrain.keyboard
+2027-01-01 17:58	phone-6c566072	tiny	en	room	6	female 3, male 3	0 words written	-	6	22.5	13	com.typegrain.keyboard
+2027-01-01 18:01	phone-6c566072	phone	en	room	6	female 3, male 3	0 words written	-	6	25.9	13	com.google.android.as
+2027-01-01 18:04	phone-6c566072	tiny	he	room	6	male 6	0 words written	-	6	22.9	13	com.typegrain.keyboard
+2027-01-01 18:14	phone-6c566072	gigaam	ru	again	10	female 3, male 2	0.0 %	0.0 %	0	23.2	13	com.typegrain.keyboard
+2027-01-01 18:20	phone-6c566072	tiny	ru	again	10	female 3, male 2	3.8 %	3.8 %	0	23.4	13	com.typegrain.keyboard
+2027-01-01 18:27	phone-6c566072	gigaam	en	again	10	female 3, male 2	7.6 %	7.6 %	0	25.5	13	com.typegrain.keyboard
+2027-01-01 18:33	phone-6c566072	tiny	en	again	10	female 3, male 2	17.7 %	2.5 %	0	24.2	13	com.typegrain.keyboard
+2027-01-01 18:39	phone-6c566072	tiny	he	again	10	male 5	12.5 %	11.7 %	0	23.2	13	com.typegrain.keyboard
+2027-01-01 18:45	phone-6c566072	gigaam	ru	fresh	5	female 3, male 2	0.0 %	0.0 %	0	22.8	13	com.typegrain.keyboard
+2027-01-01 18:51	phone-6c566072	tiny	ru	fresh	5	female 3, male 2	3.8 %	3.8 %	0	22.5	13	com.typegrain.keyboard
+2027-01-01 19:03	phone-6c566072	tiny	en	fresh	5	female 3, male 2	15.2 %	2.5 %	0	25.7	13	com.typegrain.keyboard
+2027-01-01 19:15	phone-6c566072	gigaam	ru	pause	5	female 3, male 2	1.3 %	0.0 %	0	24.2	13	com.typegrain.keyboard
+2027-01-01 19:20	phone-6c566072	tiny	ru	pause	5	female 3, male 2	6.4 %	3.8 %	0	23.3	13	com.typegrain.keyboard
+2027-01-01 19:24	phone-6c566072	gigaam	en	pause	5	female 3, male 2	20.3 %	7.6 %	0	22.5	13	com.typegrain.keyboard
+2027-01-01 19:29	phone-6c566072	tiny	en	pause	5	female 3, male 2	19.0 %	2.5 %	0	26.1	13	com.typegrain.keyboard
+2027-01-01 19:33	phone-6c566072	tiny	he	pause	5	male 5	23.3 %	11.7 %	0	22.6	13	com.typegrain.keyboard
+2027-01-01 19:51	phone-6c566072	gigaam	en	long	4	female 2, male 2	5.7 %	4.7 %	0	29.1	13	com.typegrain.keyboard
+2027-01-01 19:55	phone-1ce48f93	gigaam	ru	plain	3	female 2, male 1	8.6 %	0.0 %	0	23.3	13	com.typegrain.keyboard
+2027-01-01 19:58	phone-1ce48f93	tiny	ru	plain	3	female 2, male 1	0.0 %	0.0 %	0	24.7	13	com.typegrain.keyboard
+2027-01-01 20:01	phone-1ce48f93	tiny	en	plain	3	female 2, male 1	18.8 %	2.1 %	0	24.5	13	com.typegrain.keyboard
+2027-01-01 20:04	phone-1ce48f93	tiny	he	plain	3	male 3	19.5 %	17.1 %	0	26.4	13	com.typegrain.keyboard
+2027-01-01 20:07	phone-1ce48f93	gigaam	ru	long, stop at 42 s (words after it count as wrong)	2	unknown 2	-	-	0	26.3	13	com.typegrain.keyboard
+2027-01-01 20:11	phone-1ce48f93	phone	en	plain	6	female 3, male 3	65.5 %	-	2	26.8	13	com.google.android.as
+2027-01-01 20:14	phone-1ce48f93	phone	en	room	6	female 3, male 3	0 words written	-	6	26.7	13	com.google.android.as
+2027-01-01 20:18	phone-1ce48f93	tiny	en	two sentences, 4 s between	3	female 3	48.8 %	8.1 %	0	27	13	com.typegrain.keyboard
+2027-01-01 20:22	phone-1ce48f93	tiny	ru	two sentences, 4 s between	3	female 2, male 1	50.0 %	2.7 %	0	27.8	13	com.typegrain.keyboard
+2027-01-01 20:39	phone-1ce48f93	tiny	en	long	4	female 2, male 2	6.3 %	5.3 %	0	27	13	com.typegrain.keyboard
+2027-01-01 20:57	phone-1ce48f93	tiny	he	long	4	male 4	18.3 %	15.3 %	0	24	13	com.typegrain.keyboard

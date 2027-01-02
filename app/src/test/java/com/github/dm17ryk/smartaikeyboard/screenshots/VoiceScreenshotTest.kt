@@ -13,6 +13,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.voiceSize
 import com.github.dm17ryk.smartaikeyboard.ui.VoicePanelView
 import com.github.dm17ryk.smartaikeyboard.voice.AndroidSpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.FakeSpeechService
+import com.github.dm17ryk.smartaikeyboard.voice.Recognizer
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechError
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechLanguages
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechSource
@@ -54,9 +55,51 @@ class VoiceScreenshotTest {
         voicePageService = { AndroidSpeechService(it) }
     }
 
-    @Test fun listeningEnglish() = panel("listening", "en", Look.LIGHT, State.Listening("I will be there at seven, save me a"))
-    @Test fun listeningRussian() = panel("listening", "ru", Look.DARK, State.Listening("буду в семь, займи мне"))
-    @Test fun listeningHebrew() = panel("listening", "he", Look.RTL, State.Listening("אני אגיע בשבע, תשמרו לי"))
+    @Test fun listeningEnglish() = panel("listening", "en", Look.LIGHT, State.Listening("I will be there at seven, save me a"), who = google)
+    @Test fun listeningRussian() = panel("listening", "ru", Look.DARK, State.Listening("буду в семь, займи мне"), who = Recognizer.Own)
+    @Test fun listeningHebrew() = panel("listening", "he", Look.RTL, State.Listening("אני אגיע בשבע, תשמרו לי"), who = google)
+
+    // Who listens (#1222): the phone's app, one that Android does not name, one that may go online, with the largest font too.
+    private val google = Recognizer.Phone("com.google.android.tts", "Google")
+    private val longName = Recognizer.Phone("com.google.android.tts", "Speech Recognition & Synthesis")
+    @Test fun whoDark() = panel("who_dark", "en", Look.DARK, State.Listening("see you"), who = Recognizer.Own)
+    @Test fun whoRussian() = panel("who_light", "ru", Look.LIGHT, State.Listening("до встречи"), who = google)
+    @Test fun whoHebrewDark() = panel("who_dark", "he", Look.RTL_DARK, State.Listening("להתראות"), who = Recognizer.Own)
+    @Test fun whoUnnamed() = panel("who_unnamed", "ru", Look.LIGHT, State.Listening(""), who = Recognizer.Phone())
+    @Test fun whoOnline() = panel("who_online", "en", Look.LIGHT, State.Listening(""), who = longName, online = true)
+    @Test fun whoLargest() = panel("who_largest", "en", Look.LARGEST_FONT, State.Listening("see you"), who = google)
+    @Test fun whoLargestRussian() = panel("who_largest", "ru", Look.LARGEST_FONT, State.Listening("до встречи"), who = google, online = true)
+    @Test fun whoLargestHebrew() = panel("who_largest", "he", Look.RTL_LARGEST_FONT, State.Listening("להתראות"), who = google, online = true)
+    @Test fun whoSmallPhone() = panel("who_small", "ru", Look.LIGHT, State.Listening("до встречи"), who = longName, online = true, small = true)
+
+    // The phone's recognizer does not answer (#1222).
+    private val mute = State.Failed(SpeechError.NOT_ANSWERING)
+    @Test fun muteEnglish() = panel("mute", "en", Look.LIGHT, mute, ownReady = true)
+    @Test fun muteRussian() = panel("mute", "ru", Look.DARK, mute, ownReady = true)
+    @Test fun muteHebrew() = panel("mute", "he", Look.RTL, mute, ownReady = true)
+    @Test fun muteEnglishDark() = panel("mute_dark", "en", Look.DARK, mute, ownReady = true)
+    @Test fun muteRussianLight() = panel("mute_light", "ru", Look.LIGHT, mute, ownReady = true)
+    @Test fun muteHebrewDark() = panel("mute_dark", "he", Look.RTL_DARK, mute, ownReady = true)
+    @Test fun muteOnly() = panel("mute_only", "ru", Look.LIGHT, mute)
+    @Test fun muteOffer() = panel("mute_offer", "en", Look.LIGHT, mute, offer = SpeechModel.RUSSIAN_ENGLISH_LIGHT)
+    @Test fun muteLargest() = panel("mute_largest", "en", Look.LARGEST_FONT, mute, ownReady = true)
+    @Test fun muteLargestRussian() = panel("mute_largest", "ru", Look.LARGEST_FONT, mute, ownReady = true)
+    @Test fun muteLargestHebrew() = panel("mute_largest", "he", Look.RTL_LARGEST_FONT, mute, ownReady = true)
+    @Test fun muteSmallPhone() = panel("mute_small", "ru", Look.LIGHT, mute, ownReady = true, small = true)
+
+    // Not all that was said could be written (#1222).
+    private val cut = State.Failed(SpeechError.CUT_SHORT)
+    @Test fun cutEnglish() = panel("cut_short", "en", Look.LIGHT, cut)
+    @Test fun cutRussian() = panel("cut_short", "ru", Look.DARK, cut)
+    @Test fun cutHebrew() = panel("cut_short", "he", Look.RTL, cut)
+    @Test fun cutEnglishDark() = panel("cut_short_dark", "en", Look.DARK, cut)
+    @Test fun cutRussianLight() = panel("cut_short_light", "ru", Look.LIGHT, cut)
+    @Test fun cutHebrewDark() = panel("cut_short_dark", "he", Look.RTL_DARK, cut)
+    @Test fun cutLargest() = panel("cut_short_largest", "en", Look.LARGEST_FONT, cut)
+    @Test fun cutLargestRussian() = panel("cut_short_largest", "ru", Look.LARGEST_FONT, cut)
+    @Test fun cutLargestHebrew() = panel("cut_short_largest", "he", Look.RTL_LARGEST_FONT, cut)
+    @Test fun writingRussian() = panel("writing", "ru", Look.LIGHT, State.Finishing("буду в семь, займи мне"), who = Recognizer.Own)
+
     @Test fun permission() = panel("permission", "en", Look.LIGHT, State.NeedsPermission)
     @Test fun permissionHebrew() = panel("permission", "he", Look.RTL, State.NeedsPermission)
     @Test fun nothingHeard() = panel("nothing_heard", "en", Look.LIGHT, State.Failed(SpeechError.NOTHING_HEARD))
@@ -88,7 +131,7 @@ class VoiceScreenshotTest {
         states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Installed()
     }
     @Test fun ownRussian() = ownPage("ru", Look.DARK) {
-        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Downloading(100_000_000, SpeechModel.RUSSIAN_ENGLISH.bytes)
+        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Downloading(64_400_000, DOWNLOADS.getValue(SpeechModel.RUSSIAN_ENGLISH))
     }
     @Test fun ownHebrew() = ownPage("he", Look.RTL) { states[SpeechModel.HEBREW] = SpeechModels.State.Installed() }
     @Test fun ownLargest() = ownPage("ru", Look.LARGEST_FONT, "own_largest") {
@@ -98,13 +141,25 @@ class VoiceScreenshotTest {
     @Test fun unfitRussian() = ownPage("ru", Look.LIGHT, "own_unfit") { unfits[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.Unfit.MEMORY }
     @Test fun unfitHebrew() = ownPage("he", Look.RTL, "own_unfit") { SpeechModel.entries.forEach { unfits[it] = SpeechModels.Unfit.MEMORY } }
     @Test fun ownLightRussian() = ownPage("ru", Look.LIGHT, "own_light") { states[SpeechModel.RUSSIAN_ENGLISH_LIGHT] = SpeechModels.State.Installed() }
+    // The download itself (#997): the list not asked for yet, what it offers, and a download that broke.
+    @Test fun ownListRussian() = ownPage("ru", Look.LIGHT, "own_list") {
+        offers.clear()
+        canCheck = true
+    }
+    @Test fun ownDownloadRussian() = ownPage("ru", Look.LIGHT, "own_download") { canCheck = true }
+    @Test fun ownRetryRussian() = ownPage("ru", Look.LIGHT, "own_retry") {
+        canCheck = true
+        states[SpeechModel.RUSSIAN_ENGLISH] = SpeechModels.State.Absent(SpeechModels.Problem.NETWORK, partial = 64_400_000)
+        states[SpeechModel.HEBREW] = SpeechModels.State.Absent(SpeechModels.Problem.WIFI)
+    }
+    @Test fun ownDownloadHebrew() = ownPage("he", Look.RTL, "own_download") { canCheck = true }
     @Test fun ownOffer() = panel("own_offer", "en", Look.LIGHT, State.Off, offer = SpeechModel.RUSSIAN_ENGLISH)
     @Test fun ownOfferHebrew() = panel("own_offer", "he", Look.RTL, State.Unavailable(VoiceRoute.NoLanguage), offer = SpeechModel.HEBREW)
     @Test fun ownOfferLargest() = panel("own_offer_largest", "ru", Look.LARGEST_FONT, State.Failed(SpeechError.NOTHING_HEARD), offer = SpeechModel.RUSSIAN_ENGLISH)
 
     private fun ownPage(language: String, look: Look, name: String = "own", prepare: FakeSpeechModels.() -> Unit) {
         VoicePrefs(ApplicationProvider.getApplicationContext()).ownEngine = true
-        SpeechModel.entries.forEach { models.offers[it] = it.bytes }
+        models.offers += DOWNLOADS
         models.prepare()
         page(name, SettingsPage.VOICE, language, look)
     }
@@ -120,14 +175,21 @@ class VoiceScreenshotTest {
         }
     }
 
-    private fun panel(name: String, language: String, look: Look, state: State, offer: SpeechModel? = null) {
+    private fun panel(
+        name: String, language: String, look: Look, state: State, offer: SpeechModel? = null,
+        who: Recognizer? = null, online: Boolean = false, ownReady: Boolean = false, small: Boolean = false,
+    ) {
         screen(language, look)
+        if (small) RuntimeEnvironment.setQualifiers("+w320dp-h568dp")
         KeyboardHarness(look).use { keyboard ->
             keyboard.start(language)
             keyboard.service.speechService = { FakeSpeechService() }
             keyboard.useTool(Tool.VOICE)
             val panel = descendants(keyboard.keysContainer).filterIsInstance<VoicePanelView>().single()
-            panel.show(state, mapOf("en" to "English", "ru" to "русский", "he" to "עברית").getValue(language), onlyHere = false, online = false, offer?.let { keyboard.service.voiceSize(it.bytes) })
+            panel.show(
+                state, mapOf("en" to "English", "ru" to "русский", "he" to "עברית").getValue(language), onlyHere = false, online,
+                offer?.let { keyboard.service.voiceSize(it.bytes) }, who, ownReady,
+            )
             idle()
             val problems = LayoutChecks.fitsWindow(keyboard.input) + LayoutChecks.clipped(keyboard.keysContainer) +
                 LayoutChecks.texts(keyboard.keysContainer)
@@ -154,5 +216,14 @@ class VoiceScreenshotTest {
             val scroll = descendants(activity.window.decorView).filterIsInstance<ScrollView>().first()
             assertEquals(emptyList<String>(), LayoutChecks.rightToLeft(scroll) + LayoutChecks.page(scroll, activity.resources.displayMetrics.density))
         }
+    }
+
+    private companion object {
+        /** What the zips of tools/packs/speech_zip.py have. */
+        val DOWNLOADS = mapOf(
+            SpeechModel.RUSSIAN_ENGLISH to 161_000_632L,
+            SpeechModel.RUSSIAN_ENGLISH_LIGHT to 35_272_195L,
+            SpeechModel.HEBREW to 39_646_832L,
+        )
     }
 }

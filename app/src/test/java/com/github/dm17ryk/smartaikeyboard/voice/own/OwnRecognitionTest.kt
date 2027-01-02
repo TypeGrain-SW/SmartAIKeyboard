@@ -39,9 +39,12 @@ class OwnRecognitionTest {
     private val timer = FakeVoiceTimer()
     private var kind: OwnModel.Kind? = OwnModel.Kind.AFTER_PAUSE
 
-    private fun modelFor(language: String) = kind?.takeIf { language.startsWith("ru") }?.let { model(folder.root, it, it.name) }
+    /** The languages of the models here. */
+    private var languages = listOf("ru")
 
-    private val service = OwnSpeechService(phone, ::modelFor) {
+    private fun modelFor(language: String) = kind?.takeIf { languages.any(language::startsWith) }?.let { model(folder.root, it, it.name) }
+
+    private val service = OwnSpeechService(phone, ::modelFor, { languages }) {
         OwnRecognition(engine, microphone, ::modelFor) { Hints() }
     }
     private val told = mutableListOf<String>()
@@ -51,7 +54,12 @@ class OwnRecognitionTest {
         override fun onPartial(text: String) { told += "partial $text" }
         override fun onSegment(text: String) { told += "text $text" }
         override fun onEnd(error: SpeechError?) { told += "end $error" }
-    }).also { it.start() }
+    }, mayListen = { allowed }).also { it.start() }
+
+    private var allowed = true
+
+    /** What is written and how it ends, without what the panel shows meanwhile. */
+    private fun written() = told.filter { it.startsWith("text") || it.startsWith("end") }
 
     /** Sound, then all that follows from it; the session's next utterance is asked for in between. */
     private fun say(vararg sound: FloatArray) {
@@ -110,7 +118,7 @@ class OwnRecognitionTest {
         assertTold("listening")
         timer.advance(OwnRecognition.FINAL_MS - 1) // a slow phone loads the model
         settle()
-        assertTold("listening", "text piece 1 piece 2", "end null")
+        assertTold("listening", "partial piece 1", "partial piece 1 piece 2", "text piece 1 piece 2", "end null")
     }
 
     @Test
@@ -120,6 +128,36 @@ class OwnRecognitionTest {
         session.stop()
         settle()
         assertTold("listening", "end null")
+    }
+
+    @Test
+    fun `after Stop it waits on while pieces still come`() {
+        val session = session()
+        microphone.say(Sound.speech(1000), Sound.silence(1000), Sound.speech(1000), Sound.silence(1000), Sound.speech(1000))
+        session.stop()
+        loader.whileRecognizing = { timer.advance(OwnRecognition.FINAL_MS * 2 / 3) } // all of them: twice the time
+        settle()
+        assertEquals(listOf("text piece 1 piece 2 piece 3", "end null"), written())
+    }
+
+    @Test
+    fun `when the time after Stop is up, what there is is written, and that the end is missing is told`() {
+        val session = session()
+        microphone.say(Sound.speech(1000), Sound.silence(1000), Sound.speech(1000), Sound.silence(1000), Sound.speech(1000))
+        session.stop()
+        loader.whileRecognizing = { if (loader.pieces.size == 3) timer.advance(OwnRecognition.FINAL_MS) }
+        settle()
+        assertEquals(listOf("text piece 1 piece 2", "end CUT_SHORT"), written())
+    }
+
+    @Test
+    fun `when nothing at all is ready in time, that is an error and no silence`() {
+        val session = session()
+        microphone.say(Sound.speech(1000))
+        session.stop()
+        timer.advance(OwnRecognition.FINAL_MS)
+        settle()
+        assertEquals(listOf("end SERVICE"), written())
     }
 
     // ------------------------------------------------------------------ silence
@@ -242,13 +280,70 @@ class OwnRecognitionTest {
     }
 
     @Test
-    fun `a model that breaks after Stop keeps the texts it had`() {
+    fun `a model that breaks after Stop keeps the texts it had, and says that the end is missing`() {
         val session = session()
         microphone.say(Sound.speech(1000), Sound.silence(1000), Sound.speech(1000))
         session.stop()
         loader.whileRecognizing = { if (loader.pieces.size == 2) error("a word") }
         settle()
-        assertTold("listening", "text piece 1", "end null")
+        assertTold("listening", "partial piece 1", "text piece 1", "end CUT_SHORT")
+    }
+
+    @Test
+    fun `a model that breaks after Stop keeps the words on the panel, not only the finished piece`() {
+        kind = OwnModel.Kind.LIVE
+        val session = session()
+        microphone.say(Sound.speech(200), Sound.silence(1000), Sound.speech(300))
+        session.stop()
+        loader.whileRecognizing = { if (loader.blocks == 15) error("a word") }
+        settle()
+        assertEquals("partial w1 w2 w1 w2", told.last { it.startsWith("partial") })
+        assertEquals(listOf("text w1 w2 w1 w2", "end CUT_SHORT"), written())
+    }
+
+    @Test
+    fun `what was recorded before the microphone was taken away is still written, then the reason is told`() {
+        for ((problem, error) in listOf(
+            Microphone.Problem.BUSY to SpeechError.MICROPHONE, Microphone.Problem.NOT_ALLOWED to SpeechError.NO_PERMISSION,
+        )) {
+            told.clear()
+            loader.pieces.clear()
+            session()
+            say(Sound.speech(5000)) // no pause yet
+            microphone.fail(problem)
+            settle()
+            assertEquals(listOf("text piece 1", "end $error"), written())
+        }
+    }
+
+    @Test
+    fun `a microphone that gave only zeros is told at once, with no wait for the model`() {
+        session()
+        microphone.say(Sound.silence(1000))
+        microphone.fail(Microphone.Problem.BUSY)
+        assertTold("listening", "end MICROPHONE")
+        settle()
+        assertEquals(0, loader.loads)
+    }
+
+    @Test
+    fun `pieces that wait when the microphone is taken away are written too`() {
+        session()
+        microphone.say(Sound.speech(1000), Sound.silence(1000), Sound.speech(1000))
+        microphone.fail(Microphone.Problem.BUSY)
+        settle()
+        assertEquals(listOf("text piece 1 piece 2", "end MICROPHONE"), written())
+    }
+
+    @Test
+    fun `the permission goes between two pieces, and none of them is lost`() {
+        session()
+        microphone.say(Sound.speech(1000), Sound.silence(1000), Sound.speech(1000), Sound.silence(1000), Sound.speech(1000))
+        worker.run() // two are ready; the session has asked for the first only
+        allowed = false
+        microphone.fail(Microphone.Problem.NOT_ALLOWED)
+        settle()
+        assertEquals(listOf("text piece 1", "text piece 2", "text piece 3", "end NO_PERMISSION"), written())
     }
 
     // ------------------------------------------------------------------ which recognizer
@@ -259,6 +354,18 @@ class OwnRecognitionTest {
         assertEquals(before, service.setup)
         kind = null
         assertFalse(before == service.setup)
+    }
+
+    @Test
+    fun `a model of any language listens, and once it is removed the phone does`() {
+        languages = listOf("de")
+        session("de-DE")
+        settle()
+        assertTrue(microphone.isOpen)
+        assertTrue(phone.opened.isEmpty())
+        languages = emptyList()
+        session("de-DE")
+        assertEquals(listOf("start de-DE"), phone.recognition.calls)
     }
 
     @Test
@@ -321,5 +428,140 @@ class OwnRecognitionTest {
         assertNull("it was loaded already", runs.last().loadMs)
         worker.pass(OwnSpeech.KEEP_MS)
         assertEquals(listOf(100L), freed)
+    }
+
+    // ------------------------------------------------------------------ nothing said is lost (the second review of #1222)
+
+    @Test
+    fun `speech that begins late in a quiet stretch is heard, though the live model has no text for it yet`() {
+        kind = OwnModel.Kind.LIVE
+        loader.textAfter = 15
+        session()
+        say(Sound.silence(4000), Sound.speech(1500))
+        assertTold("listening")
+        say(Sound.speech(100))
+        assertEquals("partial ${(1..16).joinToString(" ") { "w$it" }}", told.last())
+    }
+
+    @Test
+    fun `a sound that never becomes a text ends as silence, counted from its end`() {
+        kind = OwnModel.Kind.LIVE
+        loader.textAfter = 100
+        session()
+        say(Sound.silence(4000), Sound.speech(500), Sound.silence(4500))
+        assertTold("listening")
+        say(Sound.silence(1000))
+        assertTold("listening", "end NOTHING_HEARD")
+    }
+
+    @Test
+    fun `silence is not the end while speech waits behind it, as when the model is still loading`() {
+        for (kind in OwnModel.Kind.entries) {
+            this.kind = kind
+            told.clear()
+            val session = session()
+            microphone.say(Sound.silence(6000), Sound.speech(1000), Sound.silence(1000))
+            settle()
+            assertEquals("$kind", 1, written().size)
+            assertTrue("$kind $told", written().single().startsWith("text"))
+            session.cancel()
+        }
+    }
+
+    @Test
+    fun `the sound not read yet at Stop is recognized too`() {
+        val session = session()
+        microphone.say(Sound.speech(1000))
+        microphone.heldBack = Sound.speech(100)
+        session.stop()
+        assertFalse(microphone.isOpen)
+        settle()
+        assertEquals(listOf("text piece 1", "end null"), written())
+        assertEquals(1100.0, loader.pieces.single().size / 16.0, 32.0)
+    }
+
+    @Test
+    fun `a Stop in the instant between two pieces drops nothing`() {
+        val session = session()
+        microphone.say(Sound.speech(1000), Sound.silence(1000), Sound.speech(1000), Sound.silence(1000), Sound.speech(1000))
+        worker.run() // two are ready, the session was told one and has not asked for the next yet
+        assertEquals(listOf("text piece 1"), written())
+        allowed = false // no microphone opens any more: this must not matter
+        session.stop()
+        assertFalse(microphone.isOpen)
+        settle()
+        assertEquals(listOf("text piece 1", "text piece 2", "text piece 3", "end null"), written())
+    }
+
+    @Test
+    fun `a microphone that failed just before Stop still lets the text come, with no error`() {
+        val session = session()
+        microphone.say(Sound.speech(1000))
+        val late = microphone.events!!
+        microphone.isBroken = true
+        session.stop()
+        late.failed(Microphone.Problem.BUSY)
+        settle()
+        assertEquals(listOf("text piece 1", "end null"), written())
+    }
+
+    // ------------------------------------------------------------------ a TV does not keep it open (the third review of #1222)
+
+    /** [seconds] of speech, one second at a time, as long as it listens. */
+    private fun talk(seconds: Int) {
+        repeat(seconds) { if (microphone.isOpen) say(Sound.speech(1000)) }
+    }
+
+    @Test
+    fun `speech that brings no text ends the listening after about 20 s, as silence does`() {
+        for (kind in OwnModel.Kind.entries) {
+            this.kind = kind
+            loader.textAfter = Int.MAX_VALUE
+            loader.answers.clear()
+            repeat(10) { loader.answers += "" }
+            told.clear()
+            session()
+            talk(19)
+            assertEquals("$kind", emptyList<String>(), written())
+            talk(26)
+            assertEquals("$kind", listOf("end NOTHING_HEARD"), written())
+            assertFalse("$kind", microphone.isOpen)
+        }
+    }
+
+    @Test
+    fun `a live text that stops changing while the sound goes on does not keep it open`() {
+        kind = OwnModel.Kind.LIVE
+        loader.lastWord = 3
+        session()
+        talk(60)
+        assertFalse(told.toString(), microphone.isOpen)
+        assertEquals("text w1 w2 w3", written().first())
+        assertTrue(written().toString(), written().last().startsWith("end"))
+    }
+
+    @Test
+    fun `long dictation is never cut, also when it begins late in a quiet stretch`() {
+        for (kind in OwnModel.Kind.entries) {
+            this.kind = kind
+            told.clear()
+            val session = session()
+            say(Sound.silence(4500))
+            talk(90)
+            assertTrue("$kind $told", microphone.isOpen)
+            assertFalse("$kind $told", told.any { it.startsWith("end") })
+            session.cancel()
+        }
+    }
+
+    @Test
+    fun `speech without text does not end it while more sound waits to be recognized`() {
+        kind = OwnModel.Kind.LIVE
+        loader.textAfter = 230
+        session()
+        repeat(250) { microphone.say(Sound.speech(100)) }
+        settle()
+        assertTrue(told.toString(), microphone.isOpen)
+        assertFalse(told.toString(), told.any { it.startsWith("end") })
     }
 }

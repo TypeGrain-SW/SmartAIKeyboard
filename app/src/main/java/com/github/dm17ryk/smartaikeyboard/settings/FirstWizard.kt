@@ -230,6 +230,9 @@ object WizardUi {
     /** Android's list of keyboards was opened from [WizardPage.KEYBOARD]: its picker opens by itself, once, when the keyboard is on. */
     internal var pickerDue = false
 
+    /** Android's list of keyboards was opened and the keyboard is not on yet (#1243): [WizardPage.KEYBOARD] says what to tap there. */
+    internal var listOpened = false
+
     val pages: List<WizardPage> get() = WizardPage.of(CrashRelay.available)
 
     fun open(at: WizardPage) {
@@ -266,6 +269,7 @@ object WizardUi {
         out.putBoolean(KEY_CHOOSING, choosing)
         out.putStringArray(KEY_TICKED, ticked.map { it.name }.toTypedArray())
         out.putBoolean(KEY_PICKER_DUE, pickerDue)
+        out.putBoolean(KEY_LIST_OPENED, listOpened)
         out.putInt(KEY_VOLUME_BEFORE, volumeBefore)
         out.putInt(KEY_HAPTIC_BEFORE, hapticBefore)
     }
@@ -276,6 +280,7 @@ object WizardUi {
         first = WizardPage.entries.firstOrNull { it.name == saved.getString(KEY_FIRST) } ?: at
         choosing = saved.getBoolean(KEY_CHOOSING)
         pickerDue = saved.getBoolean(KEY_PICKER_DUE)
+        listOpened = saved.getBoolean(KEY_LIST_OPENED)
         volumeBefore = saved.getInt(KEY_VOLUME_BEFORE)
         hapticBefore = saved.getInt(KEY_HAPTIC_BEFORE)
         val names = saved.getStringArray(KEY_TICKED).orEmpty()
@@ -287,6 +292,7 @@ object WizardUi {
     private const val KEY_CHOOSING = "wizard_choosing"
     private const val KEY_TICKED = "wizard_ticked"
     private const val KEY_PICKER_DUE = "wizard_picker_due"
+    private const val KEY_LIST_OPENED = "wizard_list_opened"
     private const val KEY_VOLUME_BEFORE = "wizard_volume_before"
     private const val KEY_HAPTIC_BEFORE = "wizard_haptic_before"
 }

@@ -22,11 +22,15 @@ internal object Json {
 
     private const val DECIMALS = 4
 
+    /** A chance as written: a small one keeps four digits, not four decimals, so it does not come out as none (#1193). */
+    fun chance(p: Double): Any = if (p > 0 && p < 0.01) java.math.BigDecimal(p).round(java.math.MathContext(DECIMALS)).stripTrailingZeros() else p
+
     private fun write(out: StringBuilder, value: Any?, depth: Int) {
         when (value) {
             null -> out.append("null")
             is String -> quote(out, value)
             is Boolean, is Int, is Long -> out.append(value)
+            is java.math.BigDecimal -> out.append(value.toPlainString())
             is Number -> out.append(number(value.toDouble()))
             is Map<*, *> -> block(out, '{', '}', value.entries.toList(), depth) { e ->
                 quote(out, e.key.toString()); out.append(": "); write(out, e.value, depth + 1)

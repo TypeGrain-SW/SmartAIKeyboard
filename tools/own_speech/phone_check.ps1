@@ -18,7 +18,7 @@ tools\own_speech\phone_check.ps1 -BuildOnly
 param(
     # The device's serial number, as "adb devices" shows it. Always asked for: another one may be connected.
     [Parameter(Mandatory, ParameterSetName = 'Run')][ValidatePattern('^[\w.:\-]+$')][string]$Device,
-    # A folder with 16 kHz 16-bit mono WAV files whose names begin with ru, en or he. Never recordings of users.
+    # A folder with 16 kHz 16-bit mono WAV files whose names begin with ru, en, uk or he. Never recordings of users.
     [Parameter(Mandatory, ParameterSetName = 'Run')][string]$Sentences,
     # Only compiles the check; needs no device.
     [Parameter(Mandatory, ParameterSetName = 'Build')][switch]$BuildOnly,
@@ -73,8 +73,8 @@ $zip = Build-Check
 "Built: $zip"
 if ($BuildOnly) { return }
 
-$wavs = @(Get-ChildItem -LiteralPath $Sentences -Filter '*.wav' | Where-Object Name -Match '^(ru|en|he)[\w\-]*\.wav$')
-if ($wavs.Count -eq 0) { throw "No ru*.wav, en*.wav or he*.wav in $Sentences" }
+$wavs = @(Get-ChildItem -LiteralPath $Sentences -Filter '*.wav' | Where-Object Name -Match '^(ru|en|uk|he)[\w\-]*\.wav$')
+if ($wavs.Count -eq 0) { throw "No ru*.wav, en*.wav, uk*.wav or he*.wav in $Sentences" }
 $there = '/data/local/tmp/typegrain_phone_check'
 $apk = Invoke-Adb @('shell', "pm path $Package") | ForEach-Object { "$_".Trim() -replace '^package:', '' } | Where-Object { $_ -like '*/base.apk' } | Select-Object -First 1
 if (-not $apk) { throw "$Package is not on $Device" }

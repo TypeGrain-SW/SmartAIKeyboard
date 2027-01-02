@@ -1,6 +1,6 @@
 # Typegrain Terms of Use
 
-**Version 1.0 · 26 December 2026**
+**Version 1.1 · 1 January 2027**
 
 These terms are the agreement between you and **TypeGrain**, the developer named on the Google Play listing ("we") for the Typegrain app as we distribute it, for example through Google Play (the "app"). By installing or using the app, you agree to these terms. If you do not agree, please do not use the app and uninstall it.
 
@@ -99,4 +99,4 @@ The laws of the State of Israel govern these terms, without regard to its confli
 
 ## 14. Contact
 
-Questions about these terms: write to TypeGrain at **typegrainsw@gmail.com**, or open an issue at <https://github.com/TypeGrain-SW/SmartAIKeyboard/issues>. Issues are public, so please do not post private information there.
+Questions about these terms or about your data: write to TypeGrain at **privacy@typegrain-sw.com**. For help with the app: **support@typegrain-sw.com**. Or open an issue at <https://github.com/TypeGrain-SW/SmartAIKeyboard/issues>. Issues are public, so please do not post private information there.

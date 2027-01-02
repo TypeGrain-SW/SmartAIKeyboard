@@ -57,6 +57,8 @@ enum class SettingsPage(
     LEARNED_WORDS("📝", R.string.page_learned_words, R.string.page_learned_words_desc, false, parent = DICTIONARY),
     /** The words the keyboard never offers, puts in or learns, in any language (#45); opened from Dictionary & learning. */
     NEVER_SUGGEST("🚫", R.string.never_suggest_title, R.string.never_suggest_desc, false, parent = DICTIONARY),
+    /** The person's own numbers (#1179), made and kept on the phone; opened from Dictionary & learning. */
+    MY_TYPING("📊", R.string.my_typing_title, R.string.my_typing_desc, false, parent = DICTIONARY),
     /** The models the keyboard can run (#327): the default, the user's own, which one is used; opened from On-device AI. */
     MODELS("🧩", R.string.page_models, R.string.page_models_desc, false, parent = AI),
     /** One catalogue model's page (#327): its files, license and link; opened from Models. */
@@ -201,6 +203,8 @@ class PageContent(
     val footer: View? = null,
     val preview: Boolean? = null,
     val previewLetters: KeyboardLanguage? = null,
+    /** The window has the focus again, also where the screen never left it (two apps side by side). */
+    val onFocus: () -> Unit = {},
     // Last, so a page can pass it as a trailing lambda: PageContent(root) { style -> ... }.
     val onStyle: (KeyboardStyle) -> Unit = {},
 )
@@ -231,6 +235,7 @@ fun buildPage(page: SettingsPage, host: SettingsHost): PageContent = when (page)
     SettingsPage.TOOLBAR_BUTTONS -> toolbarButtonsPage(host)
     SettingsPage.LEARNED_WORDS -> learnedWordsPage(host)
     SettingsPage.NEVER_SUGGEST -> neverSuggestPage(host)
+    SettingsPage.MY_TYPING -> myTypingPage(host)
     SettingsPage.MODELS -> modelsPage(host)
     SettingsPage.MODEL -> modelPage(host)
     SettingsPage.DOWNLOADS -> downloadsPage(host)

@@ -82,6 +82,10 @@ object OwnSpeechTry {
     internal fun modelFor(context: Context, language: String): OwnModel? =
         choice(context).takeIf { it.model in SpeechModel.of(language) }?.let { model(context, it) }
 
+    /** Whether own recognition listens to [language]: chosen here, or in the settings with its model on the phone. */
+    fun listensTo(context: Context, language: String): Boolean =
+        modelFor(context, language) != null || OwnVoice.listensTo(context, language)
+
     /** The keyboard's speech service: [phone]'s own, with ours in front for the languages chosen. */
     fun service(
         context: Context,

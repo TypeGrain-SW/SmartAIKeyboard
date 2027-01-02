@@ -35,7 +35,7 @@ internal object FitReport {
             appendLine("  words with more than one slip: ${w["wordsWithSeveralRead"]} read letter by letter, ${w["wordsWithSeveralNotRead"]} not (their wrong keys are missing here)")
         }
         m.touchShape?.let { t ->
-            appendLine("Shape of the touch: ${pct(t.caught)} of the wrong keys were put right; another letter meant ${f(t.otherwise * 1000)} per 1000")
+            appendLine("Shape of the touch: ${pct(t.caught)} of the wrong keys were put right; another letter meant ${f(t.otherwise * 2000)} per 1000")
             t.rows.forEach { (k, r) ->
                 val (x, y) = r.across.cells to r.along.cells
                 appendLine("  row %-7s beyond the key: left %s, right %s, above %s, below %s; middle half across %s..%s, along %s..%s".format(

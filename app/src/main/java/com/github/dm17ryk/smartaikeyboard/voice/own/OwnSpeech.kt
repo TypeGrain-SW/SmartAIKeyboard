@@ -260,12 +260,15 @@ class OwnSpeech internal constructor(
             }
             if (pace.isTooSlow) return slow()
             way = "live"
-            return LiveHearing(model.open(language, hints), hints, { cancelled }, pace, { waiting.get() > FAR_BEHIND }, slow, ::tell)
+            return LiveHearing(hints, { model.open(language, hints) }, { cancelled }, pace, { waiting.get() > FAR_BEHIND }, slow, model.detector, ::isWaiting, ::tell)
         }
 
         private fun afterPauses(model: LoadedModel) = when (model) {
-            is PauseModel -> PauseHearing(model, language, hints, { cancelled }, ::tell)
+            is PauseModel -> PauseHearing(model, language, hints, { cancelled }, ::isWaiting, ::tell)
         }
+
+        /** More sound is there than the block or two on their way. */
+        private fun isWaiting() = waiting.get() > A_LITTLE
 
         /**
          * Runs [task] in its turn, unless this listening is over by then. The library may throw anything: that
@@ -314,12 +317,17 @@ class OwnSpeech internal constructor(
         /** So long without speech is [SpeechEvent.Silence]. */
         const val SILENCE_MS = 5_000L
 
+        /** So long speech is heard and no new text comes of it (a TV): [SpeechEvent.Silence] too (#1222). */
+        const val NO_TEXT_MS = 20_000L
+
         /** So much sound may wait, while the model loads or the phone is slow. */
         const val BEHIND_MS = 60_000L
         private const val BEHIND = BEHIND_MS * SAMPLE_RATE / 1000
 
         /** So much may wait before live text that is too slow is cut in the middle of a piece. */
         private const val FAR_BEHIND = 15 * SAMPLE_RATE
+
+        private const val A_LITTLE = SAMPLE_RATE / 2
 
         /** The model is kept so long after its last use. */
         const val KEEP_MS = 120_000L

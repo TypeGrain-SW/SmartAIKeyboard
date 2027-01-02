@@ -52,6 +52,7 @@ class LogMaskFieldsTest {
             "font" to setOf("FontDownloads.kt", "FontPreviews.kt", "LegendTypefaces.kt", "SkinGallery.kt"),
             "packs" to setOf("TranslatePacksSection.kt", "TranslatePanelController.kt"),
             "engine" to setOf("TranslatePanelController.kt", "VoiceSession.kt"),
+            "recognizer" to setOf("VoiceSession.kt"), // "typegrain", or the package of the phone's speech app
             "rule" to setOf("TextCheckController.kt"),
             "rules" to setOf("TextCheckController.kt"),
             "tool" to setOf("DrawMeModel.kt", "LlmTranslator.kt", "QuickFixController.kt", "StyleRunner.kt"),

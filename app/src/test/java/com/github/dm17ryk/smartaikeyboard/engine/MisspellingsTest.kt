@@ -254,6 +254,88 @@ class MisspellingsTest {
         }
     }
 
+    /** "ингридиент" and its forms were words of the list (#1236); words, names and words of a neighbour language stay as typed. */
+    @Test
+    fun `the misspellings of 1236 in the forms the list has are put right, and words like them stay`() {
+        for (ending in listOf("", "а", "у", "ом", "е", "ы", "ов", "ам", "ами", "ах")) {
+            assertEquals("ингредиент$ending", ru.correct("ингридиент$ending").autoCorrection)
+        }
+        assertEquals("бессонница", ru.correct("бессоница").autoCorrection)
+        assertEquals("искусство", ru.correct("исскуство").autoCorrection)
+        assertEquals("девчонками", ru.correct("девченками").autoCorrection)
+        val ruTable = TestData.misspellings("ru")
+        for (w in listOf("маленька", "небольша", "хорошея", "плахой", "лимузен", "ванилли", "мошина", "бабушко", "проблемо")) assertNull(w, ruTable.fixOf(w))
+        val enTable = TestData.misspellings("en")
+        for (w in listOf("widnes", "hendred", "stoping", "stoped", "nealy", "sergent", "sherriff", "brillant")) assertNull(w, enTable.fixOf(w))
+        assertNull(en.correct("Widnes").autoCorrection)
+        assertNull(en.correct("Nealy", "craig").autoCorrection)
+        // "מעיינים" (springs) is "מעיין" with its plural, no "מ" before "עיינים".
+        for (w in listOf("מעיינים", "ומעיינים", "שמעיינים", "המעיינים")) assertNull(w, he.correct(w).autoCorrection)
+    }
+
+    /** Every misspelling that the change note of #1236 names. */
+    @Test
+    fun `the examples of the note of 1236 are put right`() {
+        for ((wrong, right) in listOf(
+            "исскуство" to "искусство", "девченка" to "девчонка", "ингридиент" to "ингредиент", "вообщем" to "в общем",
+            "врядли" to "вряд ли", "харашо" to "хорошо",
+        )) assertEquals(right, ru.correct(wrong).autoCorrection)
+        for ((wrong, right) in listOf(
+            "beatiful" to "beautiful", "completly" to "completely", "comission" to "commission", "definately" to "definitely",
+            "becouse" to "because", "goodmorning" to "good morning",
+        )) assertEquals(right, en.correct(wrong).autoCorrection)
+        for ((wrong, right) in listOf("מכייון" to "מכיוון", "סליכה" to "סליחה", "תשובא" to "תשובה")) {
+            assertEquals(right, he.correct(wrong).autoCorrection)
+        }
+    }
+
+    /** As likely a slip of a commoner word as a misspelling (#1236): no line says what they are, so the word before tells. */
+    @Test
+    fun `a misspelling that may also be a slip of another word is judged by the word before`() {
+        for ((typed, previous, right) in listOf(
+            Triple("eigth", "have", "eight"), Triple("sence", "ever", "since"), Triple("ommit", "to", "commit"),
+            Triple("wnat", "i", "want"), Triple("wnat", "know", "what"), Triple("theif", "a", "thief"), Triple("theif", "of", "their"),
+            Triple("committe", "the", "committee"), Triple("committe", "have", "committed"),
+        )) assertEquals("$previous $typed", right, en.correct(typed, previous).autoCorrection)
+        for ((typed, previous, right) in listOf(
+            Triple("здача", "сложная", "задача"), Triple("здать", "долго", "ждать"), Triple("зависить", "это", "зависит"),
+            Triple("ребенак", "для", "ребёнка"), Triple("желудак", "болит", "желудок"), Triple("смотреш", "я", "смотрел"),
+            Triple("ороль", "мой", "король"), Triple("ороль", "главную", "роль"), Triple("менно", "вот", "именно"),
+            Triple("родилс", "он", "родился"), Triple("родилс", "она", "родила"), Triple("хочетс", "мне", "хочется"), Triple("хочетс", "он", "хочет с"),
+        )) assertEquals("$previous $typed", right, ru.correct(typed, previous).autoCorrection)
+        assertNull("the name", ru.correct("Менно", "сказал", ownCapital = true).autoCorrection)
+        for (w in listOf("committe", "родилс", "хочетс", "ороль", "менно")) assertFalse(w, en.isKnown(w) || ru.isKnown(w))
+    }
+
+    /** Where a slip of another common word is as likely (#1236), the line names the words before that ask for the right form. */
+    @Test
+    fun `a misspelling with another likely reading is put right where the word before asks for it`() {
+        for ((typed, previous, right) in listOf(
+            Triple("choise", "no", "choice"), Triple("choise", "to", "choose"), Triple("peice", "a", "piece"), Triple("peice", "the", "price"),
+            Triple("colleage", "my", "colleague"), Triple("colleage", "to", "college"), Triple("neice", "my", "niece"), Triple("neice", "of", "nice"),
+            Triple("ninty", "hundred", "ninety"), Triple("ninty", "the", "ninth"), Triple("nineth", "the", "ninth"), Triple("nineth", "is", "ninety"),
+            Triple("sieze", "to", "seize"), Triple("sieze", "the", "size"), Triple("anual", "an", "annual"), Triple("anual", "a", "manual"),
+            Triple("humerous", "very", "humorous"), Triple("humerous", "the", "numerous"), Triple("conquerer", "the", "conqueror"),
+            Triple("conquerer", "is", "conquered"), Triple("succeded", "he", "succeeded"), Triple("succeded", "to", "succeed"),
+            Triple("sinse", BigramModel.START, "since"), Triple("sinse", "ever", "since"), Triple("sinse", "make", "sense"), Triple("sinse", "no", "sense"),
+            Triple("sinse", "common", "sense"), Triple("delivey", "the", "delivery"), Triple("delivey", "to", "deliver"),
+            Triple("whitch", BigramModel.START, "which"), Triple("whitch", "in", "which"), Triple("whitch", "wicked", "witch"),
+        )) assertEquals("$previous $typed", right, en.correct(typed, previous).autoCorrection)
+        for ((typed, previous, right) in listOf(
+            Triple("колеги", "мои", "коллеги"), Triple("колеги", "на", "колени"), Triple("заниматся", "буду", "заниматься"), Triple("заниматся", "он", "занимается"),
+            Triple("старатся", "надо", "стараться"), Triple("старатся", "он", "старается"), Triple("ненавидить", "могу", "ненавидеть"),
+            Triple("ненавидить", "он", "ненавидит"), Triple("борятся", "они", "борются"), Triple("борятся", "не", "боятся"),
+            Triple("балон", "газовый", "баллон"), Triple("балон", "на", "балкон"), Triple("компромиса", "без", "компромисса"), Triple("вернутс", "они", "вернутся"),
+            Triple("страно", BigramModel.START, "странно"), Triple("страно", "это", "странно"), Triple("страно", "мне", "страшно"), Triple("страно", "не", "страшно"),
+            Triple("видить", "хочу", "видеть"), Triple("видить", "тебя", "видеть"), Triple("видить", "он", "видит"),
+            Triple("котороя", "женщина", "которая"), Triple("котороя", "письмо", "которое"),
+        )) assertEquals("$previous $typed", right, ru.correct(typed, previous).autoCorrection)
+        assertEquals("the witch is offered first", "witch", en.correct("whitch", "the").suggestions.first().text)
+        for (previous in listOf(BigramModel.START, "и")) assertNull("the name after $previous", ru.correct("Балон", previous, ownCapital = true).autoCorrection)
+        for (w in listOf("choise", "conquerer", "succeded", "delivey")) assertFalse(w, en.isKnown(w))
+        for (w in listOf("скорбить", "ненавидить", "борятся", "балон", "вернутс", "страно", "видить", "котороя")) assertFalse(w, ru.isKnown(w))
+    }
+
     /** A misspelling typed with a neighbouring key on top reaches the table's right form (#404). */
     @Test
     fun `a misspelling with a slip on top becomes its right form`() {
@@ -766,6 +848,8 @@ class MisspellingsTest {
         val NEVER_WRITTEN_WITH_ENDING = setOf(
             "כלכך", "מגוכך", "כלמיני", "מהשלומך", "מהשלומכם", "בעמת", "כושבת", "כושבים", "באזרת", "לכחת", "לוכחת", "לפאמים", "כודם", "מטוקה",
             "אמיטית", "מוכדם", "ברסינות", "מטחת", "מעתיים", "שוקולת", "להטחתן", "להשטנות",
+            // #1236: the verb "הבנתי" takes no "ים".
+            "בנתיים",
         )
 
         /**
@@ -784,7 +868,7 @@ class MisspellingsTest {
     @Test
     fun `garbled words are no known words and real words like them stay`() {
         val garbled = TestData.misspellings("ru").noWords
-        assertTrue("${garbled.size}", garbled.size in 900..1000)
+        assertTrue("${garbled.size}", garbled.size in 900..1100)
         assertTrue(garbled.containsAll(listOf("анкэье", "хбюмнбмю", "йюй", "ёмили")))
         assertEquals(emptyList<String>(), garbled.filter { ru.isKnown(it) })
         for (word in listOf("декс", "кхан", "люлю", "мерс", "вепр")) assertTrue(word, ru.isKnown(word))
