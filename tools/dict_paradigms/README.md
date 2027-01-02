@@ -25,7 +25,7 @@ python -m venv .venv
 - `--min-est N` changes the least expected count of an added form (default `MIN_EST`).
 - `--fill-min N` changes the least uses of a lexeme whose paradigm is filled (default `FILL_MIN_USES`).
 
-The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `drop/<lang>.txt`, `yo/<lang>.txt`, `adjectives/<lang>.txt`, `letter_pairs/<lang>.txt`, `as_typed/<lang>.txt`,
+The result depends only on the dictionary file, `seeds/<lang>.txt`, `exclude/<lang>.txt`, `drop/<lang>.txt`, `seen/<lang>.txt`, `yo/<lang>.txt`, `adjectives/<lang>.txt`, `letter_pairs/<lang>.txt`, `as_typed/<lang>.txt`,
 `misspell/<lang>.txt`, `spelling/<lang>.txt`, the pinned packages and the second dictionary pinned by
 its hash, so a run gives the same file every time. Run it again on its own output and it
 makes the same file: the lines after the `#generated` line are the generated ones, dropped and made
@@ -127,6 +127,11 @@ After a change, run the evals (`CorrectorEvalTest`, `ContextEvalTest`, `TypingSi
   `RussianRuleWordsTest` checks all three over the generated list.
   Of the forms older than that rule, only one that is no word or that #1213 names ("ане", "выбудете", "ненужны",
   "ненужна", "ненужен") is left out for its missed space; every real word stays (`RussianRuleWordsTest`).
+- `seen/<lang>.txt`: single forms, each with its uses ("form<TAB>uses"), of words the list has (#1263): the word is seen 200
+  times or more over its forms in the full FrequencyWords 2018 list, the form 3 times or more, and no other step adds it.
+  Nine in ten are participles ("владеющая"), which the filling of paradigms leaves out. Each is in both dictionaries and
+  not archaic, colloquial, a variant spelling or rude. Added as it is, in "ё" and "е"; the sweep's rules above hold here too,
+  and a form is out as well when its loss is 0.2 of its own uses or more ("постое" for "простое").
 - Real words one spelling slip from a word of the list (#848): a form of 10 letters or more that the
   list lacks and that becomes a word of the list with one letter written for another, as
   `assets/spelling/<lang>.txt` has it, before its last 4 letters ("митрополия" and "метрополия").

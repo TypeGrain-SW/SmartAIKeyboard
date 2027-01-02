@@ -10,8 +10,8 @@ import org.junit.Test
  * One spelling slip in a long Russian word goes in also when the word is past the common words
  * (#803): "арестократия" (е for и, ten letters and more, [LanguageRules.rareSpellingSlipLength]) became
  * nothing, as its word is not among the [Corrector.COMMON_WORDS]. A slip in the last letters stays as
- * before: there the typed word is often another form the dictionary lacks ("родившейся", not
- * "родившийся"). English keeps the rule off.
+ * before: there the typed word is often another form the dictionary lacks ("встретившейся", not
+ * "встретившийся"). English keeps the rule off.
  */
 class LongWordSpellingSlipTest {
     private val ru = TestData.corrector("ru", withAbbreviations = true, withNames = true)
@@ -29,8 +29,12 @@ class LongWordSpellingSlipTest {
 
     @Test
     fun `a slip in the last letters of a long word stays as typed`() {
+        val form = "встретившейся"
+        assertFalse("the dictionary knows it now: take another form it lacks", ru.isKnown(form))
+        val anyLetter = TestData.corrector("ru", Corrector.Config(spellingSlipRareEnding = 0), withAbbreviations = true, withNames = true)
         for (previous in contexts + "марины") {
-            assertEquals("$previous", before.correct("родившейся", previous).autoCorrection, ru.correct("родившейся", previous).autoCorrection)
+            assertEquals("$previous", before.correct(form, previous).autoCorrection, ru.correct(form, previous).autoCorrection)
+            assertEquals("$previous, without the rule", "встретившийся", anyLetter.correct(form, previous).autoCorrection)
         }
     }
 

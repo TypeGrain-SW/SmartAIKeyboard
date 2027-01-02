@@ -667,11 +667,14 @@ class DynamicKeyboardView(
     var enterAction: Int = EditorInfo.IME_ACTION_UNSPECIFIED
     private fun isShiftActive(): Boolean = shiftMode != ShiftMode.OFF
 
+    /** The language's two-letter code ("En"), for a space bar too narrow for its name (#1267). Set before [langLabel]. */
+    var langCode: String? = null
+
     /** Метка языка — теперь отображается в кастомном SpaceBarView */
     var langLabel: String = "En"
         set(value) {
             field = value
-            spaceBar?.setLanguageName(value)
+            spaceBar?.setLanguageName(value, langCode)
             specialTextButtons[SpecialKey.SPACE]?.text = value // на случай, если SpaceBarView ещё не создан
         }
 
@@ -1729,7 +1732,7 @@ class DynamicKeyboardView(
     private fun addSpaceBar(parent: LinearLayout, weight: Float, leftM: Int, rightM: Int) {
         spaceBar = null
         spaceBar = SpaceBarView(context).also {
-            it.setLanguageName(langLabel)
+            it.setLanguageName(langLabel, langCode)
             // The letter colors, or a skin's own for the space bar (#494).
             val space = style.theme.paletteFor(KeyRole.SPACE, style.theme.letter)
             it.applyKeycap(
@@ -1738,6 +1741,7 @@ class DynamicKeyboardView(
                 style.hintLegend(space, style.theme.hintFor(space)),
                 legendPx(SPACE_LEGEND_SP),
                 hintPx(SPACE_LEGEND_SP * SpaceBarView.ARROW_SCALE),
+                normalPx = legendPx(SPACE_LEGEND_SP) * LegendFit.labelFloor(systemFontScale),
             )
             // A skin's own glow or shadow (#478) on the language name too, as on the page keys' labels (#598).
             style.effects.legendGlow?.let { g -> it.setLegendGlow(g.radiusDp * density, g.dyDp * density, g.color) }
@@ -3490,7 +3494,7 @@ class DynamicKeyboardView(
         }
         if (fits) fitLegends()
         specialIconButtons[SpecialKey.SHIFT]?.let { applyShiftVisual(it) }
-        spaceBar?.setLanguageName(langLabel)
+        spaceBar?.setLanguageName(langLabel, langCode)
     }
 
     /** Sets [shown] only when it is another text: laying a label out again for the same one costs time at each Shift (#1120). */

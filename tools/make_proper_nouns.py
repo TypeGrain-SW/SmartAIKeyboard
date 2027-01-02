@@ -718,7 +718,9 @@ HAND_CHARACTERS = {
 }
 # Words written with capitals of their own that the logs showed (#661), with every case form by hand.
 HAND_WRITTEN = {
-    'ru': ['ЦАХАЛ', 'ЦАХАЛа', 'ЦАХАЛу', 'ЦАХАЛом', 'ЦАХАЛе'],  # Israel's army (a log of 2026-12-28)
+    'ru': [['ЦАХАЛ', 'ЦАХАЛа', 'ЦАХАЛу', 'ЦАХАЛом', 'ЦАХАЛе'],  # Israel's army (a log of 2026-12-28)
+           # A surname OpenCorpora lacks, in the word list in small letters (#1263, a log of 2027-01-02).
+           ['Мандела', 'Манделы', 'Манделе', 'Манделу', 'Манделой']],
 }
 # Words of the snapshot's characters and organisations checked by hand that are no name to put in.
 PEOPLE_DENY = {
@@ -2373,13 +2375,13 @@ def known_people(lang, folder, rank, entries, capital, lower, counts, spelling, 
             proof[word] = '%s; also %s' % (numbers, reading) if reading else \
                 source + ', ' + numbers if source.startswith('hand list') else \
                 'OpenCorpora: no reading but a name; Wikidata: %s, %s' % (source, numbers)
-    for written in HAND_WRITTEN.get(lang, ()):
+    for written, lemma in ((w, forms[0]) for forms in HAND_WRITTEN.get(lang, ()) for w in forms):
         key = written.lower()
         listed[key] = (written, '')
         if key not in rank:
             added.add(key)
         proof[key] = 'hand list HAND_WRITTEN'
-        table.append((written, capital[key], lower[key], '-', '-', 'sure', 'name, by hand', HAND_WRITTEN[lang][0]))
+        table.append((written, capital[key], lower[key], '-', '-', 'sure', 'name, by hand', lemma))
     return listed, added, proof, table
 
 

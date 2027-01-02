@@ -97,6 +97,109 @@ class SplitByNextWordTest {
         }
     }
 
+    /** Czech as its pack counts it: [pairs] are the word pairs, the list of them cut at their least count. */
+    private fun small(words: String, pairs: String, layout: String = "en"): Corrector {
+        val list = Lexicon.load(words.trimIndent().replace(' ', '\t').reader().buffered())
+        val model = BigramModel.load(pairs.trim().lines().joinToString("\n") { it.trim().substringBeforeLast(' ') + "\t" + it.substringAfterLast(' ') }
+            .reader().buffered(), list)
+        return Languages.buildCorrector(LanguageRules.DEFAULT, list, TestData.letterRows(layout), true, bigrams = model)
+    }
+
+    /** Counts of the Czech pack; "ostatní" stands for all the other words. */
+    private val czechWords = """
+        ostatní 912000000
+        tom 24226634
+        v 18778982
+        a 15959477
+        už 3064857
+        viděl 620980
+        toma 8311
+    """
+
+    private val czechPairs = """
+        <s> ostatní 8479181
+        <s> tom 620131
+        tom ostatní 810423
+        tom a 13499
+        a ostatní 2094930
+        a v 95557
+        a už 1559
+        viděl ostatní 15479
+        viděl tom 120
+        toma ostatní 117
+        toma a 34
+    """
+
+    @Test
+    fun `a rare listed word that is two very common ones stays where the pairs were cut (#1081)`() {
+        // The pack's list of pairs ends at 25: "viděl toma" and "toma už" may have been seen 24 times and not be in it.
+        val cs = small(czechWords, "$czechPairs    v ostatní 25")
+        for (context in listOf(BigramModel.START, "viděl")) for (next in listOf("už", "v")) {
+            val split = cs.splitBack("toma", context, next, keyboardCapital = true)!!
+            assertEquals("tom a", split.split)
+            assertFalse("$context toma $next: ${split.lead}", split.made)
+        }
+        assertNull(made(cs, "Toma", BigramModel.START, "už"))
+        // As it is finished it stays, and the two words are in the strip.
+        for ((typed, context) in listOf("Toma" to BigramModel.START, "toma" to "viděl")) {
+            val result = cs.correct(typed, context, autoCapital = typed == "Toma")
+            assertNull(result.autoCorrection)
+            assertTrue("${result.suggestions}", result.suggestions.any { it.text.equals("tom a", ignoreCase = true) })
+        }
+    }
+
+    @Test
+    fun `the same in cyrillic letters (#1081)`() {
+        // Counts of the Serbian pack, its pairs cut at 11.
+        val sr = small("""
+            остало 937000000
+            је 49221447
+            то 10587631
+            рекао 1424686
+            му 1124401
+            кажи 113573
+            тому 5444
+        """, """
+            <s> остало 4852024
+            <s> то 64999
+            то остало 217119
+            то му 385
+            му остало 26460
+            му је 24645
+            му рекао 225
+            кажи остало 1516
+            кажи му 216
+            тому остало 26
+            је остало 11
+        """, "ru")
+        for (next in listOf("је", "рекао")) for (context in listOf(BigramModel.START, "кажи")) {
+            assertNull("$context $next", made(sr, "тому", context, next))
+        }
+    }
+
+    @Test
+    fun `where the list has every pair seen, the same word is still split (#1081)`() {
+        // One pair was seen once, so nothing was cut: "toma už" was never seen at all.
+        val cs = small(czechWords, "$czechPairs    v ostatní 1")
+        assertEquals("tom a", made(cs, "toma", BigramModel.START, "už"))
+        assertEquals("tom a", made(cs, "toma", BigramModel.START, "v"))
+    }
+
+    @Test
+    fun `the pairs of the app's own lists count as not cut (#1081)`() {
+        for (lang in listOf("en", "ru", "he")) assertFalse(
+            "$lang: no pair of the list has the count 1 any more, so a pair it lacks now counts as perhaps seen (BigramModel.isCut). " +
+                "Fewer listed words are then split by the next word, and more splits are offered: run ContextEvalTest and look at " +
+                "the glued pairs split back before you take the new list, or keep the pairs with the count 1.",
+            TestData.bigrams(lang).isCut,
+        )
+    }
+
+    @Test
+    fun `a far rarer word is still split where the pairs were cut (#1081)`() {
+        val cs = small(czechWords.trimIndent() + "\ntomv 90", "$czechPairs    tom v 9000\n        v už 9000\n        v ostatní 25")
+        assertEquals("tom v", made(cs, "tomv", BigramModel.START, "už"))
+    }
     @Test
     fun `a word the user kept is never split`() {
         val c = TestData.corrector("ru")

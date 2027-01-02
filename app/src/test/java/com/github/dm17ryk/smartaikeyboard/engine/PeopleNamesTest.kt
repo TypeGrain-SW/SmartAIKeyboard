@@ -27,6 +27,8 @@ class PeopleNamesTest {
     fun `the names of the logs are known in every case form`() {
         assertCapitals(ru, "о", "Гермиона", "Гермионы", "Гермионе", "Гермиону", "Гермионой", "Хагрид", "Хагриду", "Уизли", "Визли")
         assertCapitals(ru, "в", "ЦАХАЛ", "ЦАХАЛа", "ЦАХАЛу", "ЦАХАЛом", "ЦАХАЛе")
+        assertCapitals(ru, "эффект", "Мандела", "Манделы", "Манделе", "Манделу", "Манделой")
+        assertEquals("Манделы", ru.correct("мандкллы", "эффект").autoCorrection)
         // Typed right, with a capital: nothing changes them.
         for (name in listOf("Гермионе", "Хагрид", "Визли", "ЦАХАЛе", "Лукашенко")) {
             assertNull(name, ru.correct(name, BigramModel.START).autoCorrection)
