@@ -348,24 +348,24 @@ class DictationServiceTest {
         fun typeAgain(restarts: Boolean, says: Boolean): String {
             open(TEXT, id = if (says) 5 else 6)
             (field("session") as AutocorrectSession).fieldOf(null) // another app: nothing of the round before holds
-            type("teh x")
-            assertEquals("the x", text().lowercase())
+            type("we teh x") // a field left empty is a sent message, and that ends it by itself
+            assertEquals("we the x", text().lowercase())
             repeat(5) { delete() }
-            assertEquals("", text())
+            assertEquals("we ", text().lowercase())
             if (restarts) open(TEXT, id = if (says) 5 else 6, restarting = true)
             if (says) {
                 listen()
                 say("go")
                 voice().cancel()
                 repeat(2) { delete() } // the same place again
-                assertEquals("", text())
+                assertEquals("we ", text().lowercase())
             }
             type("teh ")
             return text().lowercase()
         }
         for (restarts in listOf(false, true)) {
-            assertEquals("said, restarted: $restarts", "the ", typeAgain(restarts, says = true))
-            assertEquals("not said, restarted: $restarts", "teh ", typeAgain(restarts, says = false))
+            assertEquals("said, restarted: $restarts", "we the ", typeAgain(restarts, says = true))
+            assertEquals("not said, restarted: $restarts", "we teh ", typeAgain(restarts, says = false))
         }
     }
 
