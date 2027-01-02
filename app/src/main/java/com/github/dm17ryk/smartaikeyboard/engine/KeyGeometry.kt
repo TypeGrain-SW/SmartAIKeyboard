@@ -3,6 +3,7 @@ package com.github.dm17ryk.smartaikeyboard.engine
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Where a tablet draws the space bar (#1124), from [spaceStart] to [spaceEnd] in shares of the keyboard's width.
@@ -47,6 +48,7 @@ class KeyGeometry(
     private val spaceLeft: Double
     private val spaceRight: Double
     private val spaceY: Double
+    private val rowCount: Int
 
     init {
         val rows = letterRows.map { row -> row.mapNotNull { it.singleOrNull()?.lowercaseChar() } }
@@ -67,6 +69,7 @@ class KeyGeometry(
             row.forEachIndexed { i, ch -> map[ch] = Pos((left + (i + 0.5) * keyWidth) * this.keyWidth, r * rowHeight) }
         }
         positions = map
+        rowCount = rows.size
         spaceLeft = widest * (tablet?.spaceStart ?: SPACE_START) * keyWidth
         spaceRight = widest * (tablet?.spaceEnd ?: SPACE_END) * keyWidth
         spaceY = rows.size * rowHeight + SPACE_ROW_EXTRA
@@ -74,9 +77,12 @@ class KeyGeometry(
 
     fun contains(ch: Char): Boolean = positions.containsKey(ch)
 
-    /** Unique lower-case letters in character order, so ties on the shipped layouts break as before. */
+    /**
+     * Unique lower-case letters in character order, so ties on the shipped layouts break as before.
+     * Measured as [neighbourSpaceDistance] has them: the row gap takes no letter away from the space bar (#1248).
+     */
     internal fun lettersNearSpace(maxDistance: Double): List<Char> =
-        positions.mapNotNull { (ch, pos) -> ch.takeIf { it.isLetter() && spaceDistance(pos) <= maxDistance } }.sorted()
+        positions.mapNotNull { (ch, pos) -> ch.takeIf { it.isLetter() && neighbourSpaceDistance(pos) <= maxDistance } }.sorted()
 
     /** Distance between two key centres in key widths; null when either key is not on the layout. */
     fun distance(a: Char, b: Char): Double? {
@@ -97,9 +103,14 @@ class KeyGeometry(
     }
 
     /** [spaceDistance] with the rows as far apart as usual, as [neighbourDistance] has them (#788). */
-    fun neighbourSpaceDistance(ch: Char): Double? = positions[ch]?.let {
-        spaceDistance(Pos(it.x, spaceY - SPACE_ROW_EXTRA - (spaceY - SPACE_ROW_EXTRA - it.y) / rowHeight * ROW_HEIGHT))
-    }
+    fun neighbourSpaceDistance(ch: Char): Double? = positions[ch]?.let(::neighbourSpaceDistance)
+
+    /**
+     * The key's row and the space bar's are counted again at the usual height, not scaled, so that every gap
+     * gives the very number the usual gap does (#1248).
+     */
+    private fun neighbourSpaceDistance(p: Pos): Double =
+        spaceDistance(p.x, (p.y / rowHeight).roundToInt() * ROW_HEIGHT, rowCount * ROW_HEIGHT + SPACE_ROW_EXTRA)
 
     /** Centre of the key of [ch] (x, y) in key widths; null when the key is not on the layout. */
     fun center(ch: Char): Pair<Double, Double>? = positions[ch]?.let { it.x to it.y }
@@ -107,9 +118,11 @@ class KeyGeometry(
     /** Distance from a letter key centre to the nearest point of the space bar. */
     fun spaceDistance(ch: Char): Double? = positions[ch]?.let(::spaceDistance)
 
-    private fun spaceDistance(p: Pos): Double {
-        val nearestX = min(max(p.x, spaceLeft), spaceRight)
-        return hypot(p.x - nearestX, p.y - spaceY)
+    private fun spaceDistance(p: Pos): Double = spaceDistance(p.x, p.y, spaceY)
+
+    private fun spaceDistance(x: Double, y: Double, barY: Double): Double {
+        val nearestX = min(max(x, spaceLeft), spaceRight)
+        return hypot(x - nearestX, y - barY)
     }
 
     companion object {

@@ -39,8 +39,9 @@ class LargeFontDialogTest {
     private fun problems(dialog: AlertDialog): List<String> {
         val found = mutableListOf<String>()
         val density = dialog.context.resources.displayMetrics.density
-        val title = dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)!!
-        whole(title)?.let { found += "title $it" }
+        // A dialog with only a text has no title to cut.
+        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.takeIf { it.isShown }
+            ?.let { title -> whole(title)?.let { found += "title $it" } }
         val buttons = DialogWords.BUTTONS.mapNotNull { dialog.getButton(it) as Button? }.filter { it.isShown }
         buttons.forEach { button ->
             whole(button)?.let { found += "button $it" }
@@ -52,7 +53,8 @@ class LargeFontDialogTest {
         val bar = first.parent as ViewGroup
         val panel = bar.parent as View
         if (panel.height < bar.height) found += "an answer is out of view: ${panel.height / density} of ${bar.height / density} dp"
-        if (first.top < 8 * density) found += "no space above the first button"
+        // The library's own 14 dp and the 8 dp of LargeFontDialog.
+        if (first.top < 22 * density - 1) found += "no space above the first button: ${first.top / density} dp"
         assertTrue("the window fits the screen", dialog.window!!.decorView.height <= 640 * density)
         return found
     }

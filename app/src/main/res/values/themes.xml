@@ -8,9 +8,13 @@
     </style>
 
     <!-- Every dialog of the app's pages (#1226): Material's own, with a layout of ours, so that titles and
-         buttons wrap at a large font. See layout/dialog_typegrain. -->
+         buttons wrap at a large font. See layout/dialog_typegrain.
+         The window gets smaller when the keyboard opens (#1239). Without saying so Android looks for a
+         scrolling view with scroll bars, finds none in the library's dialog, and only moves the window up:
+         the keyboard then covers the answers. -->
     <style name="ThemeOverlay.Typegrain.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
         <item name="alertDialogStyle">@style/MaterialAlertDialog.Typegrain</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
 
     <style name="MaterialAlertDialog.Typegrain" parent="MaterialAlertDialog.Material3">

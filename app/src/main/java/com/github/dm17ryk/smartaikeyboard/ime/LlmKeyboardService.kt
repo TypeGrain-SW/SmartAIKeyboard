@@ -676,6 +676,7 @@ class LlmKeyboardService : InputMethodService() {
         correctors.onLoadedAhead = { lang, loaded -> learner.onLoaded(lang, loaded) }
         session = AutocorrectSession(EditorTarget()) { currentCorrector() }
         session.clock = SystemClock::uptimeMillis
+        session.typedAgainClock = SystemClock::elapsedRealtime
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
         // The language of each word, for the words before it and those typed on the wrong page (#978).
@@ -1747,7 +1748,7 @@ class LlmKeyboardService : InputMethodService() {
         cursorWord = null
         editedSinceReport = false
         pickedCursor = -1
-        session.reset()
+        if (restarting) session.restarted() else session.reset()
         startLearnerField(attribute, restarting)
         lateCheckDue = false // the words it was for belong to the field before
         slideStart = null
@@ -1785,6 +1786,7 @@ class LlmKeyboardService : InputMethodService() {
         val key = FieldKey.of(info)
         val sameField = restarting && key != null && key == fieldKey
         fieldKey = key
+        session.fieldOf(info?.packageName)
         if (sameField) return
         DebugLog.fieldStarted() // an address half typed in the last field does not go on here; a restart of the same field keeps it (#662)
         learner.finish(fieldText)
@@ -1892,6 +1894,8 @@ class LlmKeyboardService : InputMethodService() {
         // incognito is never learned after the switch is turned off (a second call finds no word).
         session.reset()
         applyLearning(currentInputEditorInfo)
+        // The field goes on and learns again: what was undone while it did not holds no longer (#1230).
+        if (!typingPrefs.incognito) learner.forgetRejected()
         voiceIfUsed?.privacyChanged()
         if (typingPrefs.incognito) artPanel?.stopRemembering()
         toolbar?.setSwitchedOn(switchedOnTools())
@@ -2520,6 +2524,8 @@ class LlmKeyboardService : InputMethodService() {
         if (newSelStart == 0 && newSelEnd == 0 && session.hasLeftWord && (emptied || fieldEmpty())) session.forgetLeftWord()
         // Not where the user deleted it all: what they type again is meant (#1191).
         if (newSelStart == 0 && newSelEnd == 0 && session.remembersPrefixes && (emptied || movedByOthers && fieldEmpty())) session.forgetPrefixes()
+        // The app emptied the field (its Send): a correction being deleted there is not typed again in the next message (#1230).
+        if (newSelStart == 0 && newSelEnd == 0 && session.carriesOver && (emptied || movedByOthers && fieldEmpty())) session.fieldEmptied()
         if (stepEnds) readOwed = true
         // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
         if (report == ExpectedField.Report.LATE) return
