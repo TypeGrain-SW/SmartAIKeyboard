@@ -180,10 +180,10 @@ class ToolbarView(context: Context) : LinearLayout(context) {
          * finger that is down. While voice typing is open the microphone stays, whatever was written: the second tap on
          * it closes the panel, and must not take back what was said.
          */
-        fun chooseFace() {
+        fun chooseFace(stays: Boolean = showsMic) {
             removeCallbacks(settle)
             val nothingToUndo = !canUndo && !canRedo
-            val wants = onVoice != null && (nothingToUndo || showsMic && active == Tool.VOICE)
+            val wants = onVoice != null && (nothingToUndo || stays && active == Tool.VOICE)
             if (wants == showsMic || touchedMic != null) return
             val wait = if (wants && undoneAt != NEVER) undoneAt + MIC_AFTER_UNDO_MS - SystemClock.uptimeMillis() else 0L
             if (wait > 0) {
@@ -428,6 +428,18 @@ class ToolbarView(context: Context) : LinearLayout(context) {
         pinButtons.clear()
         for (tool in tools) pinButtons[tool] = button(tool.icon, tool.description(context)) { onTool(tool) }
         relayout()
+    }
+
+    /** Whether the microphone stands in Undo's place now (#1281). */
+    val showsMic: Boolean get() = undo.showsMic
+
+    /**
+     * This bar took the place of one whose microphone closes the voice panel that is open still, as when the phone's
+     * theme changes during a dictation: the microphone stays, as it would have there.
+     */
+    fun keepMic() {
+        undo.chooseFace(stays = true)
+        refresh()
     }
 
     /** Highlights the pinned [tool] whose panel is open (or none), and the grid and More while the tools panel is open. */

@@ -2835,6 +2835,7 @@ class LlmKeyboardService : InputMethodService() {
         strip = s
         pinnedTools = savedPins()
         // The strip sits in the toolbar's row, next to its grid button, while a word is typed (#160).
+        val micStays = voiceOpen && toolbar?.showsMic == true
         toolbar = ToolbarView(this).also { t ->
             t.onTools = { if (toolsOpen) closeTools() else openTools() }
             t.onTool = { tool -> useTool(tool) }
@@ -2919,7 +2920,10 @@ class LlmKeyboardService : InputMethodService() {
         layoutModes.attach(view as LinearLayout, view.findViewById(R.id.keyboard_body), dyn.style.theme)
         renderCurrentLayout(container)
         showSuggestions(session.currentWord)
-        if (keepVoice) showVoicePanelAgain(container)
+        if (keepVoice) {
+            showVoicePanelAgain(container)
+            if (micStays) toolbar?.keepMic()
+        }
 
         // ВАЖНО: отступ по нижним inset’ам даём ИМЕННО контейнеру клавиш,
         // и не «съедаем» inset’ы (возвращаем их), чтобы система не рисовала поверх «полосу».

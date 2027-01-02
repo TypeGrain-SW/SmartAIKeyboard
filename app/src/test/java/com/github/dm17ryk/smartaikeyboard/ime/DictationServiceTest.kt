@@ -48,6 +48,7 @@ import com.github.dm17ryk.smartaikeyboard.voice.own.Hints
 import com.github.dm17ryk.smartaikeyboard.voice.own.OwnVoice
 import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModel
 import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels
+import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -443,6 +444,36 @@ class DictationServiceTest {
         assertEquals(said, field.text.toString())
         assertEquals(app.getString(R.string.toolbar_undo_desc), button.contentDescription)
     }
+
+    /** The phone's theme changes during that dictation: the microphone is still the one that closes the panel (#1281). */
+    @Test
+    fun `in a new input view the microphone above the keys stays, and a tap keeps what was said`() {
+        pause(1000)
+        bar().undoButton.performClick()
+        speech.questions.last()(SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US"))))
+        phone.listener.onReady()
+        idle()
+        say("One two.")
+        val said = field.text.toString()
+        val old = bar()
+        val info = service.currentInputEditorInfo
+        service.onStartInput(info, true)
+        service.setInputView(service.onCreateInputView())
+        service.onStartInputView(info, false)
+        idle()
+        assertTrue("a new bar", bar() !== old)
+        assertTrue("the panel", panel() != null)
+        assertEquals(app.getString(R.string.tool_voice), bar().undoButton.contentDescription)
+        pause(1000)
+        bar().undoButton.performClick()
+        pause(1000)
+        assertTrue("no panel", panel() == null)
+        assertEquals(said, field.text.toString())
+        assertEquals(app.getString(R.string.toolbar_undo_desc), bar().undoButton.contentDescription)
+    }
+
+    /** The bar of the input view shown now. */
+    private fun bar() = service.javaClass.getDeclaredField("toolbar").apply { isAccessible = true }.get(service) as ToolbarView
 
     private fun views(root: View?): List<View> = root?.let { descendants(it).toList() }.orEmpty()
 
