@@ -12,6 +12,9 @@ internal interface LongIntTable {
 
     /** Every entry, in the order of the table's slots. */
     fun forEach(action: (Long, Int) -> Unit)
+
+    /** The least value above 0, 0 when there is none; no key is read or boxed, and the walk ends at the first 1. */
+    fun leastValue(): Int
 }
 
 /** Minimal open-addressing Long -> Int map (no boxing). Missing keys read as 0. */
@@ -47,6 +50,15 @@ internal class LongIntMap(initialCapacity: Int = 1 shl 12) : LongIntTable {
 
     override fun forEach(action: (Long, Int) -> Unit) {
         for (i in keys.indices) if (used[i]) action(keys[i], values[i])
+    }
+
+    override fun leastValue(): Int {
+        var least = Int.MAX_VALUE
+        for (i in values.indices) if (used[i]) {
+            if (values[i] in 1 until least) least = values[i]
+            if (least == 1) break
+        }
+        return if (least == Int.MAX_VALUE) 0 else least
     }
 
     /** Slot [i]: whether it holds an entry, its key and its value (what the compiled file copies). */

@@ -89,6 +89,27 @@ class BigramModel private constructor(
     /** [Endings.logRatio] of [word] (lower case, perhaps no dictionary word) after [contextId]. */
     fun endingLogRatio(contextId: Int, word: String): Double = endings.logRatio(contextId, word)
 
+    /**
+     * The least count a pair has in the data (#1081): 1 in the app's own lists, but 5 to 57 in the language packs, which are
+     * cut to their most frequent pairs. The counts are gone through once, up to the first 1; a corrector asks for it while it
+     * is built, so that no typed word waits for it.
+     */
+    private val leastKept: Int by lazy { pairs.map.leastValue() }
+
+    /** Whether the data was cut to its more frequent pairs ([leastKept]): a pair it lacks may have been seen. */
+    val isCut: Boolean get() = leastKept > 1
+
+    /**
+     * The most [logProb] may be for a pair the data lacks (#1081): it may have been seen up to once less than the least count
+     * kept ([leastKept]), though never more often than the word is anywhere. The same as [logProb] for a pair the data has,
+     * and for every pair where nothing was cut.
+     */
+    fun logProbAtMost(contextId: Int, id: Int): Double {
+        val seen = logProb(contextId, id)
+        if (!isCut || hasPair(contextId, id)) return seen
+        val cut = ln((leastKept - 1.0) / (pairs.total(contextId) + pairs.types(contextId)))
+        return maxOf(seen, minOf(cut, lexicon.logProb(id)))
+    }
     /** Whether the pair data has the word [id] right after the context [contextId] at least once. */
     fun hasPair(contextId: Int, id: Int): Boolean = pairs.count(contextId, id) > 0
 

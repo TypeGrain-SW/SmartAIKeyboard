@@ -3846,6 +3846,9 @@ class Corrector(
      * passes [Config.splitBackMargin]; null when there is none to weigh: no word pair data, the word
      * is not in the dictionary or is one the user kept, the next word is unknown, or no split has
      * pair evidence. Every language alike: only the dictionary and the word pairs speak.
+     * A listed word is read as likely as the pair data allows (#1081): a language pack keeps only its frequent pairs, so a pair it
+     * lacks with the word may just be a rarer one ([BigramModel.logProbAtMost]). Without that the Czech "toma", 8,311 times in
+     * the list and with 151 pairs kept, was all but impossible before "už", and "tom a" led by 12. The app's own lists are not cut.
      * A word typed with a capital inside a sentence may be a name, listed or not (#1081, #414): the Czech "Toma" is no "Tom a",
      * "Сильверадо" no "Сильвера до". Never [SplitBack.made] then. A listed word in all capitals, or with a capital the keyboard
      * put in ([keyboardCapital]), is a name only where the list of names has it.
@@ -3864,7 +3867,7 @@ class Corrector(
         val listed = lexicon.contains(w)
         if (!listed && (result == null || isKnown(w) || !keptUnknown(w, result))) return null
         val start = context?.let { model.contextId(it) }
-        val whole = if (listed) logProbInContext(start, w)!! + logProbInContext(model.contextId(w), n)!! else result!!.typedScore + logProbOf(n)!!
+        val whole = if (listed) atMostInContext(start, w) + atMostInContext(model.contextId(w), n) else result!!.typedScore + logProbOf(n)!!
         var best: String? = null
         var bestScore = Double.NEGATIVE_INFINITY
         for (i in 1 until w.length) {
@@ -3925,7 +3928,7 @@ class Corrector(
         val model = bigrams ?: return null
         val id = lexicon.rank(typed) ?: return null
         val own = lexicon.logProb(id)
-        if (own >= config.missedSpaceLogProb) return null
+        if (own >= config.missedSpaceLogProb) return offeredSplit(typed, context)
         val bar = ln(exp(own) + exp(config.missedSpaceFloor))
         var best: String? = null
         var bestLead = config.missedSpaceOfferRatio
@@ -3938,13 +3941,34 @@ class Corrector(
             val lead = model.pairShare(idA, idB)!! - bar
             if (lead >= bestLead) { bestLead = lead; best = a + " " + b }
         }
-        val text = best ?: return null
+        val text = best ?: return offeredSplit(typed, context)
         val space = text.indexOf(' ')
         val inContext = splitLogProb(context, text.substring(0, space), text.substring(space + 1)) ?: return null
         val needed = config.missedSpaceRatio + maxOf(0.0, -boldness)
         val first = lexicon.rank(text.substring(0, space))!!
         val made = bestLead >= needed && (context == null || model.hasPair(context, first) && !model.hasPair(context, id))
         return MissedSpace(split(text.substring(0, space), text.substring(space + 1), inContext, config.splitCost), made)
+    }
+
+    /**
+     * The listed word [typed] as two words, offered only (#1081): where the pair data was cut ([BigramModel.isCut]) [splitBack]
+     * leaves many a word as typed that it would split by the pairs kept, so the two words are in the strip where they are
+     * likelier than the word, read as [splitBack] reads it, after the word before.
+     */
+    private fun offeredSplit(typed: String, context: Int?): MissedSpace? {
+        val model = bigrams?.takeIf { pairsCut } ?: return null
+        var best: Suggestion? = null
+        var bestScore = atMostInContext(context, typed)
+        for (i in 1 until typed.length) {
+            val a = typed.substring(0, i)
+            val b = typed.substring(i)
+            val idA = lexicon.rank(a) ?: continue
+            val idB = lexicon.rank(b) ?: continue
+            if (a in wordPrefixes || b in wordPrefixes || !model.hasPair(idA, idB)) continue
+            val reading = split(a, b, splitLogProb(context, a, b) ?: continue, config.splitCost)
+            if (reading.score > bestScore) { bestScore = reading.score; best = reading }
+        }
+        return best?.let { MissedSpace(it, made = false) }
     }
 
     /** A dictionary word read as two ([splitBack]): the two words, their lead over it, and whether that is enough. */
@@ -4276,6 +4300,11 @@ class Corrector(
         return if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
     }
 
+    /** [logProbInContext] of a word [logProbOf] knows, a pair the data may have cut off read as high as it may have been ([BigramModel.logProbAtMost]). */
+    private fun atMostInContext(context: Int?, word: String): Double {
+        val id = lexicon.rank(word)
+        return if (context == null || id == null) logProbInContext(context, word)!! else bigrams!!.logProbAtMost(context, id)
+    }
     /** A token read as its own word: its probability in context if known, else its best reading. */
     private fun scoreInContext(context: Int?, word: String): Double = readingInContext(context, word).score
 
@@ -4413,6 +4442,9 @@ class Corrector(
      * [MIN_SLIP_SPLIT] letters together (#414). Apart from them: here a slip may be only a near key.
      */
     private val oneLetterPairs: GluedPairs? = buildGluedPairs(oneLetter = true)
+
+    /** [BigramModel.isCut], read with the corrector for the same reason (#1081): the first call goes through the pair counts. */
+    private val pairsCut: Boolean = bigrams?.isCut == true
 
     /** The glued pairs as (letters, first word id, second word id), in their order: what a test compares (#644 stage 2). */
     internal fun gluedPairList(): List<Triple<String, Int, Int>> =
