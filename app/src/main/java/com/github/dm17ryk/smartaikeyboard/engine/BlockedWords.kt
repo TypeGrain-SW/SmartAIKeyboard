@@ -76,7 +76,7 @@ class BlockedWords private constructor(
     fun contains(word: String, casing: Casing): Boolean = !isEmpty && inForms(word, casing) { form, words -> key(form) in words }
 
     private inline fun inForms(text: String, casing: Casing, listed: (String, Set<String>) -> Boolean): Boolean {
-        if (casing === Casing.PLAIN) return listed(text, keys)
+        if (!casing.dotted) return listed(text, keys) // [key] knows the codes of the Arabic script (#1291)
         val lower = casing.forPlain(text)
         if (listed(lower, dotted)) return true
         if (saved.isEmpty() || 'ı' !in lower) return false

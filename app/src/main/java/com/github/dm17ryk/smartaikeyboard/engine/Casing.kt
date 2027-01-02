@@ -17,7 +17,7 @@ class Casing private constructor(private val locale: Locale, private val arabic:
     fun lower(word: String): String = word.lowercase(locale).let { arabic?.fold(it) ?: it }
 
     /** Whether i and ı are two letters here. */
-    private val dotted: Boolean get() = locale !== Locale.ROOT
+    val dotted: Boolean get() = locale !== Locale.ROOT
 
     /** [lower] where [plainLower], the same by the plain rules, is at hand: nothing new is made where those are right. */
     fun lower(word: String, plainLower: String): String = if (plain) plainLower else lower(word)
