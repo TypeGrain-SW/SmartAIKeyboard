@@ -178,20 +178,24 @@ class VoiceSessionTest {
         return told
     }
 
+    private class Failure(val name: String, val reason: SpeechError, val happens: () -> Unit)
+
+    /** How an opening can fail, with the reason that is told when somebody may have been speaking. */
+    private val failedOpenings = listOf(
+        Failure("too many requests", SpeechError.BUSY) { phone.listener.onError(10) },
+        Failure("client", SpeechError.SERVICE) { phone.listener.onError(SpeechErrors.CLIENT) },
+        Failure("busy", SpeechError.BUSY) {
+            repeat(VoiceSession.BUSY_TRIES + 1) { phone.listener.onError(SpeechErrors.RECOGNIZER_BUSY); timer.advance(VoiceSession.BUSY_MS) }
+        },
+        Failure("gone twice", SpeechError.SERVICE) { repeat(2) { phone.listener.onError(gone); timer.advance(VoiceSession.REOPEN_MS) } },
+        Failure("no answer", SpeechError.SERVICE) { timer.advance(VoiceSession.READY_MS) },
+    )
+
     @Test
     fun `an opening after silence that fails ends as the silence would have`() {
-        val busy = { repeat(VoiceSession.BUSY_TRIES + 1) { phone.listener.onError(SpeechErrors.RECOGNIZER_BUSY); timer.advance(VoiceSession.BUSY_MS) } }
-        val goneTwice = { repeat(2) { phone.listener.onError(gone); timer.advance(VoiceSession.REOPEN_MS) } }
-        val failures = mapOf(
-            "too many requests" to { phone.listener.onError(10) },
-            "client" to { phone.listener.onError(SpeechErrors.CLIENT) },
-            "busy" to busy,
-            "gone twice" to goneTwice,
-            "no answer" to { timer.advance(VoiceSession.READY_MS) },
-        )
-        for ((name, fail) in failures) for (some in listOf(false, true)) {
-            val end = afterSilence(some, fail).filter { it.startsWith("end") }
-            assertEquals("$name $some", listOf("end ${if (some) null else SpeechError.NOTHING_HEARD}"), end)
+        for (failure in failedOpenings) for (some in listOf(false, true)) {
+            val end = afterSilence(some, failure.happens).filter { it.startsWith("end") }
+            assertEquals("${failure.name} $some", listOf("end ${if (some) null else SpeechError.NOTHING_HEARD}"), end)
         }
     }
 
@@ -211,6 +215,19 @@ class VoiceSessionTest {
                 repeat(2) { phone.listener.onError(gone); timer.advance(VoiceSession.REOPEN_MS); phone.listener.onReady() }
             }
             assertEquals("gone twice $some", listOf("listening", "reopening", "listening", "end SERVICE"), goneTwice)
+        }
+    }
+
+    @Test
+    fun `a service that goes away while it listens after silence and cannot be opened again is told with its reason`() {
+        for (failure in failedOpenings) for (some in listOf(false, true)) {
+            val told = afterSilence(some) {
+                phone.listener.onReady()
+                phone.listener.onError(gone)
+                timer.advance(VoiceSession.REOPEN_MS)
+                failure.happens()
+            }
+            assertEquals("${failure.name} $some", listOf("listening", "reopening", "end ${failure.reason}"), told)
         }
     }
 

@@ -66,6 +66,9 @@ class VoiceSession(
     private var textAt = 0L
     private var quietTries = 0
 
+    /** It is being opened again only because nobody spoke. Once the microphone is open somebody may be speaking. */
+    private var isForSilence = false
+
     /** It was opened again after its service went away, and wrote nothing since. */
     private var reopened = false
     private val soundCheck = SoundCheck()
@@ -205,6 +208,7 @@ class VoiceSession(
 
     private fun opened() {
         if (state != State.STARTING) return
+        isForSilence = false
         state = if (isLast) State.STOPPING else State.LISTENING
         busyTries = 0
         stopTimer()
@@ -226,9 +230,8 @@ class VoiceSession(
 
     private fun failed(code: Int) {
         val error = SpeechErrors.of(code)
-        val isOpening = state == State.STARTING
         // Still busy with the utterance before, or with the one of the panel opened a moment ago: soon free.
-        if (isOpening && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES) {
+        if (state == State.STARTING && code == SpeechErrors.RECOGNIZER_BUSY && busyTries < BUSY_TRIES) {
             busyTries++
             recognition?.cancel()
             return again(BUSY_MS)
@@ -242,14 +245,13 @@ class VoiceSession(
             // Nothing understood of the words shown, which are kept: as good as an end of the utterance.
             error == SpeechError.NOTHING_HEARD && (some || mayStillSpeak()) -> again(0)
             error == SpeechError.NOTHING_HEARD && segments > 0 -> end(null)
-            // Once the microphone is open somebody may be speaking: then the reason is told.
-            else -> end(if (isOpening) unlessSilent(error) else error)
+            else -> end(unlessSilent(error))
         }
     }
 
-    /** [error], or the end by silence when it was opened again only because nobody spoke. */
+    /** [error], or the end by silence when that is why it was being opened. */
     private fun unlessSilent(error: SpeechError) = when {
-        quietTries == 0 -> error
+        !isForSilence -> error
         segments > 0 -> null
         else -> SpeechError.NOTHING_HEARD
     }
@@ -257,6 +259,7 @@ class VoiceSession(
     private fun written() {
         textAt = timer.now()
         quietTries = 0
+        isForSilence = false
         reopened = false
     }
 
@@ -264,6 +267,7 @@ class VoiceSession(
     private fun mayStillSpeak(): Boolean {
         if (recognition?.waitsInSilence == true || quietTries >= QUIET_TRIES || timer.now() - textAt >= SILENCE_MS) return false
         quietTries++
+        isForSilence = true
         reopened = false
         stopSlowTimer()
         stopSlowTimer = timer.after(SLOW_MS) { if (state == State.STARTING) listener.onReopening() }
