@@ -18,9 +18,10 @@ internal object DictionaryEvalInputs {
     /**
      * Words taken out of the first [TOP_RANKS] since the frozen split was made: "ifyou" and "ifwe" (#931), and "dont", "im",
      * "thats", "whats", "youre", "didnt", "hes", "ive" and "theres" (#921); in Hebrew "לעזעזל", "כלכך" and
-     * "לעזאזאל" (#984); in Russian "ёто" (#1016) and 26 garbled words (#1052). The pool is that much shorter instead of taking in the next words, some of which the frozen split holds.
+     * "לעזאזאל" (#984); in Russian "ёто" (#1016) and 26 garbled words (#1052); and "בנתיים" and
+     * "пасибо", "орошо", "еперь", "онечно", "ейчас", "нравитс" and "кажетс" (#1236). The pool is that much shorter instead of taking in the next words, some of which the frozen split holds.
      */
-    private val TAKEN_OUT = mapOf("en" to 11, "he" to 3, "ru" to 27)
+    private val TAKEN_OUT = mapOf("en" to 11, "he" to 4, "ru" to 34)
 
     const val PREFIX_EVAL_SEED = 504
     /** The PREFIX-EVAL words: ranks [PREFIX_EVAL_FROM] to [PREFIX_EVAL_TO], [PREFIX_EVAL_MIN_LETTERS] letters or more. */
