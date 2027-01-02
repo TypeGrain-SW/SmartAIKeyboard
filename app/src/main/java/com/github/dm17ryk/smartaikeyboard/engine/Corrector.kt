@@ -1253,6 +1253,7 @@ class Corrector(
      */
     fun takeBackUserWord(word: String): Boolean {
         val w = word.lower()
+        if (!mayForget(w)) return false // one the user marked to keep stays
         val removed = userWords.dropBoth(w) or keptWords.dropBoth(w)
         if (removed) {
             typedOften.dropBoth(w)

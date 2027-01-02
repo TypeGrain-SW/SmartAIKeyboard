@@ -3,7 +3,9 @@ package com.github.dm17ryk.smartaikeyboard.ime
 import com.github.dm17ryk.smartaikeyboard.engine.BigramModel
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LearnedCapitals
+import com.github.dm17ryk.smartaikeyboard.engine.LearnedWords
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
+import com.github.dm17ryk.smartaikeyboard.engine.RemovedReason
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import com.github.dm17ryk.smartaikeyboard.engine.TouchPlace
@@ -276,7 +278,6 @@ class CodeTokenLearningTest {
         for (rest in listOf("7 ", "_qrnt ", "@qrnt ", ".qrnt ", "7")) {
             val l = undoThen(rest, readable = true)
             assertFalse(rest, "teh" in l.corrector.learnedWords())
-            assertTrue("not deleted by the user: it can be learned again", l.corrector.addUserWord("teh", WordSource.HAND))
         }
         for (rest in listOf(" ", ", ", ". ", " 7")) assertTrue(rest, "teh" in undoThen(rest, readable = true).corrector.learnedWords())
         // With no text to read it stays, as it always did.
@@ -442,6 +443,44 @@ class CodeTokenLearningTest {
             k.send(readable = true)
             assertFalse(edited, "teh" in l.corrector.learnedWords())
             assertTrue(edited, l.model.fixesOf("teh").isEmpty())
+        }
+    }
+
+    /** "teh" kept by an undo and added, "hello" typed, then the field edited by hand to [text]. */
+    private fun addedThenEdited(text: String): Lang {
+        val l = Lang("en", "zorbex", "hello")
+        val k = Keys(l)
+        l.model.learnWord(null, "teh")
+        k.type("teh ")
+        k.session.onBackspace { k.editor.deleteBefore(1) }
+        k.type(" hello ")
+        assertTrue("teh" in l.corrector.learnedWords())
+        k.editor.text.setLength(0)
+        k.editor.text.append(text)
+        k.send(readable = true)
+        return l
+    }
+
+    @Test
+    fun `a name standing elsewhere in the field says nothing of a deleted word`() {
+        for (text in listOf("hello\ntech@qrnt.com", "hello tech@qrnt.com", "hello")) {
+            assertTrue(text, "teh" in addedThenEdited(text).corrector.learnedWords())
+        }
+        assertFalse("in its place", "teh" in addedThenEdited("the7 hello").corrector.learnedWords())
+    }
+
+    @Test
+    fun `a word taken back can be learned again, a removed one cannot`() {
+        for (takenBack in listOf(true, false)) {
+            val store = LearnedWords()
+            val c = TestData.corrector("en").also { it.personal = PersonalModel("en") }
+            c.onWordLearned = { word, source, _ -> store.add(word, source, 1L) }
+            c.onWordForgotten = { store.remove(it, RemovedReason.FIXED, 2L) }
+            c.onWordTakenBack = { store.drop(it) }
+            c.mayLearn = { !store.isRemoved(it) }
+            assertTrue(c.addUserWord("zorbex", WordSource.UNDO))
+            assertTrue(if (takenBack) c.takeBackUserWord("zorbex") else c.removeUserWord("zorbex"))
+            assertEquals(takenBack, c.addUserWord("zorbex", WordSource.UNDO))
         }
     }
 }

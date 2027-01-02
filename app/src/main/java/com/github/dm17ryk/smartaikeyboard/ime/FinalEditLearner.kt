@@ -978,16 +978,18 @@ class FinalEditLearner(private val current: () -> Corrector?) {
             if (fix(entry, token, final, finalCapital[fi], previousIn(model, fi, modelAt), model, usesBefore(model, final), learnPair = true, tell = partsOf[entry] == 1)) changed += listOf(model, entry.page, entry.fixer)
         }
         // Edited by hand into a piece of a name: that teaches no fix, but the word the undo added was a mistake all the same.
-        // The pieces are looked at all together: "the_x" is two words, and which of them took the typed one's place is a guess.
+        // Looked for only where it stood, between the words aligned around it ("the_x" is two words there).
         val kept = (matches + replaced).mapTo(HashSet()) { it.first }
         for ((ti, typedWord) in typedTokens.withIndex()) {
             val (token, entry) = typedWord
             val w = entry.word
             if (ti in kept || !isDue(ti) || !w.undoLearned || w.dropped) continue
-            val final = inToken.map { finalTokens[it] }.firstOrNull { isClose(entry.typedLower, it) || isClose(token, it) } ?: continue
-            dictionaryOf(entry.modelOf(final))?.removeUserWord(entry.typedLower)
-        }
-        // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
+            val from = aligned.lastOrNull { it.first < ti }?.second ?: -1
+            val to = aligned.firstOrNull { it.first > ti }?.second ?: finalTokens.size
+            val gap = (from + 1 until to).filter { it in inToken }.map { finalTokens[it] }
+            val final = gap.firstOrNull { isClose(entry.typedLower, it) || isClose(token, it) } ?: continue
+            dictionaryOf(entry.modelOf(final))?.takeBackUserWord(entry.typedLower) // no deletion: nothing for the removed list
+        }        // Deleted and typed again: the typo is gone from the text, its retyped form right after it stayed.
         val handled = (aligned + changedByHand).mapTo(HashSet()) { it.first }
         val finalOf = matches.toMap(HashMap())
         // Give the nearest preceding deletion first claim on a surviving occurrence.
