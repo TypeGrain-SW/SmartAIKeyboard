@@ -362,6 +362,16 @@ class Pack(unittest.TestCase):
                     f.write(entry + '\n')
                 self.assertEqual(make_pack.rude_words([path], dict.fromkeys(there, 1), lang), there)
 
+    def test_rude_words_the_open_lists_lack(self):
+        words = dict.fromkeys(['kurac', 'merda', 'skit', 'skola'], 1)
+        for lang, marked in (('hr', 'kurac'), ('bs', 'kurac'), ('ca', 'merda'), ('sv', 'skit')):
+            got = make_pack.rude_words([], words, lang)
+            self.assertIn(marked, got)
+            self.assertNotIn('skola', got)
+        self.assertEqual(make_pack.rude_words([], words, 'de'), [])
+        for lang, more in make_pack.RUDE_MORE.items():
+            self.assertLessEqual(more, set(make_pack.rude_words([], None, lang)))  # none is in not_rude.tsv
+
     def test_a_rude_word_behind_an_elided_one(self):
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, 'list.txt')

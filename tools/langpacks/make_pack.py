@@ -58,6 +58,14 @@ DAMAGED = {'bg': {'ѣ': 'ту', 'ѡ': 'с', 'ѧ': 'ц', 'ѯ': 'я', 'ѫ': 'ъ', 
 TRANSCRIBED = {'az': (('gh', 'ğ'), ('sh', 'ş'), ('ch', 'ç'), ('kh', 'x'))}
 LIST_OF = {'bs': 'hr'}  # Bosnian has no list: it takes the Croatian one, with its endings and its ordinary words
 NOT_RUDE = os.path.join(HERE, 'not_rude.tsv')
+# Common ones the open lists lack, found in the packs (#1012); their forms are made as for the others.
+RUDE_MORE = {
+    'bg': {'хуй'}, 'ca': {'merda', 'polla', 'puta', 'puto'}, 'et': {'hoor'}, 'eu': {'puta', 'zakil'},
+    'es': {'joda', 'jodan', 'jodas', 'jode', 'joder', 'jodida', 'jodidamente', 'jodido', 'jodidos', 'jodiendo', 'polla', 'pollas'},
+    'fi': {'huora', 'huoraamme'}, 'gl': {'carallo', 'cona', 'merda', 'puta', 'puto'}, 'hr': {'jebi', 'jebote', 'kurac', 'kurca', 'kurcu'},
+    'hu': {'buzi', 'buzik'}, 'lv': {'sūds'}, 'mk': {'кур'}, 'nb': {'hore', 'horer', 'horen'}, 'sr': {'јебем', 'јеби', 'јеботе', 'педер'},
+    'sv': {'hora', 'horan', 'jävla', 'jävligt', 'skit', 'skiten', 'skitsnack', 'skitstövel'}, 'uk': {'курва', 'курво', 'лайно', 'хуйня'},
+}
 ASSETS = os.path.normpath(os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets'))
 BUNDLED = os.path.join(ASSETS, 'langpacks')
 # The lists the app has for its own languages (AssetSource.path), by their names in a pack (LanguageManifest.fileOf).
@@ -294,6 +302,7 @@ def rude_words(paths, words, lang):
     for path in paths:
         with open(path, encoding='utf-8') as f:
             entries |= {letters.lowered(line.strip()) for line in f}
+    entries |= {w for w in RUDE_MORE.get(listed, ()) if words is None or w in words}
     with open(NOT_RUDE, encoding='utf-8') as f:
         fine = {word for line in f if not line.startswith('#') for of, word in [line.rstrip('\n').split('\t')] if of == listed}
     for old, new in TRANSCRIBED.get(listed, ()):
