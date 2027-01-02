@@ -17,12 +17,15 @@ internal object CodeToken {
     private const val BREAKS = ",;!?()[]{}<>\"«»“”„…–—"
 
     /** Whether the letters at [range] of [text] are part of such a token; of several words, whether any of them is. */
-    fun holds(text: CharSequence, range: IntRange): Boolean {
+    fun holds(text: CharSequence, range: IntRange): Boolean = around(text, range).any { marks(text, it) }
+
+    /** Where the whole token around the letters at [range] of [text] stands. */
+    fun around(text: CharSequence, range: IntRange): IntRange {
         var start = range.first
         while (start > 0 && !breaks(text[start - 1])) start--
         var end = range.last + 1
         while (end < text.length && !breaks(text[end])) end++
-        return (start until end).any { marks(text, it) }
+        return start until end
     }
 
     fun breaks(c: Char): Boolean = c.isWhitespace() || c in BREAKS

@@ -189,11 +189,11 @@ class CodeTokenLearningTest {
         }
     }
 
-    private inner class Keys(val l: Lang) {
+    private inner class Keys(val l: Lang, var ready: Boolean = true) {
         val editor = Editor()
-        val session = AutocorrectSession(editor) { l.corrector }.also { s ->
+        val session = AutocorrectSession(editor) { l.corrector.takeIf { ready } }.also { s ->
             s.onCommitted = { l.learner.onCommitted(it) }
-            s.onUndone = { restored, learned, after -> l.learner.onUndone(restored, learned, after, s.undoneInName) }
+            s.onUndone = { restored, learned, after -> l.learner.onUndone(restored, learned, after, s.undoneInName, s.undonePieces) }
             s.onWordAdded = l.learner::wordAdded
             s.rejectedHere = l.learner::rejectedHere
             s.onTakenBack = l.learner::takenBack
@@ -479,8 +479,143 @@ class CodeTokenLearningTest {
             c.onWordTakenBack = { store.drop(it) }
             c.mayLearn = { !store.isRemoved(it) }
             assertTrue(c.addUserWord("zorbex", WordSource.UNDO))
-            assertTrue(if (takenBack) c.takeBackUserWord("zorbex") else c.removeUserWord("zorbex"))
+            assertTrue(if (takenBack) c.takeBackUserWord("zorbex") != null else c.removeUserWord("zorbex"))
             assertEquals(takenBack, c.addUserWord("zorbex", WordSource.UNDO))
         }
+    }
+
+    /** #1264: a phrase sent again is one use, also when the word before the capital is a piece of a name. */
+    @Test
+    fun `the same message with a name before a capital counts one use, different words before it count each`() {
+        for (l in languages.take(2)) { // Hebrew has no capitals
+            val name = l.word.replaceFirstChar(Char::uppercaseChar)
+            repeat(3) { l.send("${l.known} qrnt_vim $name ${l.known}") }
+            assertEquals(l.code, 1, l.capitals.row(l.word)!!.capitalUses)
+            l.send("${l.known} $name ${l.known}")
+            assertEquals("${l.code}: another word before it", 2, l.capitals.row(l.word)!!.capitalUses)
+        }
+    }
+
+    /** Another name before it is another phrase, also one that shares a piece. */
+    @Test
+    fun `different names before the same capital count a use each`() {
+        for (other in listOf("abc_def", "abc_vim", "qrnt_def")) {
+            val l = Lang("en", "zorbex", "hello")
+            l.send("hello qrnt_vim Zorbex hello")
+            l.send("hello $other Zorbex hello")
+            assertEquals(other, 2, l.capitals.row("zorbex")!!.capitalUses)
+        }
+    }
+
+    /** #1266, 1: the undo holds in its field only, the word alone is put right again in the next one. */
+    @Test
+    fun `an undo inside a name leaves the word alone corrected in a later field`() {
+        val l = Lang("ru", "куздра", "привет")
+        assertTrue(l.corrector.addUserWord("сдесь", WordSource.UNKNOWN)) // a listed misspelling, learned by use
+        val k = Keys(l)
+        k.type("юзер_сдесь ")
+        assertEquals("юзер_здесь ", k.editor.text.toString())
+        k.session.onBackspace { k.editor.deleteBefore(1) }
+        k.type(" ")
+        assertEquals("юзер_сдесь ", k.editor.text.toString())
+        k.send(readable = true)
+        k.type("сдесь ")
+        assertEquals("здесь ", k.editor.text.toString())
+    }
+
+    /** Where nothing may be learned the undo holds in its field too, and no longer. */
+    @Test
+    fun `with learning off an undo inside a name holds in its field only`() {
+        val l = Lang("ru", "куздра", "привет")
+        assertTrue(l.corrector.addUserWord("сдесь", WordSource.UNKNOWN))
+        val k = Keys(l)
+        k.session.learningEnabled = false
+        l.learner.enabled = false
+        k.type("юзер_сдесь ")
+        k.session.onBackspace { k.editor.deleteBefore(1) }
+        k.type(" юзер_сдесь ")
+        assertEquals("юзер_сдесь юзер_сдесь ", k.editor.text.toString())
+        k.send(readable = true)
+        k.type("сдесь ")
+        assertEquals("здесь ", k.editor.text.toString())
+    }
+
+    /** The app restarts the field: learning is set off once more, which is no change. */
+    @Test
+    fun `an undo with learning off outlives a restart of its field`() {
+        val l = Lang("en", "zorbex", "hello")
+        l.learner.enabled = false
+        l.learner.takenBack("teh")
+        l.learner.enabled = false
+        assertTrue(l.learner.rejectedHere("teh", "the"))
+        l.learner.newField()
+        assertFalse(l.learner.rejectedHere("teh", "the"))
+    }
+
+    /** #1266, 2: each word put back is judged with what stands beside it. */
+    @Test
+    fun `undoing several corrections at once counts no piece of a name at any place`() {
+        for (glue in listOf("_", "@", ".")) {
+            val l = Lang("en", "zorbex", "hello")
+            l.commit("teh", "the", corrected = true)
+            l.commit("user")
+            l.commit("wrld", "world", corrected = true)
+            l.learner.onUndone("teh user${glue}wrld")
+            assertEquals(glue, 1.0, l.model.keptOverCorrectionCount("teh"), 0.0)
+            assertEquals(glue, 0.0, l.model.keptOverCorrectionCount("wrld"), 0.0)
+        }
+    }
+
+    /** The same through the session: the words of a late check reach the learner without the marks between them. */
+    @Test
+    fun `a late check undone counts no piece of a name at any place`() {
+        for ((text, pieceCount) in listOf("teh user wrld " to 1.0, "teh user_wrld " to 0.0)) {
+            val k = Keys(Lang("en", "zorbex", "hello"), ready = false)
+            k.type(text)
+            k.ready = true
+            k.session.onCorrectorReady()
+            val (now, typed) = k.session.correctionToTakeBack!!
+            assertEquals(text, text.replace("teh", "the").replace("wrld", "world"), k.editor.text.toString())
+            k.editor.deleteBefore(now.length)
+            assertTrue(k.session.undoCorrection())
+            assertEquals(text.trimEnd(), typed.trimEnd())
+            k.type(" ")
+            assertEquals(text, 1.0, k.l.model.keptOverCorrectionCount("teh"), 0.0)
+            assertEquals(text, pieceCount, k.l.model.keptOverCorrectionCount("wrld"), 0.0)
+        }
+    }
+
+    /** #1266, 3: the text of a hidden keyboard is not final. */
+    @Test
+    fun `hiding the keyboard in the middle of an edit takes no word back for good`() {
+        // The text at the end, null when it cannot be read; whether the word is still the user's then.
+        for ((end, stays) in listOf("hello zorbex" to true, "hello zorbex.com" to false, null to false, "hello" to false)) {
+            val l = Lang("en", "zorbex", "hello")
+            assertTrue(l.corrector.addUserWord("zorbex", WordSource.PICKED))
+            l.learner.wordAdded(l.corrector, "zorbex")
+            l.learner.finish("hello zorbex.com", stays = true)
+            assertFalse("what is saved is right while it is hidden", "zorbex" in l.corrector.learnedWords())
+            l.learner.finish(end)
+            assertEquals("$end", stays, "zorbex" in l.corrector.learnedWords())
+        }
+        // Hidden with the word alone, and then the rest of the name typed.
+        val l = Lang("en", "zorbex", "hello")
+        l.corrector.addUserWord("zorbex", WordSource.PICKED)
+        l.learner.wordAdded(l.corrector, "zorbex")
+        l.learner.finish("hello zorbex", stays = true)
+        l.learner.finish("hello zorbex.com")
+        assertFalse("zorbex" in l.corrector.learnedWords())
+    }
+
+    /** Learning switched off before the field ends: nothing is read then, and the word is not the user's. */
+    @Test
+    fun `a piece taken back when the keyboard hid stays taken with Incognito on`() {
+        val l = Lang("en", "zorbex", "hello")
+        assertTrue(l.corrector.addUserWord("zorbex", WordSource.PICKED))
+        l.learner.wordAdded(l.corrector, "zorbex")
+        l.learner.finish("hello zorbex.com", stays = true)
+        l.learner.enabled = false
+        l.learner.finish("hello zorbex")
+        assertFalse("zorbex" in l.corrector.learnedWords())
     }
 }

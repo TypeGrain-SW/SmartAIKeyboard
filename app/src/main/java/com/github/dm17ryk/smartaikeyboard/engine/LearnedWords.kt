@@ -189,12 +189,19 @@ class LearnedWords {
 
     /**
      * Takes [word] out as if it had never been learned: not on the removed list, so it can be learned again
-     * ([Corrector.takeBackUserWord], #1229). Returns false when it is not a learned word.
+     * ([Corrector.takeBackUserWord], #1229). Returns it as it was, for [putBack]; null when it is not a learned word.
      */
-    @Synchronized fun drop(word: String): Boolean {
+    @Synchronized fun drop(word: String): LearnedWord? {
         val w = wordKey(normalize(word))
-        if (words.remove(w) == null) return false
+        val e = words.remove(w) ?: return null
         noteWord(w, moved = false)
+        return e
+    }
+
+    /** Puts back [e], which [drop] took out, as it was (#1266). Returns false, and nothing changes, when the word is there again or was removed since. */
+    @Synchronized fun putBack(e: LearnedWord): Boolean {
+        if (wordKey(e.word) in words || removedKey(e.word) in removed) return false
+        setWord(e.word, e)
         return true
     }
 

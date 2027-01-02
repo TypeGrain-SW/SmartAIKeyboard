@@ -233,6 +233,10 @@ class AutocorrectSession(
     var undoneInName = false
         private set
 
+    /** While [onUndone] runs: where the pieces of user names stand in the text it is told, whose words have lost the marks between them (#1266). */
+    var undonePieces: List<IntRange> = emptyList()
+        private set
+
     /** An undo or a pick added [String] to the words of the [Corrector], which had it not: taken back if it turns out a piece (#1229). */
     var onWordAdded: (Corrector, String) -> Unit = { _, _ -> }
 
@@ -307,6 +311,8 @@ class AutocorrectSession(
     private data class Restored(
         val text: String, val learnWord: String?, val entriesAfter: Int? = null, val journaled: String = text, val lastJournaled: Boolean = true,
         val inName: Boolean = false,
+        /** Where the pieces of names stand in [journaled] ([undonePieces]). */
+        val pieces: List<IntRange> = emptyList(),
     )
     private var restored: Restored? = null
     /**
@@ -1228,13 +1234,16 @@ class AutocorrectSession(
         val entered = r.journaled.isNotEmpty()
         val teaches = learningEnabled && !r.inName && !(entered && undoneWasDictated(r.journaled, r.entriesAfter ?: 0))
         val learned = r.learnWord?.takeIf { teaches && learnConfirmed(it, WordSource.UNDO) }
-        // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753).
-        if (!teaches) r.learnWord?.let { corrector()?.keepWhileHere(it) }
+        // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753). For a piece
+        // of a name only in this field ([onTakenBack]): the word alone, in another one, is put right as ever (#1266).
+        if (!teaches) r.learnWord?.let { if (r.inName) onTakenBack(it) else corrector()?.keepWhileHere(it) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
         if (entered) {
             undoneInName = r.inName
+            undonePieces = r.pieces
             onUndone(r.journaled, learned, r.entriesAfter ?: 0)
             undoneInName = false
+            undonePieces = emptyList()
         }
     }
 
@@ -1274,6 +1283,28 @@ class AutocorrectSession(
         if (!before.endsWith(word + tail)) return false
         val start = before.length - word.length - tail.length
         return CodeToken.holds(before, start until start + word.length)
+    }
+
+    /**
+     * Where the words of [journaled] stand in it that are pieces of names ([CodeToken]) in [original], just put back before
+     * the cursor with [tail] after it. [journaled] is [original], or some of its words with only a space between them.
+     */
+    private fun piecesIn(original: String, tail: String, journaled: String): List<IntRange> {
+        val put = original + tail
+        val before = target.textBefore(ADDRESS_LOOKBACK + put.length)?.toString()?.takeIf { it.endsWith(put) } ?: return emptyList()
+        val start = before.length - put.length
+        val pieces = ArrayList<IntRange>()
+        var from = 0 // in [original]
+        var at = 0 // in [journaled]
+        for (word in journaled.split(' ')) {
+            val found = if (word.isEmpty()) -1 else original.indexOf(word, from)
+            if (found >= 0) {
+                from = found + word.length
+                if (CodeToken.holds(before, start + found until start + from)) pieces += at until at + word.length
+            }
+            at += word.length + 1
+        }
+        return pieces
     }
 
     /**
@@ -1549,7 +1580,9 @@ class AutocorrectSession(
             (u.own ?: u).takeIf { it.behind }?.let { undoneBehind += it.original.lowercase() to it.committed.trimEnd().lowercase() }
             // Learned only once kept: an edit right away means the typo was not meant. The journal too
             // changes only then: Redo puts the correction back in, and its entry is still there.
-            restored = Restored(u.original, u.learnWord, u.entriesAfter, u.journaled ?: u.original, u.lastJournaled, u.original.substringBefore(' ').let { inName(it, u.original.removePrefix(it) + u.tail) })
+            val journaled = u.journaled ?: u.original
+            restored = Restored(u.original, u.learnWord, u.entriesAfter, journaled, u.lastJournaled, u.original.substringBefore(' ').let { inName(it, u.original.removePrefix(it) + u.tail) },
+                piecesIn(u.original, u.tail, journaled))
             return true
         }
         return false
