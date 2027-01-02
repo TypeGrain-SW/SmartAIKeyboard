@@ -134,6 +134,26 @@ class DictatedWordsTest {
         assertFalse(learnsEdit("dog", "dig"))
     }
 
+    /** Letters typed by hand that dictated text makes a piece of a name of are no word (#1229), nor is one an undo added. */
+    @Test
+    fun `a typed word that dictated text goes on into a name is not learned`() {
+        for ((said, text, learns) in listOf(
+            Triple("_7 today", "zorbex_7 today", false),
+            Triple("@quibbix.com", "zorbex@quibbix.com", false),
+            Triple(" 7 today", "zorbex 7 today", true),
+        )) {
+            val before = model.wordCount("zorbex")
+            en.addUserWord("zorbex")
+            learner.wordAdded(en, "zorbex")
+            type("zorbex")
+            learner.onDictated(said)
+            learner.finish(text)
+            assertEquals(said, learns, model.wordCount("zorbex") > before)
+            assertEquals(said, learns, "zorbex" in en.learnedWords())
+            for (word in listOf("today", "quibbix", "com")) assertEquals(word, 0.0, model.wordCount(word), 0.0)
+        }
+    }
+
     @Test
     fun `the message after is a new one`() {
         learner.onDictated("morning")

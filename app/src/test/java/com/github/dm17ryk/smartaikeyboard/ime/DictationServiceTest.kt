@@ -339,6 +339,36 @@ class DictationServiceTest {
         assertEquals(List<Touch?>(5) { null }, session.currentTouches())
     }
 
+    /**
+     * A word typed again in place of its correction stays (#1230); said text in between ends that, also when the app
+     * restarted the field while the correction was being deleted.
+     */
+    @Test
+    fun `a word typed after dictated text is not one typed again in place of its correction`() {
+        fun typeAgain(restarts: Boolean, says: Boolean): String {
+            open(TEXT, id = if (says) 5 else 6)
+            (field("session") as AutocorrectSession).fieldOf(null) // another app: nothing of the round before holds
+            type("teh x")
+            assertEquals("the x", text().lowercase())
+            repeat(5) { delete() }
+            assertEquals("", text())
+            if (restarts) open(TEXT, id = if (says) 5 else 6, restarting = true)
+            if (says) {
+                listen()
+                say("go")
+                voice().cancel()
+                repeat(2) { delete() } // the same place again
+                assertEquals("", text())
+            }
+            type("teh ")
+            return text().lowercase()
+        }
+        for (restarts in listOf(false, true)) {
+            assertEquals("said, restarted: $restarts", "the ", typeAgain(restarts, says = true))
+            assertEquals("not said, restarted: $restarts", "teh ", typeAgain(restarts, says = false))
+        }
+    }
+
     /** What a word would be on another language's keys (#982) is asked only of typed letters. */
     @Test
     fun `a dictated word is not read as typed on the wrong letters`() {
