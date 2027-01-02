@@ -314,7 +314,6 @@ disapeared	disappeared
 dissappeared	disappeared
 strengh	strength
 droped	dropped
-delivey	delivery
 cystal	crystal
 pratice	practice
 pratically	practically
@@ -436,9 +435,10 @@ portugese	Portuguese
 highschool	high school
 
 # A word with more than one right form, so it only leaves the dictionary and the word before tells (#1236): "the committee", "have committed",
-# "he succeeded", "to succeed". The last two have a line below for the words that ask for one form.
+# "he succeeded", "to succeed", "the delivery", "to deliver". The last two have a line below for the words that ask for one form.
 committe
 succeded
+delivey
 choise
 conquerer
 
@@ -449,7 +449,7 @@ conquerer
 choise	choice	a no the other right your much any of good his wrong my her first best their only bad by own one little difficult wise multiple free another what this that second better real poor our every third personal excellent easy tough hard great final natural obvious
 peice	piece	a this that one another every each last small little big large nice single first second favorite favourite beautiful tiny huge useful whole you chess art missing broken old separate different
 neice	niece	my your his her our their own a the old little young youngest oldest favorite favourite great grand dear
-colleage	colleague	my your his her our their a former new old dear senior junior fellow work trusted
+colleage	colleague	my your his her our their a former new dear senior junior fellow work trusted
 ninty	ninety	<s> and or of at is are was were be am to for about around almost nearly over under than least turning hundred nineteen until
 nineth	ninth	the his her my our your their
 sieze	seize	to <s> will they must would should could can might we you i not
@@ -507,7 +507,8 @@ vacume	vacuum
 togather	together
 sandwitch	sandwich
 shouldof	should have
-sinse	since
+# "make sinse" and "no sinse" are "sense", so only after words that ask for "since" ("ever sinse")
+sinse	since	<s> ever long years months weeks days ages year month week day time while been has that him me you it us them but and here there same passed changed happened friends busy home together now seen
 underware	underwear
 desicion	decision
 lisence	license

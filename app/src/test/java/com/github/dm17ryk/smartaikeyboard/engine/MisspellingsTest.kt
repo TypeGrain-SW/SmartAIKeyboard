@@ -317,6 +317,8 @@ class MisspellingsTest {
             Triple("sieze", "to", "seize"), Triple("sieze", "the", "size"), Triple("anual", "an", "annual"), Triple("anual", "a", "manual"),
             Triple("humerous", "very", "humorous"), Triple("humerous", "the", "numerous"), Triple("conquerer", "the", "conqueror"),
             Triple("conquerer", "is", "conquered"), Triple("succeded", "he", "succeeded"), Triple("succeded", "to", "succeed"),
+            Triple("sinse", BigramModel.START, "since"), Triple("sinse", "ever", "since"), Triple("sinse", "make", "sense"), Triple("sinse", "no", "sense"),
+            Triple("sinse", "common", "sense"), Triple("delivey", "the", "delivery"), Triple("delivey", "to", "deliver"),
         )) assertEquals("$previous $typed", right, en.correct(typed, previous).autoCorrection)
         for ((typed, previous, right) in listOf(
             Triple("колеги", "мои", "коллеги"), Triple("колеги", "на", "колени"), Triple("заниматся", "буду", "заниматься"), Triple("заниматся", "он", "занимается"),
@@ -327,7 +329,7 @@ class MisspellingsTest {
             Triple("видить", "хочу", "видеть"), Triple("видить", "тебя", "видеть"), Triple("видить", "он", "видит"),
         )) assertEquals("$previous $typed", right, ru.correct(typed, previous).autoCorrection)
         for (previous in listOf(BigramModel.START, "и")) assertNull("the name after $previous", ru.correct("Балон", previous, ownCapital = true).autoCorrection)
-        for (w in listOf("choise", "conquerer", "succeded")) assertFalse(w, en.isKnown(w))
+        for (w in listOf("choise", "conquerer", "succeded", "delivey")) assertFalse(w, en.isKnown(w))
         for (w in listOf("скорбить", "ненавидить", "борятся", "балон", "вернутс", "страно", "видить")) assertFalse(w, ru.isKnown(w))
     }
 
