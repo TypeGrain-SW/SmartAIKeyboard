@@ -24,8 +24,12 @@ internal class Pieces(
     var speaking = false
         private set
 
+    /** What the detector said of the last window. */
+    var chance = 0f
+        private set
+
     fun add(window: FloatArray) {
-        val chance = detector.speech(level.next(window))
+        chance = detector.speech(level.next(window))
         windows += window
         chances += chance
         if (speaking) goOn(chance) else wait(chance)

@@ -67,6 +67,9 @@ internal class FakeLoader : ModelLoader {
     val pieces = mutableListOf<FloatArray>()
     val answers = ArrayDeque<String>()
     var whileRecognizing: () -> Unit = {}
+
+    /** How sure the detector is of loud sound. */
+    var sure = 0.9f
     val hints = mutableListOf<List<String>>()
     val languages = mutableListOf<String>()
 
@@ -130,7 +133,7 @@ internal class FakeLoader : ModelLoader {
 
     private open inner class AfterPause : PauseModel {
         override val detector = object : SpeechDetector {
-            override fun speech(window: FloatArray) = if (Level.peak(window) > 0.1f) 0.9f else 0.1f
+            override fun speech(window: FloatArray) = if (Level.peak(window) > 0.1f) sure else 0.1f
             override fun reset() = Unit
         }
 
