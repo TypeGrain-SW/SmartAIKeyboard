@@ -1892,6 +1892,8 @@ class LlmKeyboardService : InputMethodService() {
         // incognito is never learned after the switch is turned off (a second call finds no word).
         session.reset()
         applyLearning(currentInputEditorInfo)
+        // The field goes on and learns again: what was undone while it did not holds no longer (#1230).
+        if (!typingPrefs.incognito) learner.forgetRejected()
         voiceIfUsed?.privacyChanged()
         if (typingPrefs.incognito) artPanel?.stopRemembering()
         toolbar?.setSwitchedOn(switchedOnTools())

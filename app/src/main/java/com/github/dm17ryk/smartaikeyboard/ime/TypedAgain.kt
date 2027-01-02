@@ -106,9 +106,9 @@ internal class TypedAgain(private val clock: () -> Long) {
         if (emptied || !before.endsWith(saved.typed) || saved.over != null && !retypes(saved.typed, saved.over)) pending = null
     }
 
-    /** The app emptied the field: nothing of the message that went is being typed again. */
-    fun fieldEmptied() {
-        erased = null
+    /** Something other than Backspace, a restart or the word's letters happened: nothing is being typed again. */
+    fun end() {
+        wordEnded()
         pending = null
     }
 
@@ -116,8 +116,7 @@ internal class TypedAgain(private val clock: () -> Long) {
     fun fieldStarted() {
         dropPrivate()
         carry()
-        wordEnded()
-        pending = null
+        end()
     }
 
     /** What was typed privately goes: its field is left, or learns again. */

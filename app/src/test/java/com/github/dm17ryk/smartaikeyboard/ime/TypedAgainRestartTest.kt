@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
+import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
 import org.junit.After
@@ -189,6 +190,23 @@ class TypedAgainRestartTest {
             type("k ")
         }
         assertEquals("David David ", field.text.toString())
+    }
+
+    @Test
+    fun `a word typed again in incognito is corrected again once incognito goes off in the field`() {
+        start()
+        type("ok ") // so that Backspace deletes, no undo
+        delete("David ok ".length)
+        TypingPrefs(service).incognito = true
+        idle()
+        type("Davidk ok ")
+        delete(field.text.length)
+        type("Davidk ")
+        assertEquals("typed again, it stays", "Davidk ", field.text.toString())
+        TypingPrefs(service).incognito = false
+        idle()
+        type("Davidk ")
+        assertEquals("Davidk David ", field.text.toString())
     }
 
     private fun moveTo(info: EditorInfo) {

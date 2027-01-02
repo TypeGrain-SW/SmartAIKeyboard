@@ -298,8 +298,7 @@ class LearningJunkTest {
         typeAgainOverRestart()
         session.reset()
         session.learningEnabled = true
-        session.fieldStarted()
-        learner.newField()
+        learner.forgetRejected() // as the service does (the same field goes on)
         editor.text.setLength(0)
         type("клавиаткрв ")
         assertEquals("клавиатура ", editor.toString())
@@ -418,6 +417,37 @@ class LearningJunkTest {
         repeat(editor.toString().length) { session.onBackspace { editor.deleteBefore(1) } }
         type("клавиаткрв ")
         assertEquals("клавиаткрв ", editor.toString())
+    }
+
+    @Test
+    fun `anything but Delete, a restart and the word's letters ends the retyping (#1230)`() {
+        val events = listOf<Pair<String, () -> Unit>>(
+            "a sign" to { session.onSeparator("?") },
+            "a digit" to { session.onSeparator("1") },
+            "a space" to { session.onSpace() },
+            "an emoji" to { session.onEmoji("\uD83D\uDE00") },
+            "Enter" to { session.onEnter { } },
+            "a paste" to { session.endedByPaste("") },
+            "a pick" to { session.pick("да") },
+            "a cursor move" to { session.onCursorMoved() },
+            "a panel or mode switch" to { session.reset() },
+            "Send" to { session.fieldEmptied() },
+        )
+        for ((name, event) in events) for (restartBefore in listOf(false, true)) for (restartAfter in listOf(false, true)) {
+            correctedAndDeleted()
+            if (restartBefore) session.restarted()
+            event()
+            editor.finishComposing()
+            editor.text.setLength(0)
+            if (restartAfter) session.restarted()
+            type("клавиаткрв ")
+            assertTrue("$name, restart $restartBefore/$restartAfter: $editor", editor.toString().startsWith("клавиатур"))
+            session.reset()
+            session.fieldStarted()
+            session.fieldOf(null)
+            learner.newField()
+            editor.text.setLength(0)
+        }
     }
 
     @Test

@@ -83,7 +83,7 @@ class TypedAgainTest {
     @Test
     fun `an emptied field, another app and a field that learns nothing forget it`() {
         deleted()
-        again.fieldEmptied()
+        again.end()
         again.begins(null)
         assertFalse(stays())
         deleted()
