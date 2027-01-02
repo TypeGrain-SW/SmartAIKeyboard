@@ -277,6 +277,14 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     /** The words an undo or a pick of this message added to the user's words, which had them not (#1229). */
     private val addedHere = ArrayList<Pair<String, String>>()
 
+    /** Those of [addedHere] that the text read last had only inside names ([judgePieces]). */
+    private val piecesHere = HashSet<Pair<String, String>>()
+
+    private fun forgetAdded() {
+        addedHere.clear()
+        piecesHere.clear()
+    }
+
     /** [word] was just added to [c]'s words; it was none of them before. */
     fun wordAdded(c: Corrector, word: String) {
         // By its language, not the corrector: that one may be dropped and built again before the text ends.
@@ -287,20 +295,33 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      * An undo or a pick learns at once, before what follows the word is typed. A word of [addedHere] that the finished
      * [text] holds only inside user names, addresses and the like ([CodeToken]) is taken back; not found, it stays.
      * Only the added word is: a fix, a rejected correction and a count of the word kept over its correction, saved
-     * before the rest of the name was typed, stay.
+     * before the rest of the name was typed, stay. A text that [stays] in the field may go on, and the rest of the name be
+     * deleted again: the word is only marked then, and taken back when the field ends (#1266). With no [text] to read the
+     * last mark decides.
      */
-    private fun takeBackPieces(text: String) {
+    private fun takeBackPieces(text: String?, stays: Boolean) {
         if (addedHere.isEmpty()) return
-        for ((lang, word) in addedHere) {
-            // Not loaded now: the word stays.
-            val c = corrector()?.takeIf { it.personal?.lang == lang } ?: correctorOf(lang) ?: continue
+        if (text != null) judgePieces(text)
+        if (stays) return
+        // Its dictionary not loaded now: the word stays.
+        for ((lang, word) in piecesHere) correctorNow(lang)?.takeBackUserWord(word)
+    }
+
+    private fun correctorNow(lang: String): Corrector? = corrector()?.takeIf { it.personal?.lang == lang } ?: correctorOf(lang)
+
+    /** Brings [piecesHere] up to [text]: a word of [addedHere] that is not in it is left as it was judged last. */
+    private fun judgePieces(text: String) {
+        for (added in addedHere) {
+            val (lang, word) = added
+            val c = correctorNow(lang) ?: continue
             // The whole word wherever it stands, also a hyphenated one, whose parts are words of their own.
             val lower = c.casing.lower(text)
             val found = generateSequence(lower.indexOf(word)) { lower.indexOf(word, it + 1) }.takeWhile { it >= 0 }
                 .map { it until it + word.length }
                 .filter { at -> listOfNotNull(lower.getOrNull(at.first - 1), lower.getOrNull(at.last + 1)).none(AutocorrectSession::isWordChar) }
                 .toList()
-            if (found.isNotEmpty() && found.all { CodeToken.holds(lower, it) }) c.takeBackUserWord(word)
+            if (found.isEmpty()) continue
+            if (found.all { CodeToken.holds(lower, it) }) piecesHere += added else piecesHere -= added
         }
     }
 
@@ -383,7 +404,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     fun forgetWaiting() {
         journal.removeAll { it.waits }
         held.clear()
-        addedHere.clear()
+        forgetAdded()
     }
 
     /**
@@ -627,20 +648,21 @@ class FinalEditLearner(private val current: () -> Corrector?) {
      * The last auto-correction was undone, and the user kept what it restored: the editor has what
      * was typed. [learned] is the word the undo added to the user's words, if it added one. [after]: the
      * journal's last entries that came after the undone correction's and stay as they are, after the words
-     * put back (a stray letter after its period, #774).
+     * put back (a stray letter after its period, #774). [inName]: the first word put back is a piece of a user name by
+     * the text before it; [pieces]: where such pieces stand in [restored], by the whole text (#1266).
      */
-    fun onUndone(restored: String, learned: String? = null, after: Int = 0, inName: Boolean = false) {
+    fun onUndone(restored: String, learned: String? = null, after: Int = 0, inName: Boolean = false, pieces: List<IntRange> = emptyList()) {
         if (!enabled) return
         val later = List(after.coerceIn(0, journal.size)) { journal.removeAt(journal.lastIndex) }.asReversed()
-        undoneLast(restored, learned, inName)
+        undoneLast(restored, learned, inName, pieces)
         journal += later
     }
 
     /** [onUndone] with the undone correction's entry the journal's last. */
-    private fun undoneLast(restored: String, learned: String?, inName: Boolean) {
+    private fun undoneLast(restored: String, learned: String?, inName: Boolean, pieces: List<IntRange>) {
         val words = putBack(restored)
         val undone = takeUndone(words.size) ?: return
-        if (undone.size > 1) return undoneEach(undone, words, learned, inName)
+        if (undone.size > 1) return undoneEach(undone, words, learned, piecesOf(restored, inName, pieces))
         val last = undone.single()
         // Several words put back that are not the journal's last ones: which was corrected is not known here, and the
         // final text tells it. Nor is a word still waiting for its dictionary a correction.
@@ -693,20 +715,29 @@ class FinalEditLearner(private val current: () -> Corrector?) {
     private fun typedWords(w: CommittedWord): Int = putBack(if (w.picked) w.committed else w.typed).size
 
     /** The words of [text] an undo put back, without the marks, digits and emoji between them, which are no entries. */
-    private fun putBack(text: String): List<String> =
-        patterns.putBack.findAll(text).map { it.value }.filter { it.any(Char::isLetter) }.toList()
+    private fun putBack(text: String): List<String> = putBackIn(text).map { it.value }
+
+    private fun putBackIn(text: String): List<MatchResult> = patterns.putBack.findAll(text).filter { it.value.any(Char::isLetter) }.toList()
+
+    /**
+     * For each word of [putBack], whether it is a piece of a user name ([CodeToken]): by what stands beside it in
+     * [restored] and by [pieces]; the first one also by the text before it ([inName], #1229, #1266).
+     */
+    private fun piecesOf(restored: String, inName: Boolean, pieces: List<IntRange>): List<Boolean> = putBackIn(restored).mapIndexed { i, m ->
+        inName && i == 0 || CodeToken.holds(restored, m.range) || pieces.any { m.range.first in it }
+    }
 
     /**
      * An undo put back the [words] of several entries ([takeUndone]): each corrected one is rejected as
      * one undone alone is ([rejected]), with the words put back in its place; each word goes back in the
-     * journal as typed, numbered as its entry. [learned]: the word the undo added to the user's words.
+     * journal as typed, numbered as its entry. [learned]: the word the undo added to the user's words. [inNames]: for each
+     * of [words], whether it is a piece of a user name ([piecesOf]).
      */
-    private fun undoneEach(undone: List<Entry>, words: List<String>, learned: String?, inName: Boolean) {
+    private fun undoneEach(undone: List<Entry>, words: List<String>, learned: String?, inNames: List<Boolean>) {
         var at = 0
         for (entry in undone) {
             val back = words.subList(at, at + typedWords(entry.word))
-            // The text before what was put back is glued to its first word only; the others tell for themselves (#1229).
-            val piece = inName && at == 0 || back.any { CodeToken.holds(it, it.indices) }
+            val piece = inNames.subList(at, at + back.size).any { it }
             at += back.size
             // Not changed by the correction: its entry stays, with all it says (a pick, a short form).
             val text = back.joinToString(" ")
@@ -767,7 +798,7 @@ class FinalEditLearner(private val current: () -> Corrector?) {
 
     /** Another field: the corrections rejected in the last one may be made again, and its dictated words are forgotten. */
     fun newField() {
-        addedHere.clear()
+        forgetAdded()
         forgetRejected()
         dictated.clear()
     }
@@ -858,9 +889,8 @@ class FinalEditLearner(private val current: () -> Corrector?) {
         } finally {
             finishing = null
             tellStayed(now, finalText, stays)
-            // With no text to read the words stay. A text still in the field may go on, so they are looked for again.
-            if (finalText != null && enabled) takeBackPieces(finalText)
-            if (!stays) addedHere.clear()
+            if (enabled) takeBackPieces(finalText, stays)
+            if (!stays) forgetAdded()
             if (!stays) dictated.leave()
             // Sending a message can leave the same editor open, including after a cursor-only pick.
             confirmedHere.clear()
