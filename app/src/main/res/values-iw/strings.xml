@@ -287,6 +287,7 @@
     <string name="key_name_shift">Shift</string>
     <string name="key_name_delete">מחיקה</string>
     <string name="key_name_cursor_left">הסמן שמאלה</string>
+    <string name="key_name_half_space">חצי רווח</string>
     <string name="key_name_cursor_right">הסמן ימינה</string>
     <string name="key_name_space">רווח</string>
     <string name="key_name_enter">Enter</string>

@@ -14,7 +14,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.AddressToken
  */
 internal object CodeToken {
     /** Marks that end a token besides white space. Not a colon, a slash or a hyphen: links and names hold them. */
-    private const val BREAKS = ",;!?()[]{}<>\"«»“”„…–—"
+    private const val BREAKS = ",;!?،؛؟۔()[]{}<>\"«»“”„…–—"
 
     /** Whether the letters at [range] of [text] are part of such a token; of several words, whether any of them is. */
     fun holds(text: CharSequence, range: IntRange): Boolean = around(text, range).any { marks(text, it) }

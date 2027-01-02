@@ -286,6 +286,7 @@
     <string name="key_name_shift">Shift</string>
     <string name="key_name_delete">Удалить</string>
     <string name="key_name_cursor_left">Курсор влево</string>
+    <string name="key_name_half_space">Полупробел</string>
     <string name="key_name_cursor_right">Курсор вправо</string>
     <string name="key_name_space">Пробел</string>
     <string name="key_name_enter">Ввод</string>

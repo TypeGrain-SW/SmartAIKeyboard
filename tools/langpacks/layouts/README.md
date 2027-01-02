@@ -2,7 +2,7 @@
 
 | File | What it is |
 |---|---|
-| `<id>.xml` | One layout in the app's `<keyboard>` format: a digit row and the letter rows. 27 Latin, 10 Cyrillic, 2 Georgian, 1 Greek and 1 Armenian |
+| `<id>.xml` | One layout in the app's `<keyboard>` format: a digit row and the letter rows. 27 Latin, 10 Cyrillic, 3 Arabic, 2 Georgian, 1 Greek and 1 Armenian |
 | `languages.tsv` | One row per language: its layouts, long-press letters and where they were checked |
 | `../layouts.py` | Checks all of it; `python -I tools/langpacks/layouts.py de` draws the layouts of one language |
 | `../test_layouts.py` | Tests: `python3 tools/langpacks/test_layouts.py` |
@@ -12,7 +12,8 @@ The app has copies of `qwerty`, `qwertz`, `azerty`, `colemak` and `dvorak` in `a
 ## The table
 
 - **Rows:** every row of `../sources.tsv` in Latin, Cyrillic, Greek, Georgian or Armenian letters that does not need its
-  own engine, and `sr-Latn`, Serbian in Latin letters.
+  own engine, and `sr-Latn`, Serbian in Latin letters. In Arabic letters only Arabic, Persian and Urdu (`ARABIC` in
+  `layouts.py`): the other languages of that script have no page yet.
 - **layouts:** the usual one first. Every Latin language can also have `qwerty`, `qwertz`, `azerty`, `colemak` and
   `dvorak`, listed or not; `layouts.py` checks those, too.
 - **long_press:** `a=ä à|o=ö`: the letters of the language (from CLDR, see `../CLDR-LICENSE.txt`) under each key. A letter
@@ -48,3 +49,13 @@ languages that have it (Hausa, Breton, Quechua, Uzbek and three more) have it un
 
 Georgian has `cased="false"`: its letters count as small letters in Unicode, but nobody writes with its capitals, so
 the page needs no Shift.
+
+## Arabic script (#1291)
+
+- The pages have no Shift (`cased="false"`), so every letter has a key or a long press.
+- The digit row has the digits that CLDR 42 gives as the default of the language: Arabic `arab`, Persian `arabext`, Urdu
+  `latn`; the other set is on the long press. The app's 123 page takes its digits from this row.
+- The long presses may also have the forms of alef, hamza on its carriers, lam-alef, the vowel marks, tatweel and the
+  letters of the neighbour languages (`ARABIC_MORE`), though CLDR does not list them for the language.
+- The comma, the period and the Persian half-space are beside the space bar: the app has them (`ScriptMarks.kt`), not these files.
+- A Persian pack must have U+200C in `wordMarks` and in `letterMarks` of its rules, so that the half-space belongs to the word. `make_pack.py` writes it.

@@ -7,9 +7,11 @@ import com.github.dm17ryk.smartaikeyboard.engine.LanguageEntry
 import com.github.dm17ryk.smartaikeyboard.engine.pack.BundledPacks
 import com.github.dm17ryk.smartaikeyboard.engine.pack.LanguageManifest
 import com.github.dm17ryk.smartaikeyboard.engine.pack.PackSource
+import com.github.dm17ryk.smartaikeyboard.layout.CurrencyKey
 import com.github.dm17ryk.smartaikeyboard.layout.KeySpec
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
+import com.github.dm17ryk.smartaikeyboard.layout.ScriptMarks
 import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
 
@@ -129,7 +131,11 @@ class KeyboardLanguages(
     }
 
     /** What is stored now, and the packs that are here: when it is equal to what it was, [enabled] and [pages] give the same. */
-    fun stored(): List<Any?> = listOf(prefs.languages, prefs.languageLayouts, packs().map { it.id to it.stamp }, prefs.sharedPage)
+    fun stored(): List<Any?> = listOf(prefs.languages, prefs.languageLayouts, packs().map { it.id to it.stamp }, prefs.sharedPage) +
+        listOfNotNull(phoneZero())
+
+    /** The digits of the phone's own Arabic ([ScriptMarks.phoneZero]), for the Arabic page. */
+    private fun phoneZero(): Char? = ScriptMarks.phoneZero(CurrencyKey.phoneLocales(context))
 
     /**
      * The letter pages of the keyboard, in the order of the language key (#981). Never empty. Each has on its long
@@ -278,6 +284,7 @@ class KeyboardLanguages(
         }
         val label = manifest.id.substringBefore('-').replaceFirstChar(Char::uppercaseChar)
         val spec = withLongPress(page, manifest.longPress).copy(lang = manifest.id, label = label, name = manifest.name)
+            .let { if (ScriptMarks.of(manifest.id) == null) it else ScriptMarks.withDigitsFrom(phoneZero(), it) }
         // A pack may name its layout file as the language: that says nothing about the layout.
         val layoutName = page.name.takeIf { it.isNotBlank() && it != manifest.name }
         return KeyboardLanguage(label, manifest.name, resId = 0, id = manifest.id, layout = layout, spec = spec, layoutName = layoutName)

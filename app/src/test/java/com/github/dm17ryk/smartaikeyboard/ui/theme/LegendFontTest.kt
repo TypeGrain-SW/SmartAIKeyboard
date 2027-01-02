@@ -82,8 +82,11 @@ class LegendFontTest {
         // listFiles gives null when the folder cannot be read: that counts as no layouts.
         val layouts = dir?.listFiles { f -> f.name.startsWith("layout_") }.orEmpty().toList()
         assertTrue("expected at least 3 layout_*.xml in ${dir?.absolutePath}, found ${layouts.size}", layouts.size >= 3)
+        // The pages of Arabic script (#1291) come with their packs: their files are beside the tools.
+        val repo = dir!!.absoluteFile.normalize().parentFile!!.parentFile!!.parentFile!!.parentFile!!.parentFile!!
+        val inPacks = listOf("arabic", "persian", "urdu").map { File(repo, "tools/langpacks/layouts/$it.xml") }
         val seen = mutableSetOf<Script>()
-        for (layout in layouts) {
+        for (layout in layouts + inPacks) {
             for (m in label.findAll(layout.readText(Charsets.UTF_8))) {
                 m.groupValues[1].codePoints().forEach { cp ->
                     if (!Character.isLetter(cp)) return@forEach

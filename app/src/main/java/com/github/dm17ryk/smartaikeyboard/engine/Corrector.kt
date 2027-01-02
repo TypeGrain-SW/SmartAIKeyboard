@@ -1167,7 +1167,7 @@ class Corrector(
         }
         if (source in INSISTED && askedAgain(w)) return false
         // A Never suggest word is never learned (#45).
-        if (w.isBlank() || userWords.holds(w) || keptWords.holds(w) || !mayLearn(w) || blocked.contains(w, casing)) return false
+        if (w.isBlank() || ArabicLetters.isOnlyMarks(w) || userWords.holds(w) || keptWords.holds(w) || !mayLearn(w) || blocked.contains(w, casing)) return false
         // A drawn-out word is the word it draws out, not a new one (#346); only the user adds it on purpose.
         if (source in LEARNED_BY_USE && stretchedBase(word) != null) return false
         val added = if (lexicon.contains(w)) keptWords.add(w) else userWords.add(w)
@@ -1561,7 +1561,7 @@ class Corrector(
     private fun compute(typed: String, previous: String?, touches: List<Touch?>?, autoCapital: Boolean, ownCapital: Boolean, said: String?): Result {
         searchCount.incrementAndGet()
         val lower = typed.lower()
-        if (lower.isEmpty()) return Result(typed, emptyList(), null, false, 0.0)
+        if (lower.isEmpty() || ArabicLetters.isOnlyMarks(lower)) return Result(typed, emptyList(), null, false, 0.0)
         val known = isKnown(lower)
         val context = (said ?: previous)?.let { bigrams?.contextId(it) }
         fun lp(id: Int): Double = if (context == null) lexicon.logProb(id) else bigrams!!.logProb(context, id)
@@ -4097,7 +4097,7 @@ class Corrector(
         merged(parts, context, committed)?.takeUnless { withheld(it) } // never into a Never suggest word (#45) or a rude one (#907)
 
     private fun merged(parts: List<String>, context: String?, committed: List<String>?): String? {
-        if (parts.size < 2 || parts.any { it.isEmpty() }) return null
+        if (parts.size < 2 || parts.any { it.isEmpty() || ArabicLetters.isOnlyMarks(it) }) return null
         val lower = parts.map { it.lower() }
         val start = context?.let { bigrams?.contextId(it) }
         hyphenMerge(lower, start)?.let { return matchCase(parts.joinToString(""), it) }

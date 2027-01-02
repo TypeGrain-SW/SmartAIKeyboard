@@ -176,6 +176,20 @@ class BlockedWordsTest {
     }
 
     @Test
+    fun `a word with a capital I is blocked beside an Arabic page too, and an Arabic one in every code (#1291)`() {
+        val blocked = BlockedWords.of(listOf("old"), listOf("Internet", "IRAK", "كتابي"))
+        for (lang in listOf("ar", "fa", "ur", "en")) {
+            val casing = Casing.of(lang)
+            for (word in listOf("Internet", "internet", "INTERNET", "irak", "Old", "كتابي", "کتابی", "كِتابي")) {
+                assertTrue("$lang $word", blocked.contains(word, casing))
+                assertTrue("$lang $word", blocked.hits("ok $word", casing))
+            }
+        }
+        assertTrue(blocked.contains("ırak", Casing.of("tr")))
+        assertFalse(blocked.contains("irak", Casing.of("tr")))
+    }
+
+    @Test
     fun `an empty list matches nothing and the words never show in its text`() {
         assertTrue(BlockedWords.of(emptyList()).isEmpty)
         assertFalse("damn" in BlockedWords.EMPTY)

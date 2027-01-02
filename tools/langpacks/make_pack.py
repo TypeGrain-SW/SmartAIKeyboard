@@ -84,6 +84,7 @@ RULES.update({lang: {'compoundJoints': joints} for lang, joints in (
     ('da', ['s', 'e']), ('nb', ['s', 'e']), ('sv', ['s']), ('nl', ['s', 'en', 'e']), ('fi', ['n']), ('hu', []), ('et', []), ('is', []))})
 # "ի՞նչ" (what?) has its question mark inside, and is one word, left as typed. The stress and the exclamation stand there, too.
 RULES['hy'] = {'wordMarks': '՛՜՞'}
+RULES['fa'] = {'wordMarks': '\u200c', 'letterMarks': '\u200c'}  # #1291: the half-space stands inside a word
 RULES['ca'] = {'wordMarks': '·', 'letterMarks': '·'}  # #994: "col·legi" is one word
 for lang in ('ca', 'fr', 'it'):
     RULES.setdefault(lang, {})['elidedParts'] = pack_words.ELIDED[lang]  # #1051: what stands behind one is corrected

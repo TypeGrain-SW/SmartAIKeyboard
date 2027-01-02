@@ -41,6 +41,8 @@ object LearnRule {
             val cp = word.codePointAt(i)
             i += Character.charCount(cp)
             when {
+                // Tatweel only draws the word longer: no letter, and of no script.
+                cp == ArabicLetters.TATWEEL.code -> if (previous == 0) return false
                 Character.isLetter(cp) -> {
                     letters++
                     val s = scriptOf(cp)

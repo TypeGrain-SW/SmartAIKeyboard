@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arabic: the letters where Android has them. The digits are those of CLDR for Arabic, 0 to 9 on the long press. -->
+<keyboard lang="ar" label="Ar" name="العربية" cased="false">
+    <row>
+        <key l="١" lp="١ 1 ¹ ½ ⅓ ¼ ⅛ ⅕" hint="false"/>
+        <key l="٢" lp="٢ 2 ² ⅔ ⅖" hint="false"/>
+        <key l="٣" lp="٣ 3 ³ ¾ ⅜ ⅗" hint="false"/>
+        <key l="٤" lp="٤ 4 ⁴ ⅘" hint="false"/>
+        <key l="٥" lp="٥ 5 ⁵ ⅚ ⅝" hint="false"/>
+        <key l="٦" lp="٦ 6 ⁶" hint="false"/>
+        <key l="٧" lp="٧ 7 ⁷ ⅞" hint="false"/>
+        <key l="٨" lp="٨ 8 ⁸ ∞" hint="false"/>
+        <key l="٩" lp="٩ 9 ⁹" hint="false"/>
+        <key l="٠" lp="٠ 0 ⁰ ∅ ⁿ" hint="false"/>
+    </row>
+    <row>
+        <key l="ض" lp="٪"/>
+        <key l="ص" lp="^"/>
+        <key l="ث" lp="~"/>
+        <key l="ق" lp="|"/>
+        <key l="ف" lp="["/>
+        <key l="غ" lp="]"/>
+        <key l="ع" lp="&lt;"/>
+        <key l="ه" lp="&gt;"/>
+        <key l="خ" lp="{"/>
+        <key l="ح" lp="}"/>
+        <key l="ج" lp="№"/>
+    </row>
+    <row>
+        <key l="ش" lp="@"/>
+        <key l="س" lp="#"/>
+        <key l="ي" lp="&amp;"/>
+        <key l="ب" lp="*"/>
+        <key l="ل" lp="- – —"/>
+        <key l="ا" lp="+"/>
+        <key l="ت" lp="="/>
+        <key l="ن" lp="("/>
+        <key l="م" lp=")"/>
+        <key l="ك" lp="×"/>
+        <key l="ط" lp="÷"/>
+    </row>
+    <row>
+        <key l="ذ" lp="_"/>
+        <key l="ء" lp="$ €"/>
+        <key l="ؤ" lp="&quot; « » “ ”"/>
+        <key l="ر" lp=":"/>
+        <key l="ى" lp="؛ ;"/>
+        <key l="ة" lp="' ‘ ’"/>
+        <key l="و" lp="€"/>
+        <key l="ز" lp="/"/>
+        <key l="ظ" lp="؟ ?"/>
+        <key l="د" lp="!"/>
+    </row>
+</keyboard>
