@@ -467,6 +467,10 @@ class AutocorrectSession(
      */
     private var pickedUp: String? = null
 
+    /** As [pickedUp], of the word begun last, also once it is finished: what the log tells of it asks for this ([UnseenText]). */
+    var began: String? = null
+        private set
+
     /**
      * The first letter of the word being typed got its capital from auto caps, not from the user's
      * Shift, at the start of a sentence (#605); a word picked up again has no such letter. A field
@@ -1189,6 +1193,7 @@ class AutocorrectSession(
         inAddress = head != null && isAddressHead(head)
         inEmail = head != null && AddressToken.isAddress(head)
         pickedUp = existing
+        began = existing
         // A Backspace that picks up no word begins none.
         if (typing || existing != null) typedAgain.begins(existing) { placeBefore(existing?.length ?: 0) }
         if (existing == null) return 0

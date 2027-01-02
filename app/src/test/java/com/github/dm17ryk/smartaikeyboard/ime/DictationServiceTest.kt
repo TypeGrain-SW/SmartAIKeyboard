@@ -16,6 +16,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.github.dm17ryk.smartaikeyboard.Distribution
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
@@ -588,6 +589,139 @@ class DictationServiceTest {
         phone.listener.onError(SpeechErrors.NETWORK)
         pause(100)
         assertTrue(saysMissing())
+    }
+
+    // ------------------------------------------------------------------ the review of #1242
+
+    /** The app moves the input to another of its fields, which looks the same: a restart, as Compose does it. */
+    private fun moveToAlike(text: String) {
+        field.setText(text)
+        Selection.setSelection(field.text, text.length)
+        open(TEXT, restarting = true)
+    }
+
+    @Test
+    fun `another field that looks the same, with other text, ends the dictation`() {
+        for (isStopped in listOf(false, true)) {
+            open(TEXT, id = if (isStopped) 8 else 9)
+            dictate()
+            words("One.")
+            phone.listener.onReady()
+            phone.listener.onPartial("two")
+            if (isStopped) voice().stop()
+            val listener = phone.listener
+            moveToAlike("Other")
+            assertEquals("stopped: $isStopped", VoiceTyping.State.Off, voice().state)
+            assertEquals("the last words were to come: $isStopped", isStopped, saysMissing())
+            listener.onFinal("Two.")
+            pause(5000)
+            assertEquals("Other", text())
+            closePanelIfOpen()
+        }
+    }
+
+    @Test
+    fun `an app that restarts its field after each text put in does not stop the dictation`() {
+        prefill("Well, then", 5)
+        dictate()
+        for (word in listOf("one", "two", "three")) {
+            phone.listener.onFinal(word)
+            idle()
+            open(TEXT, restarting = true) // before its report
+            assertGoesOn()
+            phone.listener.onReady()
+            pause(1000)
+        }
+        assertEquals("Well, one two three then", text())
+        select(0, 0) // the user moves the cursor, and the app restarts for that as well
+        open(TEXT, restarting = true)
+        assertGoesOn()
+    }
+
+    @Test
+    fun `with the screen off the microphone is off, and nobody waits for the screen without it`() {
+        fun waits() = shadowOf(app).registeredReceivers.count { it.intentFilter.hasAction(android.content.Intent.ACTION_SCREEN_OFF) }
+        val before = waits()
+        dictate()
+        assertEquals(before + 1, waits())
+        app.sendBroadcast(android.content.Intent(android.content.Intent.ACTION_SCREEN_OFF))
+        idle()
+        assertEquals(VoiceTyping.State.Off, voice().state)
+        assertEquals("close", phone.calls.last())
+        assertEquals(before, waits())
+        val opened = speech.opened.size
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(false)
+        voice().start()
+        assertEquals(opened, speech.opened.size)
+    }
+
+    @Test
+    fun `missing words are said when the keyboard opens again, if that is soon`() {
+        for ((away, isSaid) in listOf(10_000L to true, 61_000L to false)) {
+            stopAndClose()
+            service.onFinishInputView(true)
+            service.onFinishInput()
+            service.onWindowHidden()
+            pause(away)
+            open(TEXT)
+            service.onWindowShown()
+            idle()
+            assertEquals("after $away ms", isSaid, saysMissing())
+            pause(5000)
+            assertFalse(saysMissing())
+        }
+    }
+
+    /** What the log has of [block], as one text. */
+    private fun logOf(block: () -> Unit): String {
+        val before = DebugLog.recentEvents().toSet()
+        block()
+        return DebugLog.recentEvents().filter { it !in before }.joinToString("\n").lowercase()
+    }
+
+    @Test
+    fun `a draft with dictated words opened again puts none of them into the log, what is typed there is`() {
+        if (!Distribution.DEBUG_MODE) return // no log in the Play build
+        DebugLog.setEnabled(service, true)
+        try {
+            assertTrue("a field is logged until something is dictated", "\"text\":\"typed" in logOf {
+                type("typed ")
+                service.onWindowHidden()
+            })
+            listen()
+            say("quite private zebra")
+            voice().cancel()
+            val draft = text()
+            service.onWindowHidden()
+            // Home, and back to the draft.
+            val log = logOf {
+                open(TEXT)
+                field.setText(draft)
+                Selection.setSelection(field.text, draft.length)
+                open(TEXT, restarting = true)
+                note()
+                pause(1000)
+                type(" hello there ")
+                repeat(13) { delete() }
+                type("s ") // zebra, changed by hand
+                select(3, 3)
+                pause(1000)
+                service.onWindowHidden()
+                service.onFinishInputView(true)
+                service.onFinishInput()
+                idle()
+                open(TEXT)
+            }
+            for (word in listOf("quite", "private", "zebra")) assertFalse("$word in $log", word in log)
+            assertTrue(log, "\"hello\"" in log && "\"there\"" in log)
+            val next = logOf {
+                type("hello again ")
+                service.onWindowHidden()
+            }
+            assertTrue("a field opened empty is logged as ever: $next", "\"text\":\"hello again" in next)
+        } finally {
+            DebugLog.setEnabled(service, false)
+        }
     }
 
     // ------------------------------------------------------------------ the fourth review of #1222

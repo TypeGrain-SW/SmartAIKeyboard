@@ -16,6 +16,7 @@ import com.github.dm17ryk.smartaikeyboard.voice.SpeechLibrary
 import com.github.dm17ryk.smartaikeyboard.voice.SpeechService
 import com.github.dm17ryk.smartaikeyboard.voice.VoicePrefs
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -69,6 +70,9 @@ object OwnVoice {
     /** Whether own recognition listens to [language]: chosen, and its model is here. */
     fun listensTo(context: Context, language: String): Boolean = modelFor(context, language) != null
 
+    /** Whether own recognition listens to any language: chosen, and a model is here. */
+    fun listens(context: Context): Boolean = models(context).let { models -> VoicePrefs(context).ownEngine && models.all.any(models::isReady) }
+
     internal fun modelFor(context: Context, language: String): OwnModel? {
         if (!VoicePrefs(context).ownEngine) return null
         return installed(context, language)?.files(folder(context))
@@ -76,7 +80,7 @@ object OwnVoice {
 
     private fun installed(context: Context, language: String): SpeechModel? {
         val models = models(context)
-        return models.of(language).firstOrNull { models.unfit(it) == null && models.state(it) is SpeechModels.State.Installed }
+        return models.of(language).firstOrNull(models::isReady)
     }
 
     /** Whether own recognition could listen to [language] now, chosen or not (#1222). */
@@ -133,7 +137,7 @@ internal class PhoneSpeechModels(
     private val downloads: Executor = thread("speech-download"),
     private val lists: Executor = thread("speech-list"),
 ) : SpeechModels {
-    private class Job(val total: Long) {
+    private class Job(val total: Long, val isUpdate: Boolean) {
         var done = 0L
 
         @Volatile
@@ -170,12 +174,12 @@ internal class PhoneSpeechModels(
         val ids = LinkedHashSet(SpeechModel.entries.map { it.id }) + (offers().keys + here).sorted()
         return ids.mapNotNull { id ->
             val own = SpeechModel.entries.firstOrNull { it.id == id }
-            files.use(id, null)
             val model = store?.definition(id)?.let(SpeechModel::from)
-                ?: own?.takeIf { files.isThere(it.files(root)) }
+                ?: own?.takeIf { files.isThere(it.files(root), asShipped = true) }
                 ?: offers()[id]?.let(SpeechModel::from)
                 ?: own
-            model?.also { if (it !== own) files.use(id, it.expected) }
+            // In one step: the engine may be looking at the files right now.
+            model?.also { files.use(id, if (it === own) null else it.expected) }
         }
     }
 
@@ -194,13 +198,21 @@ internal class PhoneSpeechModels(
         val job = running[model.id]
         return when {
             model in removing -> SpeechModels.State.Removing
-            job != null -> SpeechModels.State.Downloading(job.done, job.total)
-            files.isThere(model.files(root)) -> SpeechModels.State.Installed(SpeechModels.Problem.NOT_REMOVED.takeIf { model in notRemoved })
+            job != null -> SpeechModels.State.Downloading(job.done, job.total, job.isUpdate)
+            files.isThere(model.files(root)) -> SpeechModels.State.Installed(
+                SpeechModels.Problem.NOT_REMOVED.takeIf { model in notRemoved } ?: failed[model.id], lacking[model.id] ?: 0,
+            )
             else -> SpeechModels.State.Absent(failed[model.id], store?.partial(model.id) ?: 0, lacking[model.id] ?: 0)
         }
     }
 
     override fun offer(model: SpeechModel): Long? = offers()[model.id]?.size
+
+    override fun update(model: SpeechModel): Long? {
+        val entry = offers()[model.id] ?: return null
+        val here = store?.definition(model.id) ?: return null
+        return entry.size.takeIf { entry.version > here.version && unfit(SpeechModel.from(entry)) == null }
+    }
 
     override fun check() {
         val store = store ?: return
@@ -234,11 +246,14 @@ internal class PhoneSpeechModels(
     override fun download(model: SpeechModel) {
         val store = store ?: return
         val entry = offers()[model.id] ?: return
-        if (state(model) !is SpeechModels.State.Absent) return
-        val job = Job(entry.size)
+        val state = state(model)
+        val isUpdate = state is SpeechModels.State.Installed && update(model) != null
+        if (state !is SpeechModels.State.Absent && !isUpdate) return
+        val job = Job(entry.size, isUpdate)
         running[model.id] = job
         failed -= model.id
         lacking -= model.id
+        notRemoved -= model
         tell()
         downloads.execute {
             if (!job.taken.compareAndSet(false, true)) return@execute
@@ -256,6 +271,7 @@ internal class PhoneSpeechModels(
                     }
                 },
                 cancelled = { job.cancelled },
+                whenFree = { change -> if (isUpdate) changeWhenFree(entry, change) else change() },
             )
             // The part of a stopped download goes, so that nothing stays that the user did not want.
             if (job.cancelled) store.deletePartial(entry.id)
@@ -263,12 +279,26 @@ internal class PhoneSpeechModels(
         }
     }
 
+    /** Runs [change] once the engine has let go of the older version, whose files are not the ones to be looked for after it. Waits for it. */
+    private fun changeWhenFree(entry: SpeechEntry, change: () -> Unit) {
+        val done = CountDownLatch(1)
+        whenFree {
+            try {
+                change()
+                if (store?.definition(entry.id)?.version == entry.version) files.use(entry.id, SpeechModel.from(entry).expected)
+            } finally {
+                done.countDown()
+            }
+        }
+        done.await()
+    }
+
     private fun ended(model: SpeechModel, job: Job, answer: FileAnswer) {
         running -= model.id
         known = null
         when (answer) {
             // Cancel may have come once the store had asked for the last time.
-            FileAnswer.Done -> if (job.cancelled) return remove(model) else installed()
+            FileAnswer.Done -> if (!job.isUpdate) { if (job.cancelled) return remove(model) else installed() }
             is FileAnswer.Waiting -> if (!job.cancelled) {
                 failed[model.id] = if (answer.decision == NetworkRule.Decision.WAIT_FOR_WIFI) SpeechModels.Problem.WIFI else SpeechModels.Problem.OFFLINE
             }

@@ -5,6 +5,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -172,6 +173,56 @@ class ThreadedMicrophoneTest {
         go.countDown()
         assertEquals(DRAINED, heard.sound.poll(WAIT_S, TimeUnit.SECONDS))
         assertEquals(0, source.starts.get())
+        assertEquals(1, source.releases.get())
+    }
+
+    /** A recorder that Android takes long to open. */
+    private class Slow(private val source: FakeSource) : ThreadedMicrophone.Source by source {
+        val opening = CountDownLatch(1)
+        val go = CountDownLatch(1)
+        val released = CountDownLatch(1)
+
+        override fun start(): Microphone.Problem? {
+            opening.countDown()
+            go.await(WAIT_S, TimeUnit.SECONDS)
+            return source.start()
+        }
+
+        override fun release() {
+            source.release()
+            released.countDown()
+        }
+    }
+
+    @Test
+    fun `closing does not wait for a recorder that is being opened, which is let go as soon as it is`() {
+        val slow = Slow(FakeSource())
+        val microphone = microphone { slow }
+        val heard = Heard()
+        microphone.open(heard)
+        assertTrue(slow.opening.await(WAIT_S, TimeUnit.SECONDS))
+        val closing = Thread { microphone.close() }.apply { start(); join(WAIT_S * 100) }
+        val waited = closing.isAlive
+        slow.go.countDown()
+        assertFalse("close() waits for Android", waited)
+        assertTrue(slow.released.await(WAIT_S, TimeUnit.SECONDS))
+        assertNull(main.poll())
+        assertTrue(heard.told.isEmpty() && heard.sound.isEmpty())
+    }
+
+    @Test
+    fun `done while the recorder is being opened, it stops as soon as it is and hands on what it has`() {
+        val source = FakeSource().apply { rest = listOf(800) }
+        val slow = Slow(source)
+        val microphone = microphone { slow }
+        val heard = Heard()
+        microphone.open(heard)
+        assertTrue(slow.opening.await(WAIT_S, TimeUnit.SECONDS))
+        val finishing = Thread { microphone.finish() }.apply { start(); join(WAIT_S * 100) }
+        val waited = finishing.isAlive
+        slow.go.countDown()
+        assertFalse("finish() waits for Android", waited)
+        assertEquals(listOf(800, DRAINED), List(2) { heard.sound.poll(WAIT_S, TimeUnit.SECONDS) })
         assertEquals(1, source.releases.get())
     }
 

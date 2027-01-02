@@ -139,7 +139,7 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
         val name = model.title
         addView(ctx.cardTitle(name))
         addView(ctx.note(model.does))
-        val here = models.state(model).let { it is State.Installed || it == State.Removing }
+        val here = models.state(model).let { it is State.Installed || it == State.Removing || it is State.Downloading && it.isUpdate }
         addView(ctx.note(ctx.getString(if (here) R.string.voice_model_takes else R.string.voice_model_will_take, ctx.voiceSize(model.bytes))))
         val unfit = unfitText(model)
         when (val state = models.state(model)) {
@@ -176,7 +176,10 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
             }
             is State.Installed -> {
                 addView(ctx.note(unfit ?: ctx.getString(R.string.voice_model_here)))
-                state.problem?.let { addView(ctx.note(text(it))) }
+                if (state.missing > 0) addView(ctx.note(ctx.noRoom(state.missing))) else state.problem?.let { addView(ctx.note(text(it))) }
+                models.update(model)?.let { bytes ->
+                    addView(action("${ctx.getString(R.string.language_packs_update)} · ${ctx.voiceSize(bytes)}", name) { models.download(model) })
+                }
                 addView(action(R.string.language_packs_remove, name) { askRemove(model, name) })
             }
             State.Removing -> addView(ctx.note(R.string.voice_model_removing))

@@ -18,12 +18,12 @@ internal interface Microphone {
     fun open(events: Events)
 
     /**
-     * The user is done: nothing more is recorded when this returns. What was recorded until then is still handed on, and
-     * then [Events.drained] is told.
+     * The user is done: nothing more is recorded when this returns, or, while the recorder is still being opened, as soon
+     * as it is open. What was recorded until then is still handed on, and then [Events.drained] is told.
      */
     fun finish()
 
-    /** The microphone is free when this returns, and no event comes after it. */
+    /** No event comes after this. The microphone is free when it returns, or, while it is still being opened, as soon as it is open. */
     fun close()
 
     interface Events {
@@ -106,12 +106,18 @@ internal class ThreadedMicrophone(
 
         override fun run() {
             val from = source() // records nothing yet
-            // Under the lock, so that a close meanwhile either finds it recording and stops it, or keeps it from starting.
-            val problem = synchronized(lock) {
+            val isDone = synchronized(lock) {
                 if (ended) return from.release()
+                if (isLast) opened = from
+                isLast
+            }
+            if (isDone) return drained() // done before it began
+            // Not under the lock: Android may take long to open it, and the main thread would wait for that in close() and finish().
+            val problem = from.start()
+            synchronized(lock) {
+                if (ended) return from.release() // closed meanwhile
                 opened = from
-                if (isLast) return drained() // done before it began
-                from.start()
+                if (isLast) from.stop()
             }
             if (problem != null) return fail(problem)
             tell { events.opened() }

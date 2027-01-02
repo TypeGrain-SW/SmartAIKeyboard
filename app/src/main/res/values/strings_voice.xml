@@ -72,8 +72,12 @@
     <string name="voice_consent_desc">What voice typing does with the microphone</string>
     <string name="voice_consent_what">Typegrain uses the microphone to write down what you say. It records audio only after you tap the microphone, and only while the voice panel is open and says that it is listening.</string>
     <string name="voice_consent_phone">The audio goes to this phone\'s own speech recognition and stays on this phone. Only if you allow online recognition in the settings may the speech service send it to its servers.</string>
+    <!-- In place of the one above when Typegrain's own recognition is to listen. -->
+    <string name="voice_consent_own">Typegrain itself turns the audio into text, right on this phone. The audio does not leave the phone.</string>
     <string name="voice_consent_keep">Typegrain does not keep the audio or send it anywhere, and learns nothing from what you say. The text goes only into the field you are writing in.</string>
     <string name="voice_consent_after">Android asks for the microphone next. You can change your mind at any time in Settings &gt; Voice typing.</string>
+    <!-- In place of the one above when Android allows the microphone already. -->
+    <string name="voice_consent_change">You can change your mind at any time in Settings &gt; Voice typing.</string>
     <string name="voice_consent_agree">Agree and continue</string>
     <string name="voice_consent_not_now">Not now</string>
     <string name="voice_consent_done">Voice typing is ready. Tap the microphone to speak.</string>

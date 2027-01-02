@@ -101,7 +101,7 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
      * who listens, null while nobody does. [offer]: the size ("248 MB") of
      * Typegrain's own model for the language, when the user chose own recognition and does not have it yet (#999); it is
      * offered while nobody speaks and nothing else has to be done first. [ownReady]: such a model is on the phone, and
-     * could take over from a recognizer of the phone that does not answer.
+     * could take over from a recognizer of the phone that does not answer or does not have the language.
      */
     fun show(
         state: State, language: String, onlyHere: Boolean, online: Boolean, offer: String? = null,
@@ -116,8 +116,7 @@ class VoicePanelView(context: Context) : LinearLayout(context) {
             else -> ""
         }
         val busy = state is State.Starting || state is State.Listening || state is State.Finishing
-        help = message.help ?: when {
-            ownReady && state == State.Failed(SpeechError.NOT_ANSWERING) -> VoiceHelp.USE_OWN
+        help = if (ownReady && !busy) VoiceHelp.USE_OWN else message.help ?: when {
             offer != null && !busy -> VoiceHelp.OWN_MODEL
             else -> null
         }

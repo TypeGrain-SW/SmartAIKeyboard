@@ -66,9 +66,12 @@ class SpeechStore(private val root: File, private val packs: PackStore) {
 
     /**
      * Downloads [entry]'s zip, going on where a broken download stopped, checks it and installs it. [progress] gets
-     * the bytes done of [SpeechEntry.size].
+     * the bytes done of [SpeechEntry.size]. [whenFree] runs the change of the folders while nobody reads an older version
+     * of the model, and returns once it is done.
      */
-    fun install(entry: SpeechEntry, progress: (Long) -> Unit, cancelled: () -> Boolean): FileAnswer {
+    fun install(
+        entry: SpeechEntry, progress: (Long) -> Unit, cancelled: () -> Boolean, whenFree: (() -> Unit) -> Unit = { it() },
+    ): FileAnswer {
         tmp.deleteRecursively()
         val part = File(downloads, "${entry.id}_${entry.sha256.take(16)}$PART")
         parts(entry.id).filter { it != part }.forEach { it.delete() } // of another version
@@ -84,9 +87,9 @@ class SpeechStore(private val root: File, private val packs: PackStore) {
                 return unpacked
             }
             File(folder, DEFINITION).writeText(JSONObject(entry.raw).toString())
-            val place = File(root, entry.id)
-            if (place.exists() && !place.deleteRecursively()) throw IOException("the old folder stays")
-            if (!folder.renameTo(place)) throw IOException("not renamed")
+            var isIn = false
+            whenFree { isIn = putIn(folder, File(root, entry.id)) }
+            if (!isIn) throw IOException("not renamed")
             part.delete()
             FileAnswer.Done
         } catch (e: IOException) {
@@ -96,7 +99,15 @@ class SpeechStore(private val root: File, private val packs: PackStore) {
         }
     }
 
+    /** [folder] takes the [place] of the version there, which stays when that fails. */
+    private fun putIn(folder: File, place: File): Boolean {
+        val old = File(tmp, "${place.name}$OLD")
+        if (place.exists() && !place.renameTo(old)) return false
+        return folder.renameTo(place).also { if (!it) old.renameTo(place) }
+    }
+
     private companion object {
+        const val OLD = ".old"
         const val DEFINITION = "model.json"
         const val PART = ".part"
     }

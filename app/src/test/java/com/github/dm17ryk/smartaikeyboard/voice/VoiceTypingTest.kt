@@ -19,7 +19,10 @@ class VoiceTypingTest {
         override var privacy = FieldPrivacy.NORMAL
         override var incognito = false
         override var onlineConsent = false
-        override var microphoneAllowed = true
+        var microphoneAllowed = true
+        var languageAllowed: String? = null
+        override fun microphoneAllowed(language: String) = microphoneAllowed && languageAllowed.let { it == null || language.startsWith(it) }
+        override var screenOn = true
         var writable = true
         var onInsert: () -> Unit = {}
         override fun insert(segment: String): Boolean {
@@ -69,6 +72,19 @@ class VoiceTypingTest {
         assertEquals("tr-TR", spoken)
     }
 
+    /** Each engine has a consent of its own, and the language decides which one listens (the review of #1242). */
+    @Test
+    fun `the consent asked about while it listens is that of the language spoken, at the tap that of the keyboard`() {
+        host.languageAllowed = "en"
+        listening()
+        host.language = "he"
+        phone.listener.onFinal("One.")
+        timer.advance(1_000)
+        assertTrue("${voice.state}", voice.state is State.Listening || voice.state == State.Starting)
+        voice.start()
+        assertEquals(State.NeedsPermission, voice.state)
+    }
+
     @Test
     fun `the second time it listens at once`() {
         listening()
@@ -88,6 +104,65 @@ class VoiceTypingTest {
         assertEquals(1, service.opened.size)
         service.questions.last()(nothing)
         assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+    }
+
+    @Test
+    fun `a language that a silent recognizer turned out not to have is looked for elsewhere at the next tap`() {
+        service.canAsk = false // Android 12
+        host.onlineConsent = true
+        host.language = "he"
+        voice.start()
+        assertEquals(SpeechSource.ON_DEVICE, phone.source)
+        phone.listener.onError(SpeechErrors.LANGUAGE_NOT_SUPPORTED)
+        assertEquals(State.Failed(SpeechError.LANGUAGE_NOT_SUPPORTED), voice.state)
+        voice.start()
+        assertEquals("online, as the user allowed", SpeechSource.DEFAULT, phone.source)
+        voice.cancel()
+        host.onlineConsent = false
+        voice.start()
+        assertEquals(State.Unavailable(VoiceRoute.NeedsOnline), voice.state)
+        host.language = "en"
+        voice.start()
+        assertEquals("another language is tried", SpeechSource.ON_DEVICE, phone.source)
+    }
+
+    @Test
+    fun `with no other way the recognizer is tried again after that was said, as the language may be there now`() {
+        service.canAsk = false
+        service.present -= SpeechSource.DEFAULT
+        voice.start()
+        phone.listener.onError(SpeechErrors.LANGUAGE_UNAVAILABLE)
+        voice.start()
+        assertEquals(State.Unavailable(VoiceRoute.NoLanguage), voice.state)
+        voice.start()
+        assertEquals(2, service.opened.size)
+    }
+
+    @Test
+    fun `the same on a newer phone whose recognizer does not answer`() {
+        host.onlineConsent = true
+        voice.start()
+        timer.advance(SpeechSupportCheck.WAIT_MS)
+        assertEquals(SpeechSource.ON_DEVICE, phone.source)
+        phone.listener.onError(SpeechErrors.LANGUAGE_NOT_SUPPORTED)
+        voice.start()
+        timer.advance(SpeechSupportCheck.WAIT_MS)
+        assertEquals(SpeechSource.DEFAULT, phone.source)
+    }
+
+    @Test
+    fun `with the screen off nothing listens`() {
+        host.screenOn = false
+        voice.start()
+        service.questions.last()(english)
+        assertEquals(State.Off, voice.state)
+        assertEquals(0, service.opened.size)
+        host.screenOn = true
+        listening()
+        host.screenOn = false
+        phone.listener.onFinal("One.")
+        timer.advance(60_000)
+        assertEquals("not the next one either", State.Off, voice.state)
     }
 
     @Test

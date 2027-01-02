@@ -34,7 +34,6 @@ internal fun voicePage(host: SettingsHost): PageContent {
     val ctx = host.activity
     val prefs = VoicePrefs(ctx)
     val languages = VoiceLanguageRows(ctx, prefs)
-    val engine = VoiceEngineSection(ctx, prefs) { languages.ask() }
     val microphone = ctx.column()
 
     fun showMicrophone() {
@@ -45,12 +44,17 @@ internal fun voicePage(host: SettingsHost): PageContent {
             if (on) ctx.button(R.string.voice_microphone_stop) {
                 // Android's permission stays, for My sounds; without the consent the keyboard does not listen.
                 prefs.disclosureAccepted = false
+                prefs.ownDisclosureAccepted = false
                 showMicrophone()
             } else ctx.button(R.string.voice_allow) { host.open(SettingsPage.VOICE_CONSENT) },
             LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT),
         )
     }
 
+    val engine = VoiceEngineSection(ctx, prefs) {
+        languages.ask()
+        showMicrophone() // each engine has a yes of its own
+    }
     val root = ctx.column {
         addView(ctx.note(R.string.voice_intro))
 
@@ -133,7 +137,12 @@ private class VoiceLanguageRows(private val ctx: Context, private val prefs: Voi
         val answers = mutableMapOf<SpeechSource, SpeechSupport>()
         val wanted = VoiceRoute.wantedTag(codes.firstOrNull() ?: return, Locale.getDefault(), AndroidSpeechService::regionOf)
         val open = mutableListOf<() -> Unit>()
-        for (source in SpeechSource.entries) {
+        // With "Only on this phone" on the default service is not opened, not even to ask: it may go online. That it is there is said.
+        val asked = if (prefs.onlyOnPhone) listOf(SpeechSource.ON_DEVICE) else SpeechSource.entries
+        if (prefs.onlyOnPhone) {
+            answers[SpeechSource.DEFAULT] = if (service.available(SpeechSource.DEFAULT)) SpeechSupport.Unknown else SpeechSupport.None
+        }
+        for (source in asked) {
             open += check.ask(source, wanted) { support ->
                 if (mine != run) return@ask
                 answers[source] = support

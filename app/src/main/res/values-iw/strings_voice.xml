@@ -64,8 +64,10 @@
     <string name="voice_consent_desc">מה ההקלדה הקולית עושה עם המיקרופון</string>
     <string name="voice_consent_what">Typegrain משתמשת במיקרופון כדי לכתוב את מה שאתם אומרים. היא מקליטה שמע רק אחרי שהקשתם על המיקרופון, ורק כל עוד הלוח הקולי פתוח וכתוב בו שהוא מקשיב.</string>
     <string name="voice_consent_phone">השמע עובר לזיהוי הדיבור של הטלפון עצמו ונשאר בטלפון. רק אם תאשרו זיהוי מקוון בהגדרות, שירות הדיבור עשוי לשלוח אותו לשרתים שלו.</string>
+    <string name="voice_consent_own">Typegrain עצמה הופכת את השמע לטקסט, ממש בטלפון הזה. השמע לא יוצא מהטלפון.</string>
     <string name="voice_consent_keep">Typegrain לא שומרת את השמע, לא שולחת אותו לשום מקום ולא לומדת דבר ממה שאתם אומרים. הטקסט נכנס רק לשדה שבו אתם כותבים.</string>
     <string name="voice_consent_after">אחר כך Android תבקש גישה למיקרופון. אפשר לשנות את דעתכם בכל רגע: הגדרות &gt; הקלדה קולית.</string>
+    <string name="voice_consent_change">אפשר לשנות את דעתכם בכל רגע: הגדרות &gt; הקלדה קולית.</string>
     <string name="voice_consent_agree">הסכמה והמשך</string>
     <string name="voice_consent_not_now">לא עכשיו</string>
     <string name="voice_consent_done">ההקלדה הקולית מוכנה. הקישו על המיקרופון ודברו.</string>

@@ -114,15 +114,78 @@ class VoicePageTest {
     @Test
     fun `each language says what this phone reports, and no more`() {
         val page = open(SettingsPage.VOICE)
-        val asked = speech.questions.takeLast(2)
-        asked[0](SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US"), downloadable = listOf("ru-RU"))))
-        asked[1](SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US"))))
+        speech.questions.last()(SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US"), downloadable = listOf("ru-RU"))))
         idle()
+        assertEquals("the default service may go online: it is not even asked", setOf(SpeechSource.ON_DEVICE), speech.asked.toSet())
         val rows = page.texts().map { it.text.toString() }.toList()
         fun row(name: String, state: Int) = app.getString(R.string.voice_lang_row, name, app.getString(state))
         assertTrue(rows.toString(), row("English", R.string.voice_lang_ready) in rows)
         assertTrue(row("Russian", R.string.voice_lang_download) in rows)
         assertTrue(row("Hebrew", R.string.voice_lang_online_maybe) in rows)
+    }
+
+    @Test
+    fun `once the user allows going online the default service is asked too`() {
+        prefs.onlyOnPhone = false
+        val page = open(SettingsPage.VOICE)
+        val asked = speech.questions.takeLast(2)
+        assertEquals(SpeechSource.entries, speech.asked.takeLast(2))
+        asked[0](SupportAnswer.Languages(SpeechLanguages(installed = listOf("en-US"))))
+        asked[1](SupportAnswer.Languages(SpeechLanguages(online = listOf("he-IL"))))
+        idle()
+        assertTrue(app.getString(R.string.voice_lang_row, "Hebrew", app.getString(R.string.voice_lang_online)) in page.shown())
+    }
+
+    @Test
+    fun `each engine has its own text and its own yes`() {
+        models.states[SpeechModel.RUSSIAN_ENGLISH] = State.Installed()
+        for (own in listOf(false, true)) {
+            prefs.ownEngine = own
+            val page = open(SettingsPage.VOICE_CONSENT)
+            val shown = page.shown()
+            assertEquals(own, text(R.string.voice_consent_own) in shown)
+            assertEquals(!own, text(R.string.voice_consent_phone) in shown)
+            assertFalse(prefs.agreed(own))
+            page.tap(R.string.voice_consent_agree)
+            assertTrue(prefs.agreed(own))
+            assertEquals("only to this one", own, prefs.ownDisclosureAccepted)
+        }
+        open(SettingsPage.VOICE).let { page ->
+            shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+            page.engines()[0].performClick()
+            page.tap(R.string.voice_microphone_stop)
+            assertFalse(prefs.disclosureAccepted || prefs.ownDisclosureAccepted)
+        }
+    }
+
+    @Test
+    fun `the page that the keyboard opens is about the engine that is to listen there`() {
+        prefs.ownEngine = true
+        models.states[SpeechModel.HEBREW] = State.Installed()
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
+        val intent = Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_PAGE, SettingsPage.VOICE_CONSENT.name)
+            .putExtra(SettingsActivity.EXTRA_OWN_VOICE, false) // an English keyboard, and the model is for Hebrew
+        val page = Robolectric.buildActivity(SettingsActivity::class.java, intent).setup().get().also { idle() }
+        assertTrue(text(R.string.voice_consent_phone) in page.shown())
+        assertTrue("Android will not ask again", text(R.string.voice_consent_change) in page.shown())
+        assertFalse(text(R.string.voice_consent_after) in page.shown())
+    }
+
+    @Test
+    fun `an installed model with a newer version offers the update`() {
+        models.states[SpeechModel.HEBREW] = State.Installed()
+        fun updates(page: SettingsActivity) = page.texts().filter { plain(it.text.toString()) == "Update · 72 MB" }.toList()
+        assertTrue(updates(open(SettingsPage.VOICE)).isEmpty())
+        models.updates[SpeechModel.HEBREW] = 72_000_000
+        val page = open(SettingsPage.VOICE)
+        updates(page).single().performClick()
+        assertEquals(listOf("download HEBREW"), models.calls)
+        prefs.ownEngine = true
+        models.set(SpeechModel.HEBREW, State.Downloading(0, 72_000_000, isUpdate = true))
+        assertTrue("the version before goes on working", OwnVoice.listensTo(app, "he"))
+        models.updates.clear()
+        models.set(SpeechModel.HEBREW, State.Installed(Problem.NETWORK))
+        assertTrue(text(R.string.language_packs_network) in page.shown())
     }
 
     private fun SettingsActivity.engines() = descendants(window.decorView).filterIsInstance<RadioButton>().toList()

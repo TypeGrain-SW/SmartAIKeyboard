@@ -645,6 +645,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         const val EXTRA_HIGHLIGHT = "highlight"
         /** True when the keyboard opened the feedback form for an AI result (#676): Back closes Settings. */
         const val EXTRA_BACK_TO_APP = "back_to_app"
+        /** With [SettingsPage.VOICE_CONSENT] from the keyboard: Typegrain's own recognition is to listen, not the phone's. */
+        const val EXTRA_OWN_VOICE = "own_voice"
         /** Android's list of keyboards (#1180); below those of the Activity Result API. */
         private const val REQUEST_KEYBOARD_LIST = 1180
         internal const val PICKER_AFTER_MS = 300L

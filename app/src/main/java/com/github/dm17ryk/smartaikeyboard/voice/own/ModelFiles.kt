@@ -44,9 +44,9 @@ internal class ModelFiles(private val lists: Map<String, List<Expected>> = KNOWN
         return Found(missing.map { it.name }, there.filterNot { isRight(it, list[it.name]) }.map { it.name })
     }
 
-    /** Whether all files of [model] are there in the right size: quick, reads none of them. */
-    fun isThere(model: OwnModel): Boolean {
-        val sizes = listOf(model).associate { it.name to it.size }
+    /** Whether all files of [model] are there in the right size: quick, reads none of them. [asShipped]: as the app came with it, whatever is described now. */
+    fun isThere(model: OwnModel, asShipped: Boolean = false): Boolean {
+        val sizes = (if (asShipped) lists[model.name].orEmpty() else listOf(model)).associate { it.name to it.size }
         return model.files.all { it.isFile && it.length() == sizes[it.name] }
     }
 

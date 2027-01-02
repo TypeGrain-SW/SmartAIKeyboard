@@ -114,19 +114,23 @@ class SpeechStoreTest {
         return out.toByteArray()
     }
 
-    private fun entry(id: String = this.id, engine: String = "tinyasr", content: ByteArray = zip, language: String = "he"): JSONObject {
+    private fun entry(
+        id: String = this.id, engine: String = "tinyasr", content: ByteArray = zip, language: String = "he", version: Int = 1, files: Map<String, ByteArray> = this.files,
+    ): JSONObject {
         val listed = JSONObject()
         files.forEach { (name, bytes) -> listed.put(name, JSONObject().put("bytes", bytes.size).put("sha256", sha(bytes))) }
         return JSONObject()
-            .put("kind", "speech").put("id", id).put("version", 1).put("engine", engine)
+            .put("kind", "speech").put("id", id).put("version", version).put("engine", engine)
             .put("languages", JSONArray(listOf(language))).put("name", "TinyASR Hebrew").put("license", "Apache-2.0")
             .put("author", "The TinyASR authors").put("memoryMb", 125).put("phoneMb", 1500)
             .put("live", true).put("punctuation", false).put("sparing", true)
             .put("size", content.size).put("sha256", sha(content)).put("urls", JSONArray(listOf(url))).put("files", listed)
     }
 
+    private var serial = 1
+
     private fun catalog(vararg entries: JSONObject) =
-        JSONObject().put("format", 1).put("serial", 1).put("packs", JSONArray(entries.toList())).toString().toByteArray()
+        JSONObject().put("format", 1).put("serial", serial).put("packs", JSONArray(entries.toList())).toString().toByteArray()
 
     private fun publish(vararg entries: JSONObject = arrayOf(entry())) {
         val bytes = catalog(*entries)
@@ -362,6 +366,80 @@ class SpeechStoreTest {
             removals[left].invoke()
             assertEquals(left, emptied)
         }
+    }
+
+    /** Version 1 is here, and the catalogue has version 2 with other files. */
+    private fun withUpdate(): PhoneSpeechModels {
+        publish()
+        serve()
+        listed().download(SpeechModel.HEBREW)
+        val newer = files + ("he.tzf" to "better".toByteArray())
+        val content = zip(newer)
+        serial = 2
+        publish(entry(content = content, version = 2, files = newer))
+        serve(content)
+        val models = models()
+        assertNull("not before the list was asked for", models.update(models.of("he").single()))
+        models.check()
+        assertEquals(content.size.toLong(), models.update(models.of("he").single()))
+        return models
+    }
+
+    private fun version() = JSONObject(File(root, "$id/model.json").readText()).getInt("version")
+
+    @Test
+    fun `an installed model is updated, once the engine let go of the files it reads`() {
+        val queue = ArrayList<Runnable>()
+        withUpdate()
+        val models = models { queue += it }
+        val model = models.of("he").single()
+        models.download(model)
+        assertTrue((models.state(model) as State.Downloading).isUpdate)
+        val work = Thread { queue.single().run() }.apply { start() }
+        val until = System.nanoTime() + 30_000_000_000
+        while (removals.isEmpty() && System.nanoTime() < until) Thread.sleep(5)
+        assertEquals("the old one stays until then", 1, version())
+        removals.single()()
+        work.join(30_000)
+        assertEquals(2, version())
+        val now = models.of("he").single()
+        assertEquals(State.Installed(), models.state(now))
+        assertNull(models.update(now))
+        assertEquals("the choice of the engine stays as it is", 1, installs)
+        assertFalse(File(root, ".tmp").exists())
+    }
+
+    @Test
+    fun `an update that breaks off or is stopped leaves the model as it was`() {
+        val models = withUpdate()
+        val model = models.of("he").single()
+        server[url] = { HttpResponse(503, emptyMap(), ByteArray(0).inputStream()) }
+        models.download(model)
+        assertEquals(State.Installed(Problem.SERVER), models.state(models.of("he").single()))
+        assertEquals(1, version())
+        assertTrue("it can be tried again", models.update(model) != null)
+        assertEquals(0, removals.size)
+    }
+
+    @Test
+    fun `while the list of models is read anew an installed one is never without its files' description`() {
+        publish(entry(id = "newer-he"))
+        serve()
+        val models = listed()
+        models.download(models.of("he").last())
+        val described = object : java.util.concurrent.ConcurrentHashMap<String, Any>() {
+            var removed = 0
+            override fun remove(key: String): Any? = super.remove(key).also { if (it != null) removed++ }
+        }
+        val files = PhoneSpeechModels::class.java.getDeclaredField("files").apply { isAccessible = true }.get(models)
+        ModelFiles::class.java.getDeclaredField("described").apply { isAccessible = true }.set(files, described)
+        models.all // the description of this list
+        models.check()
+        models.all
+        models.check()
+        assertEquals(State.Installed(), models.state(models.of("he").last()))
+        assertTrue("newer-he" in described.keys)
+        assertEquals(0, described.removed)
     }
 
     @Test

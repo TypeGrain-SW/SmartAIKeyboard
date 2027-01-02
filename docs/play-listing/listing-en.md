@@ -16,7 +16,7 @@ Typegrain Keyboard
 A keyboard that corrects and learns on your phone. No account, no ads.
 ```
 
-## Full description (3,917 / 4,000)
+## Full description (3,988 / 4,000)
 
 ```text
 Typegrain is a keyboard for Android that corrects your typing and learns how you type, right on your phone. It is built for typing in any language. English, Russian and Hebrew are the first to have their own keys, dictionaries and autocorrect, and more languages are planned.
@@ -38,7 +38,7 @@ Learning on your phone
 
 Tools above the keys
 • Clipboard history for texts and pictures: tap to paste, pin what you want to keep. Unpinned copies go after an hour unless you choose otherwise. Copies marked as sensitive are never kept.
-• Translate runs on the phone with Google ML Kit language packs for dozens of languages; translations are powered by Google Translate (https://cloud.google.com/translate). For fun, it also writes Morse code, Braille, runes and ASCII-art banners.
+• Translate runs on the phone with Google ML Kit language packs for dozens of languages; translations are powered by Google Translate (https://cloud.google.com/translate). For fun: Morse code, Braille, runes and ASCII-art banners.
 • Fix & style, Fix errors and Punctuation correct a text or rewrite it in another tone. They run on an optional AI model that works on the phone. You download it once in Settings; the default model is about 5 GB.
 • Draw me turns a word into a picture made of characters. Picture to art turns a photo into text art.
 • Emoji, an Edit text panel and a one-handed mode.
@@ -51,16 +51,16 @@ Your look and sound
 • Large keys and a magnifying lens for low vision.
 
 Privacy, in plain words
-• Typing, autocorrect and learning work without the internet. What you type is not sent to us or to anyone else. The one exception is the corrected-words option below, which you turn on yourself.
+• Typing, autocorrect and learning work without the internet. What you type is not sent to us or to anyone else. The one exception is the corrected-words option below, if you turn it on.
 • No account, no ads and no analytics of our own.
 • What the keyboard learns stays in the app's private storage, is left out of Android's backups, and can be erased with one button.
 • The microphone is used only for voice typing, while its panel is listening, and while you record in My sounds. Your voice stays on the phone unless you allow online recognition.
-• The app goes online only for what you start or turn on: downloading an AI model, a translation pack or a font, or sending a crash report or a message to the developer. Once you open Translate, Google ML Kit sends Google technical usage data, never your text.
+• The app goes online only for what you start or turn on: seeing what can be downloaded, downloading an AI model, a speech model, a keyboard language, a translation pack or a font, or sending a crash report or a message to the developer. Once you open Translate, Google ML Kit sends Google technical usage data, never your text.
 • Anonymous typing statistics are off until you turn them on. They hold no words unless you also choose to send corrected common words.
-• When you turn on any keyboard, Android warns that it can collect what you type. Our privacy policy lists everything the app keeps and sends.
+• Android warns that any keyboard can collect what you type. Our privacy policy lists all that the app keeps and sends.
 
 Source code
-The app is free. Its source code is published on GitHub under the PolyForm Noncommercial License, so anyone can check what it does.
+The app is free. Its source code is on GitHub under the PolyForm Noncommercial License, so anyone can check what it does.
 ```
 
 ## Lines that depend on the build

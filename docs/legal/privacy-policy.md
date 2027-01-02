@@ -307,7 +307,10 @@ Debug mode is **off** by default.
 - what the keyboard corrected and why, the suggestions shown while you type, and the suggestions, emoji and phrases you picked;
 - the name of the app you type in and the type of the field;
 - **the text of the field**: up to 4,000 characters before the cursor and 1,000 after it, so up to 5,000 characters. It is recorded when the keyboard closes, and when a field you typed in turns empty, which usually means the message was sent;
+- for voice typing: which speech recognizer listens, the language, times, error codes, and whether there was sound;
 - at the start of each log file: your phone's maker and model, its Android version, and the app version.
+
+What you dictate is never in the log. Once you have used voice typing, neither is text that a field already held when you opened it.
 
 Nothing is recorded in password, e-mail, web address or private (incognito) fields, in fields that ask not to be learned from, or while **learning from typing** is turned off.
 

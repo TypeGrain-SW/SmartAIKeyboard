@@ -8,6 +8,10 @@ class FakeSpeechModels : SpeechModels {
     val offers = mutableMapOf<SpeechModel, Long>()
     val unfits = mutableMapOf<SpeechModel, SpeechModels.Unfit>()
     val calls = mutableListOf<String>()
+    val updates = mutableMapOf<SpeechModel, Long>()
+
+    /** How often a model's files were looked at. */
+    var looks = 0
 
     override var listener: (() -> Unit)? = null
     override var canCheck = false
@@ -20,7 +24,8 @@ class FakeSpeechModels : SpeechModels {
     }
 
     override fun unfit(model: SpeechModel) = unfits[model]
-    override fun state(model: SpeechModel) = states.getValue(model)
+    override fun state(model: SpeechModel) = states.getValue(model).also { looks++ }
+    override fun update(model: SpeechModel) = updates[model]
     override fun offer(model: SpeechModel) = offers[model]
     override fun download(model: SpeechModel) { calls += "download $model" }
     override fun cancel(model: SpeechModel) { calls += "cancel $model" }

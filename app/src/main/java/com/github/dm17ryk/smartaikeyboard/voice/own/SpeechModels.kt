@@ -108,6 +108,10 @@ interface SpeechModels {
     /** What there is to download for [model], in bytes; null while no catalogue has it, and then nothing offers it. */
     fun offer(model: SpeechModel): Long?
 
+    /** What a newer version of the installed [model] takes to download, in bytes; null without one that can run here. */
+    fun update(model: SpeechModel): Long? = null
+
+    /** Downloads [model], or its [update]. */
     fun download(model: SpeechModel)
     fun cancel(model: SpeechModel)
 
@@ -144,16 +148,22 @@ interface SpeechModels {
          * [missing]: so many bytes of room lacked, 0 when that is not known.
          */
         data class Absent(val problem: Problem? = null, val partial: Long = 0, val missing: Long = 0) : State
-        data class Downloading(val done: Long, val total: Long) : State
 
-        /** On this phone; [problem]: it could not be removed. */
-        data class Installed(val problem: Problem? = null) : State
+        /** [isUpdate]: the version before it is here, and goes on working. */
+        data class Downloading(val done: Long, val total: Long, val isUpdate: Boolean = false) : State
+
+        /** On this phone; [problem]: it could not be removed, or what went wrong with its update; [missing]: as in [Absent]. */
+        data class Installed(val problem: Problem? = null, val missing: Long = 0) : State
         data object Removing : State
     }
 }
 
 /** The models of a keyboard language or a tag, the one to be used first. */
 fun SpeechModels.of(language: String): List<SpeechModel> = SpeechModel.code(language).let { code -> all.filter { code in it.languages } }
+/** [model] is on this phone and can be used, also while a newer version comes. */
+internal fun SpeechModels.isReady(model: SpeechModel): Boolean =
+    unfit(model) == null && state(model).let { it is SpeechModels.State.Installed || it is SpeechModels.State.Downloading && it.isUpdate }
+
 /** [model] can be used, or can be had. */
 fun SpeechModels.isWithinReach(model: SpeechModel): Boolean =
     unfit(model) == null && (state(model) !is SpeechModels.State.Absent || offer(model) != null)

@@ -126,7 +126,9 @@ class VoicePanelServiceTest {
         tap(R.string.voice_start)
         speech.recognition.listener.onReady()
         assertFalse("not while listening", offer in shown())
+        val looks = models.looks
         speech.recognition.listener.onPartial("hello")
+        assertEquals("no file is looked at for each live text", looks, models.looks)
         assertTrue("hello" in shown())
         tap(R.string.voice_stop)
         speech.recognition.listener.onFinal("")
@@ -309,6 +311,13 @@ class VoicePanelServiceTest {
         speech.setup = "own"
         tapText(app.getString(R.string.voice_use_own))
         assertTrue(VoicePrefs(app).ownEngine)
+        assertEquals("the own one gets the sound itself: that is said first", opened, speech.opened.size)
+        tapText(app.getString(R.string.voice_allow))
+        val page = shadowOf(app).nextStartedActivity
+        assertEquals(SettingsPage.VOICE_CONSENT.name, page.getStringExtra(SettingsActivity.EXTRA_PAGE))
+        assertTrue(page.getBooleanExtra(SettingsActivity.EXTRA_OWN_VOICE, false))
+        VoicePrefs(app).ownDisclosureAccepted = true
+        tap(R.string.voice_start)
         answer(SpeechLanguages(installed = listOf("en-US")))
         assertEquals("it listens at once", opened + 1, speech.opened.size)
     }
