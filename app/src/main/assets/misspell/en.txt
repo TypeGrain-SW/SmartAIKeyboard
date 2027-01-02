@@ -218,7 +218,8 @@ lets	let's	<s> so now
 
 # More of the same (#1236). Left out: noone, surley, docter, nealy, sergent, sherriff and brillant (surnames), widnes and hendred (places), heros, miniscule and scarey (variants), nucular, probly, bizness and
 # liberry (written on purpose), personel, tought, throught and wheather (more than one reading); words or
-# names: stoping and stoped (mining). A word of another language may be listed ("succes"): it stays where the user types that
+# names: stoping and stoped (mining). As likely a slip of a commoner word, so the word before tells: ommit ("commit"), eigth ("eight"),
+# sence ("since"), wnat ("what"), theif ("their"). A word of another language may be listed ("succes"): it stays where the user types that
 # language ([SharedLetters]).
 beatiful	beautiful
 wonderfull	wonderful
@@ -411,7 +412,6 @@ decieved	deceived
 continously	continuously
 pidgeons	pigeons
 tresspassing	trespassing
-committe	committee
 puting	putting
 soliders	soldiers
 goodmorning	good morning
@@ -437,6 +437,9 @@ departement	department
 apartement	apartment
 portugese	Portuguese
 highschool	high school
+
+# A word with more than one right form, so it only leaves the dictionary and the word before tells (#1236): "the committee", "have committed".
+committe
 
 #not in the word list: misspellings typed by people; the letter model learns nothing from them
 
@@ -477,7 +480,6 @@ vaccum	vacuum
 vehical	vehicle
 visable	visible
 whitch	which
-wnat	want
 becouse	because
 becauce	because
 thankfull	thankful
@@ -492,10 +494,7 @@ hundered	hundred
 lonley	lonely
 univercity	university
 vacume	vacuum
-theif	thief
-eigth	eighth
 humerous	humorous
-ommit	omit
 togather	together
 sandwitch	sandwich
 shouldof	should have
@@ -505,6 +504,5 @@ desicion	decision
 lisence	license
 maintainance	maintenance
 nessecary	necessary
-sence	sense
 anual	annual
 technologie	technology

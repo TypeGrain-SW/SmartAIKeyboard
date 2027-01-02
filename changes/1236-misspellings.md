@@ -6,7 +6,7 @@ English "beatiful", "completly", "comission", Hebrew "מכייון", and several
 
 Test:
 - In Russian, type "исскуство", "ингридиент", "вообщем", "врядли" and "харашо", each with a space: each becomes the right form.
-- In English, type "definately", "theif", "beatiful" and "goodmorning", each with a space.
+- In English, type "definately", "becouse", "beatiful" and "goodmorning", each with a space.
 - In Hebrew, type "מכייון", "סליכה" and "תשובא", each with a space.
 - Undo one of them: the word comes back as you typed it.
 
