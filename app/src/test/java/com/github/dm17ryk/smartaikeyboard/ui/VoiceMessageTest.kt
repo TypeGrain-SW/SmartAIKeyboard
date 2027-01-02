@@ -42,6 +42,11 @@ class VoiceMessageTest {
     }
 
     @Test
+    fun `a recognizer that does not answer has no help of its own, the models decide it`() {
+        assertNull(help(State.Failed(SpeechError.NOT_ANSWERING)))
+    }
+
+    @Test
     fun `each reason has a text of its own`() {
         val apart = SpeechError.entries - SpeechError.LANGUAGE_NOT_DOWNLOADED
         assertEquals(apart.size, apart.map { VoiceMessage.of(State.Failed(it), onlyHere = false).text }.toSet().size)

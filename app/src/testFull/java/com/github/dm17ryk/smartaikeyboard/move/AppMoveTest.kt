@@ -13,6 +13,7 @@ import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.net.Uri
 import android.os.Looper
+import android.provider.Settings
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.BuildConfig
@@ -32,6 +33,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.NeverSuggest
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsReset
 import com.github.dm17ryk.smartaikeyboard.settings.TypingPrefs
+import com.github.dm17ryk.smartaikeyboard.settings.WizardUi
 import com.github.dm17ryk.smartaikeyboard.store.PersonalData
 import com.github.dm17ryk.smartaikeyboard.store.PersonalStore
 import org.junit.After
@@ -83,6 +85,8 @@ class AppMoveTest {
         AppMove.roleForTests = null
         AppMove.pinsForTests = null
         AppMove.beforeRestoreForTests = null
+        FirstRunHelp.keyboardEnabledForTests = null
+        WizardUi.listOpened = false
         AppMove.resetStartForTests()
         shadowOf(app.packageManager).deletePackage(old)
         wipe()
@@ -230,6 +234,20 @@ class AppMoveTest {
         assertEquals(setOf("literally", "блин"), NeverSuggest(app).words().toSet())
         assertEquals("STRONG", prefs(TypingPrefs.FILE).getString(TypingPrefs.KEY_AUTOCORRECT, null))
         assertEquals(old, MovePrefs(app).movedFrom)
+    }
+
+    @Test
+    fun `after a move the list of keyboards says what to tap`() {
+        handOff(backupWithWords())
+        FirstRunHelp.keyboardEnabledForTests = false
+        ShadowToast.reset()
+        moveIn(caller = old)
+        val started = generateSequence { shadowOf(app as Application).nextStartedActivity }.toList()
+        assertTrue("no list of keyboards", started.any { it.action == Settings.ACTION_INPUT_METHOD_SETTINGS })
+        assertTrue("nothing about the move", ShadowToast.showedToast(app.getString(R.string.move_done)))
+        // Said after the move's own words, so it is still up while the list is looked at.
+        assertEquals(app.getString(R.string.keyboard_list_switch), ShadowToast.getTextOfLatestToast())
+        assertTrue("the screens of this app say it too", WizardUi.listOpened)
     }
 
     @Test

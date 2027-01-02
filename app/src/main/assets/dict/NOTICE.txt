@@ -69,7 +69,8 @@ The corpus lines are unchanged. Since #1044 it also has families of adjectives t
 ("заморский"), named in tools/dict_paradigms/adjectives/ru.txt, with their forms from the same dictionary;
 Wikipedia and Tatoeba only showed which are used, no text of theirs is here. Since #788 it also has the forms of 1,325
 everyday words the list had no form of ("проулок"), named in tools/dict_paradigms/seeds/ru.txt: the full FrequencyWords list
-shows they are used, their forms are OpenCorpora's, and the LibreOffice ru_RU dictionary was only a check, no word of it is copied. CC BY-SA 3.0 lets an
+shows they are used, their forms are OpenCorpora's, and the LibreOffice ru_RU dictionary was only a check, no word of it is copied. About 1,700 nouns and 1,150 verbs in -ся more
+("маршрутка", "продуваются") came in the same way, chosen by a rule. CC BY-SA 3.0 lets an
 adaptation be shared under a later version, so the list stays under CC BY-SA 4.0 as before.
 
 Brand names (#678): en.txt and ru.txt end with the brand, product and company names the lists lacked
@@ -126,10 +127,13 @@ count in the FrequencyWords list, a search of Hebrew Wikipedia or Wiktionary, or
 They are added to the "#added" block (see above) at count 20. No list or text was copied.
 
 Hebrew places and names (#748): he.txt ends, after a "#generated places and names" line, with the
-names of places and people the list lacked ("לוד", "ערד"), each with count 1, from the same Wikidata
+names of places and people the list lacked ("חולון", "ערד"), with count 1, from the same Wikidata
 snapshot and the tool's own hand lists, written by tools/make_proper_nouns.py. he.bigrams.txt ends,
 after a "#generated pairs" line, with the word pairs of the names of Israel's towns ("ראש העין"),
 each with count 1, from the same snapshot; they are not Tatoeba counts.
+23 of Israel's towns in the block have a count above 1 (#764, tools/make_he_towns.py): the higher of their count in
+the OpenSubtitles 2018 Hebrew text (OPUS, mono/he.txt.gz), brought to the scale of the list, and one use for 1,400
+people of the town (Wikidata, CC0). "חולון" keeps count 1: with more it took a fix of an ordinary word.
 
 Word pair counts (en.bigrams.txt, ru.bigrams.txt, he.bigrams.txt)
 

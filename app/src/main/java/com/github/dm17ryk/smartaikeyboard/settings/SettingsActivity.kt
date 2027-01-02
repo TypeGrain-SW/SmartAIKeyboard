@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -17,7 +16,6 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -64,7 +62,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     private lateinit var heading: TextView
     /** The open page's header buttons ([PageContent.actions]), at the header's end side. */
     private lateinit var actions: LinearLayout
-    private lateinit var scroll: ScrollView
+    private lateinit var scroll: PageScrollView
     private lateinit var preview: LinearLayout
     /** The language whose letters the live keyboard shows ([PageContent.previewLetters]); null is English. */
     private var previewLetters: KeyboardLanguage? = null
@@ -204,6 +202,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
             return
         }
         keyboardWatch.stop() // back already, by itself or not
+        noteKeyboardOn()
+        content?.onFocus?.invoke()
         if (page == SettingsPage.WIZARD) {
             content?.onStart?.invoke()
             scroll.postDelayed(::offerPicker, PICKER_AFTER_MS)
@@ -222,7 +222,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
     @Suppress("DEPRECATION")
     override fun turnKeyboardOn() {
         WizardUi.pickerDue = true
-        startActivityForResult(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), REQUEST_KEYBOARD_LIST)
+        openKeyboardList { startActivityForResult(it, REQUEST_KEYBOARD_LIST) }
         keyboardWatch.start()
     }
 
@@ -417,6 +417,7 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         super.onStart()
         if (preview.visibility == View.VISIBLE) previewKeyboard.resumeLights()
         // Back from Recents or another app: the page may have something new to show (a crash card).
+        noteKeyboardOn()
         if (started) content?.onStart?.invoke()
         started = true
     }
@@ -465,6 +466,11 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         // Turning the entrance animation on shows it on the keyboard below the page.
         if (turnedOn && preview.visibility == View.VISIBLE) previewKeyboard.playEntrance()
         content?.onStyle?.invoke(style)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        scroll.onUserInput?.invoke()
     }
 
     /** Header, the scrolling page, and the pinned keyboard under it. */
@@ -639,6 +645,8 @@ class SettingsActivity : AppCompatActivity(), SettingsHost {
         const val EXTRA_HIGHLIGHT = "highlight"
         /** True when the keyboard opened the feedback form for an AI result (#676): Back closes Settings. */
         const val EXTRA_BACK_TO_APP = "back_to_app"
+        /** With [SettingsPage.VOICE_CONSENT] from the keyboard: Typegrain's own recognition is to listen, not the phone's. */
+        const val EXTRA_OWN_VOICE = "own_voice"
         /** Android's list of keyboards (#1180); below those of the Activity Result API. */
         private const val REQUEST_KEYBOARD_LIST = 1180
         internal const val PICKER_AFTER_MS = 300L

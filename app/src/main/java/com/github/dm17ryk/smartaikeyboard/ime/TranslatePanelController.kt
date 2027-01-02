@@ -32,6 +32,7 @@ import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic.Use
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic.Why
 import com.github.dm17ryk.smartaikeyboard.translate.TranslatePrefs
 import com.github.dm17ryk.smartaikeyboard.translate.Translator
+import com.github.dm17ryk.smartaikeyboard.ui.OldPhoneIcons
 import com.github.dm17ryk.smartaikeyboard.ui.TranslateInputBar
 import com.github.dm17ryk.smartaikeyboard.ui.TranslatePanelView
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyboardStyle
@@ -463,7 +464,7 @@ class TranslatePanelController(
             .filterIsInstance<MenuItem.Language>().map { it.code }.take(MAX_MATCHES)
         inputBar.showSearch(
             query,
-            searchMatches.map { "${TranslateLogic.flag(it)} ${name(it)}" },
+            searchMatches.map { "${OldPhoneIcons.shown(TranslateLogic.flag(it))} ${name(it)}" },
             searchMatches.map { menuLabel(MenuItem.Language(it)) },
         )
     }
@@ -691,7 +692,7 @@ class TranslatePanelController(
     // ------------------------------------------------------------------ labels
 
     private fun refresh() {
-        view.setPair(fromLabel(), "${TranslateLogic.flag(pair.to)} ${name(pair.to)}", canSwap = TranslateLogic.swap(pair, detected) != null)
+        view.setPair(fromLabel(), "${OldPhoneIcons.shown(TranslateLogic.flag(pair.to))} ${name(pair.to)}", canSwap = TranslateLogic.swap(pair, detected) != null)
         view.setEngine(
             context.getString(if (engine == Engine.FAST) R.string.translate_fast else R.string.translate_ai),
             context.getString(if (engine == Engine.FAST) R.string.translate_fast_desc else R.string.translate_ai_desc),
@@ -708,9 +709,9 @@ class TranslatePanelController(
     }
 
     private fun fromLabel(): String {
-        if (pair.from != DETECT) return "${TranslateLogic.flag(pair.from)} ${name(pair.from)}"
+        if (pair.from != DETECT) return "${OldPhoneIcons.shown(TranslateLogic.flag(pair.from))} ${name(pair.from)}"
         val found = detected ?: return detectLabel()
-        return "$DETECT_ICON ${TranslateLogic.flag(found)} ${name(found)}"
+        return "$DETECT_ICON ${OldPhoneIcons.shown(TranslateLogic.flag(found))} ${name(found)}"
     }
 
     private fun menuLabel(item: MenuItem): String = when (item) {
@@ -726,13 +727,13 @@ class TranslatePanelController(
                 item.code !in fast -> " · ${context.getString(R.string.translate_menu_ai)}"
                 else -> ""
             }
-            "${TranslateLogic.flag(item.code)}  $label$ai"
+            "${OldPhoneIcons.shown(TranslateLogic.flag(item.code))}  $label$ai"
         }
     }
 
     private fun detectLabel() = "$DETECT_ICON ${context.getString(R.string.translate_detect)}"
 
-    private fun side(code: String) = if (code == DETECT) detectLabel() else "${TranslateLogic.flag(code)} ${name(code)}"
+    private fun side(code: String) = if (code == DETECT) detectLabel() else "${OldPhoneIcons.shown(TranslateLogic.flag(code))} ${name(code)}"
 
     /** "EN → RU" for the typing line. */
     private fun pairShort(): String {

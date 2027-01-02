@@ -40,7 +40,7 @@ class OneHandedStrip(context: Context) : LinearLayout(context) {
         // The keys make room for the navigation bar the same way (see LlmKeyboardService).
         ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
             val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            v.setPadding(0, 0, 0, nav.bottom)
+            v.setPadding(0, 0, 0, NavBarRoom.under(v, nav.bottom))
             insets
         }
     }

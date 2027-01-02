@@ -78,7 +78,7 @@ internal class Pieces(
     }
 
     companion object {
-        private const val SPEECH = 0.5f
+        const val SPEECH = 0.5f
         private const val SILENCE = 0.35f
 
         private fun windows(ms: Int) = ms * (SAMPLE_RATE / 1000) / SpeechDetector.WINDOW

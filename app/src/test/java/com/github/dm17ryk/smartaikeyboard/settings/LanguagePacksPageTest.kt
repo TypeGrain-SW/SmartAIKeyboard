@@ -51,6 +51,7 @@ class LanguagePacksPageTest {
     private var offers = emptyList<CatalogEntry>()
     private var decision = NetworkRule.Decision.GO
     private var free = 1L shl 40
+    private var code = 200
 
     /** What compiles the words of a pack (#1022); nothing by default. */
     private var prepare: (PackSource, () -> Boolean) -> Unit = { _, _ -> }
@@ -81,7 +82,7 @@ class LanguagePacksPageTest {
             File(temp.root, "langpacks"),
             HttpClient { request ->
                 requests += request.url
-                HttpResponse(200, emptyMap(), (server[request.url] ?: throw IOException("no answer")).inputStream())
+                HttpResponse(code, emptyMap(), (server[request.url] ?: throw IOException("no answer")).inputStream())
             },
             if (on) ADDRESS else "", { decision }, { free },
             readCatalog = { _, _, _ -> CatalogResult.Ok(PackCatalog(1, offers)) },
@@ -147,6 +148,38 @@ class LanguagePacksPageTest {
             run()
             assertEquals(listOf("en", "he", "ru", "de"), on())
             assertTrue("Every language there is can be typed on this phone." in texts(activity))
+        }
+    }
+
+    @Test
+    fun `a list that is not there is said in plain words, and can be asked for again`() {
+        offers = listOf(offer("de", "Deutsch", "German"))
+        code = 404
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            press(activity, "Show the languages")
+            run()
+            assertTrue("${texts(activity)}", "The languages are not available right now. Try again later." in texts(activity))
+            code = 200
+            press(activity, "Retry")
+            run()
+            assertEquals(listOf("Download"), buttons(activity).map { it.text.toString() })
+        }
+    }
+
+    @Test
+    fun `too little room for a language says how much is missing`() {
+        offers = listOf(offer("de", "Deutsch", "German"))
+        withPage(SettingsPage.LANGUAGES) { activity ->
+            press(activity, "Show the languages")
+            run()
+            free = PackStore.SPARE_BYTES - 99_500_000
+            press(activity, "Download")
+            run()
+            assertTrue("${texts(activity)}", texts(activity).any { Regex("Not enough room on this phone: \\W?100 MB\\W? more is needed.*").matches(it) })
+            free = 1L shl 40
+            press(activity, "Retry")
+            run()
+            assertEquals(listOf("en", "he", "ru", "de"), on())
         }
     }
 
@@ -320,7 +353,8 @@ class LanguagePacksPageTest {
             fails("The connection was lost. Try again.", "Download") { server -= good.urls.single() }
             fails("There is no connection now. Try again later.", "Retry") { decision = NetworkRule.Decision.OFFLINE }
             fails("Downloads wait for Wi-Fi. To use mobile data, allow it on the Downloads page.", "Retry") { decision = NetworkRule.Decision.WAIT_FOR_WIFI }
-            fails("There is not enough room on the phone, or the file could not be saved.", "Retry") { free = 0 }
+            // The 100 MB that are always left free, and the pack.
+            fails("Not enough room on this phone: 105 MB more is needed. Free some and try again.", "Retry") { free = 0 }
             fails("The file that came is damaged, so it was not used. Try again.", "Retry") {
                 server[good.urls.single()] = zip.copyOf().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }
             }

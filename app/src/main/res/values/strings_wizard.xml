@@ -9,6 +9,8 @@
     <string name="wizard_keyboard_title">Let\'s turn Typegrain on</string>
     <string name="wizard_keyboard_text">Two short steps, and you can type with it everywhere.</string>
     <string name="wizard_keyboard_turn_on">Turn on Typegrain</string>
+    <string name="keyboard_list_switch">Turn on the switch beside Typegrain.</string>
+    <string name="wizard_keyboard_name_note">A tap on the name only leads back here.</string>
     <string name="wizard_keyboard_turned_on">Typegrain is turned on</string>
     <string name="wizard_keyboard_choose">Choose Typegrain</string>
     <string name="wizard_keyboard_chosen">Typegrain is your keyboard now</string>

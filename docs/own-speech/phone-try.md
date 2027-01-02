@@ -6,7 +6,7 @@ For #998. Only a debug build has it, and it is off until you choose it. How the 
 ## Before you start
 
 1. A phone with an arm64 processor. GigaAM (Russian and English) needs about 4 GB of memory or more, the light models
-   (Russian and English, Hebrew) about 2 GB.
+   (Russian, Ukrainian and English; Hebrew) about 2 GB.
 2. Install the debug build from the pull request's CI run (artifact `app-debug`). CI signs it with a key of its
    own, so sign it again with this PC's debug key first, the one the dev builds have. Then it goes over the dev build
    and keeps your settings and words (`-d`, because its version number is lower):

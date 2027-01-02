@@ -1,13 +1,17 @@
 package com.github.dm17ryk.smartaikeyboard.voice
 
+import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.icu.util.ULocale
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
 import android.speech.RecognitionSupport
@@ -51,6 +55,29 @@ class AndroidSpeechService(context: Context) : SpeechService {
         }
     } catch (e: UnsupportedOperationException) {
         null // gone since it was asked for
+    }
+
+    override fun recognizer(source: SpeechSource, language: String): Recognizer {
+        val app = ComponentName.unflattenFromString(serviceOf(source).orEmpty())?.packageName ?: return Recognizer.Phone()
+        val label = try {
+            val apps = context.packageManager
+            apps.getApplicationLabel(apps.getApplicationInfo(app, 0)).toString().trim()
+        } catch (e: PackageManager.NameNotFoundException) {
+            ""
+        }
+        return Recognizer.Phone(app, label.ifEmpty { null })
+    }
+
+    /** The service behind [source], from where Android's SpeechRecognizer has it; there is no API for it, so null is a usual answer. */
+    @SuppressLint("DiscouragedApi") // the name of the phone's on-device service is in no public resource
+    private fun serviceOf(source: SpeechSource): String? = when (source) {
+        SpeechSource.DEFAULT -> try {
+            Settings.Secure.getString(context.contentResolver, DEFAULT_SERVICE)
+        } catch (e: SecurityException) {
+            null // an Android that no longer shows it to apps
+        }
+        SpeechSource.ON_DEVICE ->
+            context.resources.getIdentifier(ON_DEVICE_SERVICE, "string", "android").takeIf { it != 0 }?.let(context::getString)
     }
 
     override fun askSupport(source: SpeechSource, language: String, answer: (SupportAnswer) -> Unit): (() -> Unit)? {
@@ -178,10 +205,10 @@ class AndroidSpeechService(context: Context) : SpeechService {
     }
 
     /** Hands on what matters of an utterance; the audio ([onBufferReceived]) is not looked at. */
-    private class Relay(private val to: SpeechRecognition.Listener) : RecognitionListener {
+    internal class Relay(private val to: SpeechRecognition.Listener) : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) = to.onReady()
-        override fun onBeginningOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        override fun onBeginningOfSpeech() = to.onSpeechBegan()
+        override fun onRmsChanged(rmsdB: Float) = to.onLevel(rmsdB)
         override fun onBufferReceived(buffer: ByteArray?) = Unit
         override fun onEndOfSpeech() = Unit
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
@@ -191,6 +218,9 @@ class AndroidSpeechService(context: Context) : SpeechService {
     }
 
     companion object {
+        /** Settings.Secure.VOICE_RECOGNITION_SERVICE, which is hidden. */
+        internal const val DEFAULT_SERVICE = "voice_recognition_service"
+        private const val ON_DEVICE_SERVICE = "config_defaultOnDeviceSpeechRecognitionService"
         private const val DOWNLOAD_HOLD_MS = 10_000L
         private const val DOWNLOAD_WATCH_MS = 10 * 60_000L
 

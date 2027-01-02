@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.llm.catalog
 
+import com.github.dm17ryk.smartaikeyboard.packs.LanguagePacks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -55,8 +56,28 @@ class HttpsTest {
         }
     }
 
-    private fun assertRefused(from: URL, to: String, sameHost: Boolean) {
-        val answer = runCatching { Https.redirect(from, to, sameHost) }
+    @Test
+    fun `only a file of the spare address may be sent on to another host, and only to the storage of GitHub (#1040)`() {
+        val exception = LanguagePacks.SPARE_REDIRECT
+        val spare = URL(LanguagePacks.SPARE_CATALOG_ADDRESS)
+        val storage = "https://release-assets.githubusercontent.com/github-production-release-asset/1/2?sp=r&sig=a%2Bb"
+        assertEquals(storage, Https.redirect(spare, storage, true, exception))
+        assertRefused(spare, storage, sameHost = true) // without the exception
+        for (to in listOf(
+            "https://objects.githubusercontent.com/a", "https://githubusercontent.com/a", "https://x.release-assets.githubusercontent.com/a",
+            "https://release-assets.githubusercontent.com.evil.example/a", "https://release-assets.githubusercontent.com:8443/a",
+            "https://user@release-assets.githubusercontent.com/a", "http://release-assets.githubusercontent.com/a", "https://packs.typegrain-sw.com/a",
+        )) assertRefused(spare, to, sameHost = true, exception)
+        for (from in listOf(
+            LanguagePacks.CATALOG_ADDRESS, "https://github.com/TypeGrain-SW/SmartAIKeyboard/releases/download/v1/catalog.json",
+            "https://github.com/TypeGrain-SW/SmartAIKeyboard/releases/download/language-packs/../v1/catalog.json",
+            "https://github.com/TypeGrain-SW/SmartAIKeyboard/releases/download/language-packs/", "https://github.com.evil.example/catalog.json",
+            "https://release-assets.githubusercontent.com/a",
+        )) assertRefused(URL(from), if (from.contains("release-assets")) "https://other.example/a" else storage, sameHost = true, exception)
+    }
+
+    private fun assertRefused(from: URL, to: String, sameHost: Boolean, exception: Https.Redirect? = null) {
+        val answer = runCatching { Https.redirect(from, to, sameHost, exception) }
         assertTrue("$to gave $answer", answer.exceptionOrNull() is IOException)
     }
 

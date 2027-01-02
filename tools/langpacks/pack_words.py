@@ -78,6 +78,8 @@ OWN_WORDS = {
            'truck', 'visa', 'web'},
     'cy': {'algeria', 'arena', 'cu', 'doctor', 'euro', 'fai', 'ffon', 'film', 'germania', 'gwbod', 'libia', 'lot', 'malta', 'metro', 'niger', 'po',
            'sais', 'somalia', 'studio', 'tan'},
+    'de': {'beat', 'bit', 'client', 'corps', 'cover', 'cup', 'disposition', 'giro', 'holding', 'level', 'performance', 'set', 'soul', 'special',
+           'track', 'uganda'},
     'et': {'alas', 'anni', 'ball', 'dollari', 'ella', 'facebook', 'farmer', 'fort', 'gala', 'golf', 'hein', 'homo', 'internet', 'kai', 'karate', 'king',
            'kreis', 'lang', 'liisa', 'link', 'loto', 'mai', 'major', 'mall', 'mono', 'no', 'online', 'paraguay', 'porti', 'post', 'press',
            'roma', 'rosa', 'salve', 'sepa', 'soon', 'super', 'tai', 'talent', 'tint', 'toll', 'tool', 'tuuli', 'uganda', 'uno', 'uruguay',
@@ -159,8 +161,18 @@ OWN_WORDS['bs'] = OWN_WORDS['hr'] | {
     'posti', 'premier', 'rima', 'rum', 'sala', 'soka', 'tel', 'teze', 'tona', 'uganda', 'vis', 'zelanda'}
 KNOWN = 3  # as often in Tatoeba: a word of its own
 JOINED_RATIO = 3
-# The stock names of Tatoeba in a language without capitals, where nothing else tells a name (#1119): Tom and Mary.
-STOCK_NAMES = {'ka': {'ტომ', 'ტომა', 'ტომზე', 'ტომთან', 'ტომი', 'ტომის', 'ტომმა', 'ტომს', 'მერი', 'მერიმ', 'მერის', 'მერისთან'}}
+# The stock names of Tatoeba where its text does not tell that they are names: Georgian has no capitals (#1119), and a name
+# that nearly always starts the sentence has its capital there like any word (#1012: Basque "Laylak", Swedish "Yanni").
+STOCK_NAMES = {
+    'bs': {'millie'},
+    'et': {'fadil', 'layla', 'laylat', 'sami', 'skura', 'yanni', 'ziri'},
+    'eu': {'layla', 'laylak', 'laylaren', 'samik', 'samiren', 'samiri', 'tomek', 'tomekin', 'tomengan', 'tomeri', 'zirik'},
+    'hy': {'զիրին', 'լեյլան', 'յաննին', 'սամին'},
+    'ka': {'ტომ', 'ტომა', 'ტომზე', 'ტომთან', 'ტომი', 'ტომის', 'ტომმა', 'ტომს', 'მერი', 'მერიმ', 'მერის', 'მერისთან'},
+    'lv': {'fadils', 'janni', 'sami', 'ziri'},
+    'nb': {'layla', 'mennad', 'samis', 'skura', 'tom', 'yanni', 'ziri'},
+    'sv': {'fadil', 'layla', 'mennad', 'samis', 'skura', 'yanni', 'ziri'},
+}
 COMMON_RANK = 30000
 GLUED_RANK, GLUED_RATIO, GLUED_MIN = 300, 1000, 2
 SHORT_FORM, SHORT_FORM_PAGES = range(2, 6), 300
@@ -385,6 +397,8 @@ class Cleaner:
 
     def frequency(self, word):
         wiki = self.wiki.share(word)
+        if word in self.stock_names and not wiki and self.wiki.total:
+            return 1 / self.wiki.total  # it stays a word, behind all others
         return wiki if wiki and self.is_talked_name(word) else self.weight * self.talk.share(word) + (1 - self.weight) * wiki
 
     def reason(self, word):
@@ -519,6 +533,11 @@ class Cleaner:
         out = []
         for word in words:
             share = self.capital_share(word)
+            if word in self.stock_names and share < OFFER_SHARE and not self.talk.lower[word]:
+                form = word.capitalize()  # Georgian has none
+                if form != word:
+                    out.append(form + (' ?' if self.wiki.lower[word] else ''))
+                continue
             if share < OFFER_SHARE:
                 continue
             forms = [s.best[word] for s in (self.wiki, self.talk) if word in s.best]

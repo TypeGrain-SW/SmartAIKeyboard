@@ -6,4 +6,29 @@
     <item name="new_year_overlay" type="id" />
     <!-- The setting the settings search pointed out (#60): tests find it by this tag -->
     <item name="spotlight" type="id" />
+    <!-- A key's long-press characters as a screen reader's actions (#1214) -->
+    <item name="key_option_0" type="id" />
+    <item name="key_option_1" type="id" />
+    <item name="key_option_2" type="id" />
+    <item name="key_option_3" type="id" />
+    <item name="key_option_4" type="id" />
+    <item name="key_option_5" type="id" />
+    <item name="key_option_6" type="id" />
+    <item name="key_option_7" type="id" />
+    <item name="key_option_8" type="id" />
+    <item name="key_option_9" type="id" />
+    <item name="key_option_10" type="id" />
+    <item name="key_option_11" type="id" />
+    <item name="key_option_12" type="id" />
+    <item name="key_option_13" type="id" />
+    <item name="key_option_14" type="id" />
+    <item name="key_option_15" type="id" />
+    <item name="key_option_16" type="id" />
+    <item name="key_option_17" type="id" />
+    <item name="key_option_18" type="id" />
+    <item name="key_option_19" type="id" />
+    <item name="key_option_20" type="id" />
+    <item name="key_option_21" type="id" />
+    <item name="key_option_22" type="id" />
+    <item name="key_option_23" type="id" />
 </resources>

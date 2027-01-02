@@ -781,22 +781,30 @@
 תמיר	name	0	0	תמיר	not taken: known already
 תמר	name	0	0	תמר	not taken: known already
 תמרה	name	0	0	תמרה	not taken: known already
+(אזור	world	0	97	הולנד (אזור גאוגרפי)	not taken: a part of a name of several words
 K2	world	0	111	K2	not taken: a word with a geresh (#761)
+א	world	4715000	142	דאר א-סלאם	not taken: a part of a name of several words
 אבאקן	world	184284	104	אבאקן	taken
+אבבה	world	5704000	200	אדיס אבבה	not taken: a part of a name of several words
 אבוג'ה	world	1693400	201	אבוג'ה	not taken: a word with a geresh (#761)
+אבחזיה	world	0	0	אבחזיה	sure: the hand list of places
 אביג'אן	world	5616633	158	אביג'אן	not taken: a word with a geresh (#761)
 אברו	world	0	91	אברו	not taken: a near key of "דברו"
 אג'ריה	world	402929	100	אג'ריה	not taken: a word with a geresh (#761)
+אגם	world	0	164	אגם ויקטוריה	not taken: a part of a name of several words
 אגרה	world	1585705	142	אגרה	not taken: known already
 אדיגיה	world	500731	148	אדיגיה	taken
 אדינבורו	world	488050	193	אדינבורו	not taken: known already
+אדיס	world	5704000	200	אדיס אבבה	not taken: a part of a name of several words
 אדירנה	world	180327	283	אדירנה	taken
 אדלייד	world	1387290	161	אדלייד	not taken: known already
 אדמונטון	world	1010899	138	אדמונטון	not taken: known already
 אדנה	world	1765981	130	אדנה	not taken: known already
 אהוואז	world	1184788	95	אהוואז	taken
+או	world	987310	158	פורט-או-פרנס	not taken: a part of a name of several words
 אואהו	world	0	82	אואהו	not taken: known already
 אוב	world	0	113	אוב	not taken: known already
+אודה	world	435067	102	אולן-אודה	not taken: a part of a name of several words
 אודמורטיה	world	1493356	136	אודמורטיה	taken
 אודסה	world	1010537	178	אודסה	not taken: known already
 אודר	world	0	107	אודר	not taken: known already
@@ -804,10 +812,17 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 אוורסט	world	0	238	אוורסט	not taken: known already
 אוז'הורוד	world	115449	102	אוז'הורוד	not taken: a word with a geresh (#761)
 אוטווה	world	1017449	235	אוטווה	not taken: known already
+אויו	world	0	84	צ'ו אויו	not taken: a part of a name of several words
+אולה	world	285219	94	יושקר-אולה	not taken: a part of a name of several words
 אוליאנובסק	world	612516	111	אוליאנובסק	taken
 אולימפוס	world	0	111	אולימפוס	not taken: known already
+אולן	world	1396288	191	אולן בטור	not taken: a part of a name of several words
 אולסן	world	1127553	92	אולסן	not taken: known already
 אומסק	world	1101367	138	אומסק	taken
+אונגה	world	0	84	ימת אונגה	not taken: a part of a name of several words
+אונטריו	world	0	109	ימת אונטריו	not taken: a part of a name of several words
+אוסטטיוס	world	0	105	סנט אוסטטיוס	not taken: a part of a name of several words
+אוסטיה	world	56520	188	דרום אוסטיה	not taken: a part of a name of several words
 אוסטין	world	961855	171	אוסטין	not taken: known already
 אוסטרלאסיה	world	0	101	אוסטרלאסיה	taken
 אוסלו	world	717710	245	אוסלו	not taken: known already
@@ -817,6 +832,7 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 אוקה	world	0	82	אוקה	not taken: known already
 אוקיאניה	world	0	283	אוקיאניה	taken
 אוקינאווה	world	0	90	אוקינאווה	not taken: known already
+אוקלהומה	world	681054	157	אוקלהומה סיטי	not taken: a part of a name of several words
 אוקלנד	world	1470100	163	אוקלנד	not taken: known already
 אוקסיטניה	world	0	84	אוקסיטניה	taken
 אוקספורד	world	147500	151	אוקספורד	not taken: known already
@@ -824,18 +840,24 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 אוריול	world	289503	99	אוריול	not taken: known already
 אורינוקו	world	0	102	אורינוקו	taken
 אורל	world	0	112	אורל	not taken: known already
+אורלינס	world	383997	175	ניו אורלינס	not taken: a part of a name of several words
 אורנבורג	world	536515	105	אורנבורג	taken
 אורנג'	world	0	90	אורנג'	not taken: a word with a geresh (#761)
 אורנגבאד	world	1175116	86	אורנגבאד	taken
 אורפה	world	1985753	100	אורפה	not taken: two letters swapped of "אופרה"
 אוש	world	375400	101	אוש	not taken: a near key of "גוש"
+אזוב	world	0	134	ים אזוב	not taken: a part of a name of several words
 אחמדאבאד	world	7645000	145	אחמדאבאד	taken
 אטיקה	world	0	82	אטיקה	not taken: known already
 אטיראו	world	323295	83	אטיראו	taken
 אטלנטה	world	498715	209	אטלנטה	not taken: known already
+אי	world	0	164	אי הפסחא	not taken: a part of a name of several words
 איביזה	world	0	105	איביזה	not taken: known already
+איוואנו	world	238196	98	איוואנו-פרנקיבסק	not taken: a part of a name of several words
 איוואנובו	world	356735	98	איוואנובו	taken
 איז'בסק	world	616297	106	איז'בסק	not taken: a word with a geresh (#761)
+איילנד	world	0	89	לונג איילנד	not taken: a part of a name of several words
+איירס	world	3121707	276	בואנוס איירס	not taken: a part of a name of several words
 אין	world	0	80	אין	not taken: known already
 אינגושטיה	world	527200	143	אינגושטיה	taken
 אינדוס	world	0	159	אינדוס	taken
@@ -843,22 +865,30 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 אינדיאנפוליס	world	887642	166	אינדיאנפוליס	not taken: known already
 אינסברוק	world	132499	150	אינסברוק	taken
 איסטנבול	world	15655924	290	איסטנבול	not taken: known already
+איסיק	world	0	88	איסיק קול	not taken: a part of a name of several words
+איראוואדי	world	0	87	נהר איראוואדי	not taken: a part of a name of several words
 אירואפרסיה	world	0	109	אירואפרסיה	taken
 אירופה	world	0	408	אירופה	not taken: known already
 אירטיש	world	0	96	אירטיש	taken
+אירי	world	0	102	ימת אירי	not taken: a part of a name of several words
 אירקוטסק	world	605708	132	אירקוטסק	taken
 אלבה	world	0	122	אלבה	not taken: known already
 אלבורז	world	0	81	אלבורז	taken
 אלברוס	world	0	113	אלברוס	taken
 אלג'יר	world	2364230	217	אלג'יר	not taken: a word with a geresh (#761)
+אלגרה	world	1388794	127	פורטו אלגרה	not taken: a part of a name of several words
 אלזס	world	0	136	אלזס	not taken: known already
 אלטאי	world	210095	139	אלטאי	taken
+אלטאיסק	world	63848	82	גורנו-אלטאיסק	not taken: a part of a name of several words
 אליטא	world	51856	87	אליטא	taken
 אליסטה	world	104082	103	אליסטה	taken
 אלכסנדריה	world	5362517	178	אלכסנדריה	not taken: known already
 אללהאבאד	world	5954391	115	אללהאבאד	taken
 אלמטי	world	2228675	154	אלמטי	taken
+אלניה	world	678879	145	צפון אוסטיה - אלניה	not taken: a part of a name of several words
 אלסמיר	world	0	86	אלסמיר	taken
+אלפ	world	0	104	רון-אלפ	not taken: a part of a name of several words
+אמו	world	0	104	אמו דריה	not taken: a part of a name of several words
 אמור	world	0	114	אמור	not taken: known already
 אמזונאס	world	0	218	אמזונאס	taken
 אמסטרדם	world	921468	286	אמסטרדם	not taken: known already
@@ -870,6 +900,7 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 אנגרה	world	0	84	אנגרה	not taken: a near key of "אנדרה"
 אנדיז'ן	world	547800	80	אנדיז'ן	not taken: a word with a geresh (#761)
 אנטארקטיקה	world	0	319	אנטארקטיקה	not taken: known already
+אנטוניו	world	1434625	152	סן אנטוניו	not taken: a part of a name of several words
 אנטליה	world	2426356	136	אנטליה	not taken: a near key of "אנגליה"
 אנטננריבו	world	1275207	165	אנטננריבו	taken
 אנקרה	world	5803482	245	אנקרה	not taken: known already
@@ -878,7 +909,7 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 אסטרחן	world	465990	130	אסטרחן	taken
 אסיה	world	0	367	אסיה	not taken: known already
 אסלאמאבאד	world	1014825	197	אסלאמאבאד	taken
-אסמרה	world	963000	167	אסמרה	not taken: one letter more than "אמרה"
+אסמרה	world	0	0	אסמרה	sure: the hand list of places
 אסנשן	world	0	102	אסנשן	taken
 אספהאן	world	1961260	143	אספהאן	taken
 אפריקה	world	0	378	אפריקה	not taken: known already
@@ -887,16 +918,24 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 אקטובה	world	387807	84	אקטובה	taken
 אקיטן	world	0	123	אקיטן	taken
 אקרה	world	1782150	202	אקרה	not taken: known already
+אראס	world	0	81	נהר אראס	not taken: a part of a name of several words
+ארדן	world	0	105	שמפאן-ארדן	not taken: a part of a name of several words
 ארכנגלסק	world	294914	111	ארכנגלסק	taken
+ארץ	world	0	151	ארץ ישראל	not taken: a part of a name of several words
 ארקיפה	world	1008290	107	ארקיפה	taken
 אררט	world	0	112	אררט	taken
 אשגבאט	world	1030063	189	אשגבאט	taken
 אתונה	world	643452	289	אתונה	not taken: known already
+אתוס	world	0	87	הר אתוס	not taken: a part of a name of several words
+באחה	world	0	86	חצי האי באחה קליפורניה	not taken: a part of a name of several words
+באיקל	world	0	187	ימת באיקל	not taken: a part of a name of several words
 באלי	world	0	105	באלי	not taken: known already
 באפין	world	0	96	באפין	taken
 באקו	world	2300500	250	באקו	not taken: known already
 באקטריה	world	0	89	באקטריה	taken
 בגדאד	world	8126755	252	בגדאד	not taken: known already
+בגוואן	world	50000	165	בנדר סרי בגוואן	not taken: a part of a name of several words
+בואנוס	world	3121707	276	בואנוס איירס	not taken: a part of a name of several words
 בובה	world	0	102	בובה	not taken: known already
 בוג'ומבורה	world	658859	156	בוג'ומבורה	not taken: a word with a geresh (#761)
 בוגוטה	world	8034649	285	בוגוטה	not taken: known already
@@ -905,6 +944,7 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 בון	world	323587	163	בון	not taken: known already
 בוסטון	world	675647	218	בוסטון	not taken: known already
 בופאל	world	1798218	121	בופאל	taken
+בופור	world	0	94	ים בופור	not taken: a part of a name of several words
 בוקרשט	world	1716961	238	בוקרשט	not taken: known already
 בורדו	world	272596	185	בורדו	not taken: known already
 בוריאטיה	world	971139	139	בוריאטיה	taken
@@ -912,23 +952,31 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 בורנהולם	world	0	96	בורנהולם	taken
 בורסה	world	2901396	138	בורסה	not taken: known already
 בזל	world	176329	150	בזל	not taken: two letters swapped of "זבל"
+בטור	world	1396288	191	אולן בטור	not taken: a part of a name of several words
 בייג'ינג	world	21893095	307	בייג'ינג	not taken: a word with a geresh (#761)
+ביין	world	1104000	83	ביין הואה	not taken: a part of a name of several words
 ביירות	world	2421354	214	ביירות	not taken: known already
 בירוביג'ן	world	67212	95	בירוביג'ן	not taken: a word with a geresh (#761)
 בישקק	world	1191000	188	בישקק	taken
 בלאגובשצ'נסק	world	239932	96	בלאגובשצ'נסק	not taken: a word with a geresh (#761)
+בלאן	world	0	128	מון בלאן	not taken: a part of a name of several words
 בלגורוד	world	321761	106	בלגורוד	taken
 בלגרד	world	1197714	230	בלגרד	not taken: known already
+בלו	world	2315560	138	בלו הוריזונטה	not taken: a part of a name of several words
 בלוצ'יסטן	world	0	81	בלוצ'יסטן	not taken: a word with a geresh (#761)
+בלחש	world	0	89	ימת בלחש	not taken: a part of a name of several words
+בלטון	world	0	97	אגם בלטון	not taken: a part of a name of several words
 בלם	world	1303403	110	בלם	not taken: known already
 בלפסט	world	345006	164	בלפסט	not taken: known already
 בלץ	world	90954	103	בלץ	not taken: one letter less than "בלחץ"
+בלקריה	world	905464	139	קברדינו-בלקריה	not taken: a part of a name of several words
 במקו	world	4227569	177	במקו	not taken: known already
 בנג'ול	world	31356	165	בנג'ול	not taken: a word with a geresh (#761)
 בנגי	world	889231	159	בנגי	not taken: one letter more than "בני"
 בנגל	world	0	105	בנגל	not taken: known already
 בנגלור	world	12327000	167	בנגלור	taken
 בנגקוק	world	5676648	265	בנגקוק	not taken: known already
+בנדר	world	50000	165	בנדר סרי בגוואן	not taken: a part of a name of several words
 בצרה	world	1326564	105	בצרה	not taken: known already
 בראהמאפוטרה	world	0	113	בראהמאפוטרה	taken
 ברגן	world	291189	151	ברגן	not taken: known already
@@ -938,8 +986,10 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 ברטיסלאבה	world	480902	226	ברטיסלאבה	taken
 בריאנסק	world	372123	96	בריאנסק	taken
 בריזבן	world	2706966	168	בריזבן	not taken: known already
+ברינג	world	0	114	ים ברינג	not taken: a part of a name of several words
 בריסל	world	195546	241	בריסל	not taken: known already
 ברלין	world	3700577	334	ברלין	not taken: known already
+ברמודה	world	0	108	משולש ברמודה	not taken: a part of a name of several words
 ברמינגהאם	world	1137100	164	ברמינגהאם	not taken: known already
 ברמן	world	588413	165	ברמן	not taken: known already
 ברן	world	136988	207	ברן	not taken: known already
@@ -952,30 +1002,38 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 ג'אווה	world	0	171	ג'אווה	not taken: a word with a geresh (#761)
 ג'איפור	world	3073350	146	ג'איפור	not taken: a word with a geresh (#761)
 ג'אמשדפור	world	1558000	82	ג'אמשדפור	not taken: a word with a geresh (#761)
+ג'בל	world	0	90	ג'בל מוסא	not taken: a part of a name of several words
 ג'בלפור	world	1267564	83	ג'בלפור	not taken: a word with a geresh (#761)
 ג'דה	world	4697000	164	ג'דה	not taken: a word with a geresh (#761)
 ג'ובה	world	500088	153	ג'ובה	not taken: a word with a geresh (#761)
 ג'ודפור	world	1033918	95	ג'ודפור	not taken: a word with a geresh (#761)
+ג'יאג'וואנג	world	10640458	97	שה-ג'יאג'וואנג	not taken: a part of a name of several words
 ג'ינאן	world	9202432	106	ג'ינאן	not taken: a word with a geresh (#761)
 ג'נגג'ואו	world	12600574	140	ג'נגג'ואו	not taken: a word with a geresh (#761)
 ג'נובה	world	567362	180	ג'נובה	not taken: a word with a geresh (#761)
 ג'קרטה	world	11135191	252	ג'קרטה	not taken: a word with a geresh (#761)
 ג'רביס	world	0	84	ג'רביס	not taken: a word with a geresh (#761)
 גאבורונה	world	235884	164	גאבורונה	taken
+גאוגרפי)	world	0	97	הולנד (אזור גאוגרפי)	not taken: a part of a name of several words
 גאליה	world	0	109	גאליה	not taken: known already
+גארדה	world	0	88	אגם גארדה	not taken: a part of a name of several words
 גארון	world	0	83	גארון	not taken: a near key of "בארון"
 גגאוזיה	world	103668	92	גגאוזיה	taken
 גדנסק	world	487834	172	גדנסק	taken
+גהט	world	0	84	הרי גהט המערביים	not taken: a part of a name of several words
 גואיאקיל	world	2650288	117	גואיאקיל	taken
 גואם	world	0	196	גואם	not taken: known already
 גואנגג'ואו	world	18676605	173	גואנגג'ואו	not taken: a word with a geresh (#761)
+גודאבארי	world	0	87	נהר גודאבארי	not taken: a part of a name of several words
 גוואדאלקיוויר	world	0	80	גוואדאלקיוויר	taken
 גוואהטי	world	1116267	97	גוואהטי	taken
 גוואליור	world	1069276	91	גוואליור	taken
 גוודלחרה	world	1385621	183	גוודלחרה	taken
+גווי	world	5987018	92	גווי-יאנג	not taken: a part of a name of several words
 גוטלנד	world	0	105	גוטלנד	taken
 גויאניה	world	1437366	97	גויאניה	taken
 גורי	world	44524	92	גורי	not taken: known already
+גורנו	world	63848	82	גורנו-אלטאיסק	not taken: a part of a name of several words
 גזיאנטפ	world	1680723	120	גזיאנטפ	taken
 גטבורג	world	674529	162	גטבורג	taken
 גיברלטר	world	34003	221	גיברלטר	not taken: known already
@@ -984,22 +1042,30 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 גלאזגו	world	626410	176	גלאזגו	not taken: known already
 גנג'ה	world	328800	102	גנג'ה	not taken: a word with a geresh (#761)
 גנגס	world	0	182	גנגס	taken
+גראן	world	0	91	גראן קנריה	not taken: a part of a name of several words
+גראנדה	world	0	91	ריו גראנדה	not taken: a part of a name of several words
 גראץ	world	306971	155	גראץ	taken
 גרודנו	world	364902	102	גרודנו	taken
 גרוזני	world	291687	127	גרוזני	not taken: known already
+גרינלנד	world	0	94	ים גרינלנד	not taken: a part of a name of several words
+דאבי	world	1570000	189	אבו דאבי	not taken: a part of a name of several words
 דאוגבפילס	world	77486	106	דאוגבפילס	taken
 דאולגירי	world	0	91	דאולגירי	taken
 דאלאס	world	1304379	177	דאלאס	not taken: known already
 דאליין	world	7450785	104	דאליין	taken
 דאקה	world	16800000	225	דאקה	taken
+דאר	world	4715000	142	דאר א-סלאם	not taken: a part of a name of several words
 דבלין	world	592713	239	דבלין	not taken: known already
 דגסטן	world	3232224	166	דגסטן	taken
+דה	world	6211223	303	ריו דה ז'ניירו	not taken: a part of a name of several words
 דואלה	world	2768436	103	דואלה	not taken: known already
 דובאי	world	3944751	219	דובאי	not taken: known already
 דודומה	world	213636	159	דודומה	taken
 דווינה	world	0	94	דווינה	not taken: known already
+דומינגו	world	2201941	153	סנטו דומינגו	not taken: a part of a name of several words
 דון	world	0	109	דון	not taken: known already
 דונבאס	world	0	82	דונבאס	taken
+דונג	world	160325	230	דונג הוי	not taken: a part of a name of several words
 דונגגוואן	world	10466625	85	דונגגוואן	taken
 דונצק	world	901645	149	דונצק	taken
 דורו	world	0	90	דורו	not taken: known already
@@ -1007,13 +1073,17 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 דורס	world	101728	177	דורס	not taken: known already
 דושנבה	world	948251	179	דושנבה	taken
 דטרויט	world	639111	175	דטרויט	not taken: known already
+די.	world	689545	299	וושינגטון די. סי.	not taken: a part of a name of several words
 דיארבקיר	world	1732396	101	דיארבקיר	taken
+דייגו	world	1386932	164	סן דייגו	not taken: a part of a name of several words
 דילי	world	222323	160	דילי	not taken: known already
 דיסלדורף	world	619444	174	דיסלדורף	not taken: known already
 דלהי	world	26495000	207	דלהי	not taken: known already
 דלוס	world	0	80	דלוס	not taken: known already
 דלמטיה	world	0	98	דלמטיה	taken
+דמאוונד	world	0	80	הר דמאוונד	not taken: a part of a name of several words
 דמשק	world	2685360	243	דמשק	not taken: known already
+דנאלי	world	0	100	הר דנאלי	not taken: a part of a name of several words
 דנובה	world	0	201	דנובה	taken
 דנוור	world	715522	187	דנוור	not taken: known already
 דניזלי	world	1027782	92	דניזלי	taken
@@ -1025,42 +1095,138 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 דקר	world	1438725	177	דקר	not taken: known already
 דרבנט	world	127084	101	דרבנט	taken
 דרזדן	world	562764	184	דרזדן	not taken: known already
+דריה	world	0	104	אמו דריה	not taken: a part of a name of several words
 האג	world	548320	184	האג	not taken: known already
+האגאי	world	0	154	הים האגאי	not taken: a part of a name of several words
+האדריאטי	world	0	156	הים האדריאטי	not taken: a part of a name of several words
+האוטונומי	world	144428	125	המחוז היהודי האוטונומי	not taken: a part of a name of several words
+האוטונומית	world	1957801	104	הרפובליקה האוטונומית של קרים	not taken: a part of a name of several words
 האולנד	world	0	83	האולנד	not taken: known already
+האוקבנגו	world	0	80	נהר האוקבנגו	not taken: a part of a name of several words
+האוקיינוס	world	0	252	האוקיינוס ההודי	not taken: a part of a name of several words
+האזור	world	0	114	האזור הטרופי	not taken: a part of a name of several words
+האטלס	world	0	99	הרי האטלס	not taken: a part of a name of several words
+האי	world	2340921	195	חצי האי קרים	not taken: a part of a name of several words
+האיברי	world	0	168	חצי האי האיברי	not taken: a part of a name of several words
 האיקואו	world	2873358	90	האיקואו	taken
+האירי	world	0	112	הים האירי	not taken: a part of a name of several words
+האלפים	world	0	215	הרי האלפים	not taken: a part of a name of several words
 האנגג'ואו	world	11936010	132	האנגג'ואו	not taken: a word with a geresh (#761)
+האנדים	world	0	191	הרי האנדים	not taken: a part of a name of several words
 האנוי	world	8717600	203	האנוי	not taken: known already
+האנטארקטי	world	0	84	החוג האנטארקטי	not taken: a part of a name of several words
+האנטילים	world	0	89	האיים האנטילים	not taken: a part of a name of several words
+האפלצ'ים	world	0	98	הרי האפלצ'ים	not taken: a part of a name of several words
+האפניני	world	0	103	חצי האי האפניני	not taken: a part of a name of several words
+האפנינים	world	0	105	הרי האפנינים	not taken: a part of a name of several words
 הארארה	world	2150000	175	הארארה	taken
+הארכיפלג	world	0	88	הארכיפלג המלאי	not taken: a part of a name of several words
+הארקטי	world	0	97	החוג הארקטי	not taken: a part of a name of several words
+הבלטיות	world	0	127	המדינות הבלטיות	not taken: a part of a name of several words
+הבלקן	world	0	193	חבל הבלקן	not taken: a part of a name of several words
+הבריטית	world	0	171	האימפריה הבריטית	not taken: a part of a name of several words
+הגדולים	world	0	94	המישורים הגדולים	not taken: a part of a name of several words
+הגדי	world	0	93	חוג הגדי	not taken: a part of a name of several words
 הגליל	world	0	93	הגליל	not taken: known already
+הדולומיטים	world	0	80	הרי הדולומיטים	not taken: a part of a name of several words
+הדון	world	1143123	143	רוסטוב על הדון	not taken: a part of a name of several words
 הדסון	world	0	93	הדסון	not taken: known already
+הדרומי	world	0	147	ים סין הדרומי	not taken: a part of a name of several words
+ההודי	world	0	252	האוקיינוס ההודי	not taken: a part of a name of several words
+הו	world	14002598	258	הו צ'י מין סיטי	not taken: a part of a name of several words
 הואה	world	1236393	100	הואה	not taken: known already
 הוואנה	world	2492618	199	הוואנה	not taken: known already
+הוולגה	world	28408677	84	המחוז הפדרלי של הוולגה	not taken: a part of a name of several words
+הוי	world	160325	230	דונג הוי	not taken: a part of a name of several words
 הומל	world	499853	99	הומל	not taken: known already
+הונג	world	7413070	304	הונג קונג	not taken: a part of a name of several words
 הונולולו	world	350964	193	הונולולו	not taken: known already
+הוריזונטה	world	2315560	138	בלו הוריזונטה	not taken: a part of a name of several words
+החדש	world	0	100	העולם החדש	not taken: a part of a name of several words
+החוג	world	0	97	החוג הארקטי	not taken: a part of a name of several words
+הטאורוס	world	0	82	הרי הטאורוס	not taken: a part of a name of several words
+הטיבטית	world	0	88	הרמה הטיבטית	not taken: a part of a name of several words
+הטירני	world	0	112	הים הטירני	not taken: a part of a name of several words
+הטרופי	world	0	114	האזור הטרופי	not taken: a part of a name of several words
+היהודי	world	144428	125	המחוז היהודי האוטונומי	not taken: a part of a name of several words
+היוונית	world	0	85	מקדוניה היוונית	not taken: a part of a name of several words
 היידראבאד	world	1732693	80	היידראבאד	taken
+הים	world	0	207	הים הכספי	not taken: a part of a name of several words
 הימלאיה	world	0	213	הימלאיה	taken
+הינדו	world	0	102	הינדו-כוש	not taken: a part of a name of several words
 היספניולה	world	0	124	היספניולה	taken
 היפונג	world	2124500	92	היפונג	taken
+הירדן	world	0	124	נהר הירדן	not taken: a part of a name of several words
 הירושימה	world	1198021	159	הירושימה	not taken: known already
+הישן	world	0	89	העולם הישן	not taken: a part of a name of several words
+הכחול	world	0	95	הנילוס הכחול	not taken: a part of a name of several words
+הכספי	world	0	207	הים הכספי	not taken: a part of a name of several words
+הלבן	world	0	89	הנילוס הלבן	not taken: a part of a name of several words
+הלנס	world	0	82	הר סנט הלנס	not taken: a part of a name of several words
 הלסינקי	world	694392	293	הלסינקי	not taken: known already
 המבורג	world	1869473	229	המבורג	not taken: known already
+המדינות	world	0	127	המדינות הבלטיות	not taken: a part of a name of several words
+המולד	world	0	154	חג המולד	not taken: a part of a name of several words
+המזרח	world	0	100	המזרח הרחוק	not taken: a part of a name of several words
+המזרחי	world	0	95	ים סיביר המזרחי	not taken: a part of a name of several words
+המחוז	world	144428	125	המחוז היהודי האוטונומי	not taken: a part of a name of several words
+המיין	world	760656	211	פרנקפורט על המיין	not taken: a part of a name of several words
+המישורים	world	0	94	המישורים הגדולים	not taken: a part of a name of several words
+המלאי	world	0	95	חצי האי המלאי	not taken: a part of a name of several words
+המערבי	world	0	107	העולם המערבי	not taken: a part of a name of several words
+המערביים	world	0	84	הרי גהט המערביים	not taken: a part of a name of several words
+המערבית	world	0	85	איי הודו המערבית	not taken: a part of a name of several words
+המפרץ	world	0	162	המפרץ הפרסי	not taken: a part of a name of several words
+המרכזי	world	40298690	84	המחוז הפדרלי המרכזי	not taken: a part of a name of several words
+הנהר	world	0	155	הנהר הצהוב	not taken: a part of a name of several words
 הנובר	world	522803	172	הנובר	not taken: known already
+הנילוס	world	0	95	הנילוס הכחול	not taken: a part of a name of several words
+הסהר	world	0	84	הסהר הפורה	not taken: a part of a name of several words
+הסיבירי	world	16492894	83	המחוז הפדרלי הסיבירי	not taken: a part of a name of several words
+הסרטן	world	0	96	חוג הסרטן	not taken: a part of a name of several words
+העולם	world	0	107	העולם המערבי	not taken: a part of a name of several words
+הערבי	world	0	140	הים הערבי	not taken: a part of a name of several words
+העתיקה	world	0	193	מצרים העתיקה	not taken: a part of a name of several words
+הפדרלי	world	40298690	84	המחוז הפדרלי המרכזי	not taken: a part of a name of several words
+הפורה	world	0	84	הסהר הפורה	not taken: a part of a name of several words
+הפיני	world	0	109	המפרץ הפיני	not taken: a part of a name of several words
+הפירנאים	world	0	134	הרי הפירנאים	not taken: a part of a name of several words
+הפסחא	world	0	164	אי הפסחא	not taken: a part of a name of several words
+הפרסי	world	0	162	המפרץ הפרסי	not taken: a part of a name of several words
+הצהוב	world	0	155	הנהר הצהוב	not taken: a part of a name of several words
+הצפון	world	13876648	81	המחוז הפדרלי הצפון-מערבי	not taken: a part of a name of several words
+הצפוני	world	0	195	הים הצפוני	not taken: a part of a name of several words
+הקווקז	world	0	118	הרי הקווקז	not taken: a part of a name of several words
+הקוריאני	world	0	99	חצי האי הקוריאני	not taken: a part of a name of several words
+הקטנה	world	0	146	אסיה הקטנה	not taken: a part of a name of several words
+הקלטי	world	0	92	הים הקלטי	not taken: a part of a name of several words
+הקריבי	world	0	184	הים הקריבי	not taken: a part of a name of several words
+הקרפטים	world	0	129	הרי הקרפטים	not taken: a part of a name of several words
+הר	world	0	148	הר פוג'י	not taken: a part of a name of several words
 הרגייסה	world	1227620	96	הרגייסה	taken
+הרוסי	world	7860278	84	המזרח הרחוק הרוסי	not taken: a part of a name of several words
+הרוקי	world	0	163	הרי הרוקי	not taken: a part of a name of several words
+הרחוק	world	0	100	המזרח הרחוק	not taken: a part of a name of several words
+הרי	world	0	215	הרי האלפים	not taken: a part of a name of several words
+הרמה	world	0	88	הרמה הטיבטית	not taken: a part of a name of several words
 ואגאדוגו	world	2453496	171	ואגאדוגו	taken
 ואדודארה	world	3100260	93	ואדודארה	taken
 ואן	world	1127612	94	ואן	not taken: known already
 ואראנסי	world	1198491	135	ואראנסי	taken
 וארארשאפאט	world	46540	82	וארארשאפאט	taken
+וגאס	world	641903	198	לאס וגאס	not taken: a part of a name of several words
 ווהאן	world	12326518	181	ווהאן	not taken: known already
 וולגה	world	0	190	וולגה	not taken: known already
 וולגוגרד	world	1012219	159	וולגוגרד	taken
 וולוגדה	world	311476	102	וולוגדה	taken
 וורונז'	world	1041722	119	וורונז'	not taken: a word with a geresh (#761)
 וורקוטה	world	55702	83	וורקוטה	taken
+וושינגטון	world	689545	299	וושינגטון די. סי.	not taken: a part of a name of several words
 וזוב	world	0	136	וזוב	not taken: known already
 ויבורג	world	70443	106	ויבורג	taken
 ויג'יאוואדה	world	1048240	86	ויג'יאוואדה	not taken: a word with a geresh (#761)
 ויטבסק	world	357899	107	ויטבסק	taken
+וייט	world	0	101	האי וייט	not taken: a part of a name of several words
 ויינטיאן	world	948487	175	ויינטיאן	taken
 וילנה	world	619405	230	וילנה	not taken: known already
 וינדהוק	world	486169	174	וינדהוק	taken
@@ -1073,6 +1239,7 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 ולדיווסטוק	world	591628	162	ולדיווסטוק	taken
 ולדימיר	world	1309942	128	ולדימיר	not taken: known already
 ולדיקווקז	world	293287	103	ולדיקווקז	taken
+ולה	world	24042	194	אנדורה לה ולה	not taken: a part of a name of several words
 ולטאבה	world	0	87	ולטאבה	taken
 ולטה	world	5197	181	ולטה	not taken: known already
 ולינגטון	world	216200	187	ולינגטון	not taken: known already
@@ -1085,16 +1252,24 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 ורשה	world	1862402	289	ורשה	not taken: known already
 ז'יטומיר	world	261624	105	ז'יטומיר	not taken: a word with a geresh (#761)
 ז'נבה	world	211152	200	ז'נבה	not taken: a word with a geresh (#761)
+ז'ניירו	world	6211223	303	ריו דה ז'ניירו	not taken: a part of a name of several words
 זאגרב	world	767131	218	זאגרב	taken
+זגרוס	world	0	0	זגרוס	sure: the hand list of places
 זלצבורג	world	155021	161	זלצבורג	taken
 זפורוז'יה	world	1638462	109	זפורוז'יה	not taken: a word with a geresh (#761)
 זפוריז'יה	world	710052	125	זפוריז'יה	not taken: a word with a geresh (#761)
 זקרפטיה	world	1244476	105	זקרפטיה	taken
 ח'וג'נד	world	198700	83	ח'וג'נד	not taken: a word with a geresh (#761)
 ח'רטום	world	5345000	186	ח'רטום	not taken: a word with a geresh (#761)
+חאן	world	49848	113	חאן קנדי	not taken: a part of a name of several words
+חבל	world	0	193	חבל הבלקן	not taken: a part of a name of several words
 חברובסק	world	615600	122	חברובסק	taken
+חג	world	0	154	חג המולד	not taken: a part of a name of several words
 חג'אז	world	0	102	חג'אז	not taken: a word with a geresh (#761)
+חוארס	world	1501551	90	סיודאד חוארס	not taken: a part of a name of several words
+חוג	world	0	96	חוג הסרטן	not taken: a part of a name of several words
 חוחחוט	world	3446100	83	חוחחוט	taken
+חוסה	world	335007	151	סן חוסה	not taken: a part of a name of several words
 חידקל	world	0	131	חידקל	taken
 חיווה	world	105300	83	חיווה	taken
 חלב	world	2003671	151	חלב	not taken: known already
@@ -1102,11 +1277,13 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 חמלניצקי	world	274452	94	חמלניצקי	taken
 חנטי	world	1759356	110	חנטי ומנסי	taken
 חפיי	world	9369881	96	חפיי	not taken: a near key of "חפים"
+חצי	world	2340921	195	חצי האי קרים	not taken: a part of a name of several words
 חקסיה	world	525557	130	חקסיה	taken
 חרבין	world	10009854	134	חרבין	taken
 חרסון	world	279131	120	חרסון	not taken: a near key of "פרסון"
 חרקיב	world	1421125	172	חרקיב	taken
 טאגאנרוג	world	240055	97	טאגאנרוג	taken
+טאי	world	5304061	94	טאי-יו'אן	not taken: a part of a name of several words
 טאיג'ונג	world	3033885	81	טאיג'ונג	not taken: a word with a geresh (#761)
 טאינאן	world	1874686	82	טאינאן	taken
 טאיפיי	world	2442991	200	טאיפיי	taken
@@ -1116,6 +1293,7 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 טג'אן	world	1475221	96	טג'אן	not taken: a word with a geresh (#761)
 טגו	world	2444412	108	טגו	not taken: a near key of "טאו"
 טגוסיגלפה	world	1055729	159	טגוסיגלפה	taken
+טהו	world	3207000	84	קאן טהו	not taken: a part of a name of several words
 טהיטי	world	0	123	טהיטי	not taken: known already
 טהימפהו	world	114551	170	טהימפהו	taken
 טובה	world	338483	139	טובה	not taken: known already
@@ -1134,6 +1312,8 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 טיבר	world	0	104	טיבר	not taken: a near key of "איבר"
 טיומן	world	872077	106	טיומן	taken
 טיחואנה	world	1964788	117	טיחואנה	not taken: known already
+טיטיקקה	world	0	133	אגם טיטיקקה	not taken: a part of a name of several words
+טיין	world	0	100	טיין שאן	not taken: a part of a name of several words
 טיינג'ין	world	13866009	156	טיינג'ין	not taken: a word with a geresh (#761)
 טיסה	world	0	88	טיסה	not taken: known already
 טירנה	world	389323	280	טירנה	taken
@@ -1141,6 +1321,8 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 טמבוב	world	254940	95	טמבוב	taken
 טמפרה	world	255333	171	טמפרה	taken
 טנג'יר	world	1275428	125	טנג'יר	not taken: a word with a geresh (#761)
+טנגניקה	world	0	0	טנגניקה	sure: the hand list of places
+טסמן	world	0	0	טסמן	sure: the hand list of places
 טרטו	world	97759	133	טרטו	taken
 טריפולי	world	1293016	189	טריפולי	not taken: known already
 טרנופול	world	225238	99	טרנופול	taken
@@ -1151,25 +1333,37 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 יאלטה	world	72013	103	יאלטה	taken
 יאמונה	world	0	100	יאמונה	taken
 יאמוסוקרו	world	340234	156	יאמוסוקרו	taken
+יאן	world	0	115	יאן מאיין	not taken: a part of a name of several words
+יאנג	world	5987018	92	גווי-יאנג	not taken: a part of a name of several words
 יאנגון	world	6874000	152	יאנגון	taken
 יאנגצה	world	0	168	יאנגצה	taken
 יבפטוריה	world	105549	82	יבפטוריה	taken
 יהודה	world	0	142	יהודה ושומרון	not taken: known already
+יו'אן	world	5304061	94	טאי-יו'אן	not taken: a part of a name of several words
 יוהנסבורג	world	4803262	188	יוהנסבורג	not taken: known already
+יוז'נו	world	181976	85	יוז'נו-סחלינסק	not taken: a part of a name of several words
 יוטלנד	world	0	102	יוטלנד	taken
 יוסטון	world	2304580	192	יוסטון	not taken: known already
 יוקון	world	0	94	יוקון	not taken: known already
+יוקטן	world	0	105	חצי האי יוקטן	not taken: a part of a name of several words
+יורון	world	0	100	ימת יורון	not taken: a part of a name of several words
 יורמלה	world	52926	95	יורמלה	taken
+יורק	world	8804190	326	ניו יורק	not taken: a part of a name of several words
 יורקשייר	world	0	89	יורקשייר	not taken: known already
+יושקר	world	285219	94	יושקר-אולה	not taken: a part of a name of several words
 יינצ'וואן	world	2859074	80	יינצ'וואן	not taken: a word with a geresh (#761)
 ילגבה	world	54408	91	ילגבה	taken
+ימלו	world	515960	115	ימלו-ננץ	not taken: a part of a name of several words
+ימת	world	0	187	ימת באיקל	not taken: a part of a name of several words
 יניסיי	world	0	105	יניסיי	taken
+יקוטיה	world	0	0	יקוטיה	sure: the hand list of places
 יקוטסק	world	311760	127	יקוטסק	taken
 יקטרינבורג	world	1468833	150	יקטרינבורג	taken
 ירוואן	world	1106300	214	ירוואן	taken
 ירוסלבל	world	1187558	123	ירוסלבל	taken
 כוויתה	world	1001205	86	כוויתה	taken
 כורדיסטן	world	0	153	כורדיסטן	taken
+כוש	world	0	102	הינדו-כוש	not taken: a part of a name of several words
 כותאיסי	world	160971	108	כותאיסי	taken
 כיוס	world	0	81	כיוס	not taken: known already
 כנען	world	0	94	כנען	not taken: known already
@@ -1177,22 +1371,35 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 לאגוס	world	15070000	192	לאגוס	not taken: known already
 לאהור	world	11126285	144	לאהור	taken
 לאנג'ואו	world	4359446	99	לאנג'ואו	not taken: a word with a geresh (#761)
+לאס	world	641903	198	לאס וגאס	not taken: a part of a name of several words
 לאקנאו	world	3382000	126	לאקנאו	taken
 לבוב	world	717273	178	לבוב	not taken: known already
 לבנט	world	0	107	לבנט	not taken: known already
+לברדור	world	0	84	ים לברדור	not taken: a part of a name of several words
+לדוגה	world	0	99	ימת לדוגה	not taken: a part of a name of several words
+לה	world	24042	194	אנדורה לה ולה	not taken: a part of a name of several words
 להוטסה	world	0	87	להוטסה	taken
+לואי	world	149194	155	פור לואי	not taken: a part of a name of several words
+לואיס	world	1037775	88	סאו לואיס	not taken: a part of a name of several words
 לואנדה	world	2487444	187	לואנדה	not taken: known already
 לואר	world	0	108	לואר	not taken: known already
 לובז	world	9792	192	לובז	not taken: a near key of "לובש"
+לוגנסק	world	1400000	105	הרפובליקה העממית של לוגנסק	not taken: a part of a name of several words
 לודהיאנה	world	1618879	88	לודהיאנה	taken
 לוהנסק	world	417990	125	לוהנסק	taken
+לוו	world	7056699	88	לוו-יאנג	not taken: a part of a name of several words
 לוזון	world	0	120	לוזון	taken
+לוך	world	0	80	לוך נס	not taken: a part of a name of several words
 לומבוק	world	0	82	לומבוק	taken
 לומה	world	2188376	165	לומה	not taken: known already
+לומפור	world	9000280	214	קואלה לומפור	not taken: a part of a name of several words
+לונג	world	0	89	לונג איילנד	not taken: a part of a name of several words
 לונדון	world	8799728	357	לונדון	not taken: known already
 לוסקה	world	2467563	166	לוסקה	taken
 לופוטן	world	0	82	לופוטן	taken
 לוצק	world	215986	97	לוצק	taken
+לורנס	world	0	104	סנט לורנס	not taken: a part of a name of several words
+לחם	world	36000	166	בית לחם	not taken: a part of a name of several words
 ליברוויל	world	899000	162	ליברוויל	taken
 ליברפול	world	513441	184	ליברפול	not taken: known already
 לידיה	world	0	86	לידיה	not taken: known already
@@ -1206,17 +1413,24 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 לימוזן	world	0	106	לימוזן	taken
 לימפופו	world	0	90	לימפופו	taken
 ליפצק	world	483040	100	ליפצק	taken
+למאנש	world	0	130	תעלת למאנש	not taken: a part of a name of several words
 לנה	world	0	112	לנה	not taken: known already
 לנסרוטה	world	0	81	לנסרוטה	taken
 לסבוס	world	0	94	לסבוס	not taken: known already
+לסהרה	world	0	92	אפריקה שמדרום לסהרה	not taken: a part of a name of several words
 לפלנד	world	2000000	87	לפלנד	taken
+מאג'ורה	world	0	81	אגם מאג'ורה	not taken: a part of a name of several words
 מאדוראי	world	1561129	96	מאדוראי	taken
+מאונה	world	0	87	מאונה קיאה	not taken: a part of a name of several words
+מאיין	world	0	115	יאן מאיין	not taken: a part of a name of several words
 מאלה	world	133019	155	מאלה	not taken: known already
 מארי	world	0	88	מארי	not taken: known already
 מגדן	world	90421	107	מגדן	not taken: known already
 מגניטוגורסק	world	408487	81	מגניטוגורסק	taken
 מגרב	world	0	113	מגרב	not taken: known already
 מדיין	world	2529403	151	מדיין	not taken: known already
+מדינה	world	1411599	164	אל-מדינה	not taken: a part of a name of several words
+מדירה	world	0	81	נהר מדירה	not taken: a part of a name of several words
 מדריד	world	3506730	307	מדריד	not taken: known already
 מוגדישו	world	2330708	172	מוגדישו	not taken: known already
 מוהילב	world	352891	100	מוהילב	taken
@@ -1224,16 +1438,19 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 מולטאן	world	1871843	81	מולטאן	taken
 מומבאי	world	15414288	233	מומבאי	not taken: known already
 מומבסה	world	1208333	119	מומבסה	not taken: known already
+מון	world	0	128	מון בלאן	not taken: a part of a name of several words
 מונטווידאו	world	1302954	206	מונטווידאו	taken
 מונטסראט	world	0	158	מונטסראט	taken
 מונטריאול	world	1895211	195	מונטריאול	not taken: known already
 מונטריי	world	1142952	122	מונטריי	not taken: known already
 מונרוביה	world	1761032	164	מונרוביה	taken
+מוסא	world	0	90	ג'בל מוסא	not taken: a part of a name of several words
 מוסול	world	1792000	119	מוסול	not taken: known already
 מוסקבה	world	13274285	339	מוסקבה	not taken: known already
 מוראביה	world	0	102	מוראביה	taken
 מורדוביה	world	778965	131	מורדוביה	taken
 מורמנסק	world	264339	120	מורמנסק	taken
+מורסבי	world	317374	155	פורט מורסבי	not taken: a part of a name of several words
 מז	world	0	94	מז	not taken: fewer than 3 letters
 מחצ'קלה	world	662660	119	מחצ'קלה	not taken: a word with a geresh (#761)
 מטרהורן	world	0	93	מטרהורן	not taken: known already
@@ -1243,12 +1460,14 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 מיינץ	world	223888	150	מיינץ	taken
 מייקופ	world	137899	105	מייקופ	taken
 מילאנו	world	1363093	226	מילאנו	not taken: known already
+מין	world	14002598	258	הו צ'י מין סיטי	not taken: a part of a name of several words
 מינדנאו	world	0	113	מינדנאו	taken
 מינכן	world	1505036	241	מינכן	not taken: known already
 מינסק	world	1995091	232	מינסק	not taken: known already
 מיסיסיפי	world	0	182	מיסיסיפי	not taken: known already
 מיקולאייב	world	470011	100	מיקולאייב	taken
 מיראט	world	1571434	85	מיראט	taken
+מישיגן	world	0	107	ימת מישיגן	not taken: a part of a name of several words
 מלאבו	world	297000	158	מלאבו	not taken: known already
 מלבורן	world	5350705	211	מלבורן	not taken: known already
 מלנזיה	world	0	145	מלנזיה	taken
@@ -1259,22 +1478,32 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 מנורקה	world	0	91	מנורקה	taken
 מנילה	world	1902590	210	מנילה	not taken: known already
 מנסי	world	1759356	110	חנטי ומנסי	not taken: known already
+מנסיסק	world	113663	87	חנטי-מנסיסק	not taken: a part of a name of several words
 מנצ'וריה	world	0	109	מנצ'וריה	not taken: a word with a geresh (#761)
+מסו	world	0	90	מסו-אמריקה	not taken: a part of a name of several words
 מסופוטמיה	world	0	179	מסופוטמיה	not taken: known already
 מסקט	world	1421409	159	מסקט	not taken: known already
 מסרו	world	343541	154	מסרו	not taken: known already
+מערב	world	0	164	מערב אפריקה	not taken: a part of a name of several words
+מערבי	world	13876648	81	המחוז הפדרלי הצפון-מערבי	not taken: a part of a name of several words
 מפוטו	world	1133200	166	מפוטו	not taken: known already
+מפרץ	world	0	95	מפרץ באפין	not taken: a part of a name of several words
 מקאו	world	682100	226	מקאו	not taken: known already
 מקונג	world	0	119	מקונג	not taken: known already
 מקלו	world	0	89	מקלו	not taken: known already
 מקנזי	world	0	81	מקנזי	not taken: known already
 מקסיקלי	world	1080000	89	מקסיקלי	taken
+מרטן	world	0	97	סן מרטן	not taken: a part of a name of several words
 מריאופול	world	250000	134	מריאופול	taken
+מרכז	world	0	189	מרכז אסיה	not taken: a part of a name of several words
 מרסיי	world	891244	192	מרסיי	not taken: known already
 מרסין	world	1040507	96	מרסין	not taken: known already
 מרקאיבו	world	1551539	95	מרקאיבו	taken
 מרקש	world	1002697	142	מרקש	not taken: known already
+משולש	world	0	108	משולש ברמודה	not taken: a part of a name of several words
+מתפתחת	world	0	88	מדינה מתפתחת	not taken: a part of a name of several words
 נאגפור	world	2405665	104	נאגפור	taken
+נאן	world	8741584	93	נאן-נינג	not taken: a part of a name of several words
 נאנג'ינג	world	9314685	144	נאנג'ינג	not taken: a word with a geresh (#761)
 נאנצ'אנג	world	6255007	97	נאנצ'אנג	not taken: a word with a geresh (#761)
 נאסיק	world	1486053	88	נאסיק	not taken: known already
@@ -1283,33 +1512,44 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 נארווה	world	53360	109	נארווה	taken
 נאשוויל	world	689447	156	נאשוויל	not taken: known already
 נבאסה	world	0	102	נבאסה	taken
+נבדה	world	0	82	סיירה נבדה	not taken: a part of a name of several words
 נג'ד	world	0	80	נג'ד	not taken: a word with a geresh (#761)
 נג'מנה	world	1092066	166	נג'מנה	not taken: a word with a geresh (#761)
+נגורנו	world	0	126	נגורנו קרבאך	not taken: a part of a name of several words
+נגרו	world	0	82	ריו נגרו	not taken: a part of a name of several words
+נהר	world	0	124	נהר הירדן	not taken: a part of a name of several words
 נואקשוט	world	1446761	157	נואקשוט	taken
 נובגורוד	world	222669	125	נובגורוד	not taken: known already
+נובו	world	234168	160	פורטו נובו	not taken: a part of a name of several words
 נובוסיבירסק	world	1637266	159	נובוסיבירסק	taken
 נובוקוזנצק	world	528747	83	נובוקוזנצק	taken
 נובורוסיסק	world	261973	95	נובורוסיסק	taken
 נוביה	world	0	84	נוביה	not taken: known already
 נוקוס	world	319583	89	נוקוס	taken
+נור	world	0	109	נור-פה דה קאלה	not taken: a part of a name of several words
 נורמנדי	world	0	90	נורמנדי	not taken: known already
 נחצ'יבאן	world	458900	102	נחצ'יבאן	not taken: a word with a geresh (#761)
 ניאמיי	world	1496260	164	ניאמיי	taken
 ניופאונדלנד	world	0	102	ניופאונדלנד	not taken: known already
+ניז'ני	world	1198245	146	ניז'ני נובגורוד	not taken: a part of a name of several words
 נייבה	world	0	97	נייבה	taken
 ניימן	world	0	80	ניימן	not taken: known already
 נייפידאו	world	1160242	158	נייפידאו	taken
 ניירובי	world	5545000	239	ניירובי	not taken: known already
 נילוס	world	0	249	נילוס	taken
+נינג	world	8741584	93	נאן-נינג	not taken: a part of a name of several words
 נינגבו	world	9404283	80	נינגבו	taken
 ניס	world	360751	176	ניס	not taken: known already
 ניקוסיה	world	56848	204	ניקוסיה	taken
 נירנברג	world	531159	158	נירנברג	not taken: known already
 נלצ'יק	world	245588	95	נלצ'יק	not taken: a word with a geresh (#761)
+ננגה	world	0	91	ננגה פרבט	not taken: a part of a name of several words
+ננץ	world	515960	115	ימלו-ננץ	not taken: a part of a name of several words
 נקסוס	world	0	80	נקסוס	not taken: known already
 סאבא	world	0	104	סאבא	not taken: a near key of "באבא"
 סאהל	world	0	115	סאהל	taken
 סאווה	world	0	83	סאווה	not taken: known already
+סאחה	world	1001664	154	רפובליקת סאחה-יקוטיה	not taken: a part of a name of several words
 סאיטאמה	world	1325843	103	סאיטאמה	taken
 סאיפאן	world	0	85	סאיפאן	taken
 סאמוס	world	0	82	סאמוס	taken
@@ -1320,49 +1560,70 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 סוואן	world	1234300	86	סוואן	not taken: known already
 סוחומי	world	65146	138	סוחומי	taken
 סולאווסי	world	0	128	סולאווסי	taken
+סולו	world	0	85	ים סולו	not taken: a part of a name of several words
 סומגאיט	world	422600	90	סומגאיט	taken
 סומטרה	world	0	161	סומטרה	not taken: known already
 סומי	world	265758	96	סומי	not taken: known already
+סוף	world	0	192	ים סוף	not taken: a part of a name of several words
 סופיה	world	1213134	228	סופיה	not taken: known already
+סופיריור	world	0	114	ימת סופיריור	not taken: a part of a name of several words
 סוצ'י	world	445149	181	סוצ'י	not taken: a word with a geresh (#761)
 סוקוטרה	world	0	93	סוקוטרה	taken
 סוקרה	world	360544	152	סוקרה	not taken: known already
 סוראט	world	5935000	110	סוראט	not taken: known already
 סחלין	world	0	118	סחלין	taken
+סחלינסק	world	181976	85	יוז'נו-סחלינסק	not taken: a part of a name of several words
 סטברופול	world	450680	98	סטברופול	taken
 סטוקהולם	world	984748	279	סטוקהולם	not taken: known already
 סטרומבולי	world	0	85	סטרומבולי	not taken: known already
+סי.	world	689545	299	וושינגטון די. סי.	not taken: a part of a name of several words
 סיאול	world	9668465	260	סיאול	not taken: known already
 סיאטל	world	737015	191	סיאטל	not taken: known already
 סיביר	world	0	185	סיביר	not taken: known already
 סידני	world	5450496	267	סידני	not taken: known already
+סיודאד	world	1501551	90	סיודאד חוארס	not taken: a part of a name of several words
+סיטי	world	9209944	260	מקסיקו סיטי	not taken: a part of a name of several words
 סימפרופול	world	335009	125	סימפרופול	taken
 סיני	world	0	134	סיני	not taken: known already
 סיקטיבקר	world	219094	96	סיקטיבקר	taken
+סיר	world	0	95	סיר דריה	not taken: a part of a name of several words
+סלאם	world	4715000	142	דאר א-סלאם	not taken: a part of a name of several words
 סלוניקי	world	309617	160	סלוניקי	taken
 סלחרד	world	51188	80	סלחרד	taken
 סמולנסק	world	310460	125	סמולנסק	taken
 סמסון	world	1368488	93	סמסון	not taken: known already
 סמרה	world	1154223	137	סמרה	not taken: known already
 סמרקנד	world	546303	149	סמרקנד	taken
+סנטה	world	3122605	92	סנטה קרוס דה לה סיירה	not taken: a part of a name of several words
+סנטו	world	2201941	153	סנטו דומינגו	not taken: a part of a name of several words
 סנטוריני	world	0	89	סנטוריני	not taken: known already
+סנטיאגו	world	6257516	276	סנטיאגו דה צ'ילה	not taken: a part of a name of several words
+סנקט	world	5652922	273	סנקט פטרבורג	not taken: a part of a name of several words
 ספופן	world	1257547	98	ספופן	taken
 סקופיה	world	422540	197	סקופיה	taken
 סקנדינביה	world	0	171	סקנדינביה	not taken: known already
 סקרמנטו	world	524943	178	סקרמנטו	not taken: known already
 סראטוב	world	838042	148	סראטוב	taken
+סרגסו	world	0	85	ים סרגסו	not taken: a part of a name of several words
 סרייבו	world	275524	220	סרייבו	not taken: known already
 סרינגאר	world	1180570	97	סרינגאר	taken
 סרנסק	world	309349	104	סרנסק	taken
 סרק	world	0	80	סרק	not taken: known already
+עבר	world	0	87	עבר הקווקז	not taken: a part of a name of several words
 עדן	world	1154410	112	עדן	not taken: known already
+עזה	world	0	180	רצועת עזה	not taken: a part of a name of several words
+על	world	760656	211	פרנקפורט על המיין	not taken: a part of a name of several words
 עמאן	world	4007526	195	עמאן	not taken: known already
 פאודוסיה	world	66293	86	פאודוסיה	taken
+פאולו	world	11451999	256	סאו פאולו	not taken: a part of a name of several words
 פאס	world	1167842	125	פאס	not taken: known already
 פבלודר	world	333190	80	פבלודר	taken
+פה	world	0	109	נור-פה דה קאלה	not taken: a part of a name of several words
 פו	world	0	110	פו	not taken: fewer than 3 letters
+פואטו	world	0	104	פואטו-שראנט	not taken: a part of a name of several words
 פוארטוונטורה	world	0	80	פוארטוונטורה	taken
 פוג'ואו	world	8291268	104	פוג'ואו	not taken: a word with a geresh (#761)
+פוג'י	world	0	148	הר פוג'י	not taken: a part of a name of several words
 פודגוריצה	world	150977	192	פודגוריצה	taken
 פודולסק	world	314934	139	פודולסק	taken
 פוטסדאם	world	185137	152	פוטסדאם	taken
@@ -1372,10 +1633,15 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 פוניבז'	world	87913	91	פוניבז'	not taken: a word with a geresh (#761)
 פוסאן	world	3453198	145	פוסאן	taken
 פוקואוקה	world	1603043	128	פוקואוקה	taken
+פור	world	149194	155	פור לואי	not taken: a part of a name of several words
+פורט	world	987310	158	פורט-או-פרנס	not taken: a part of a name of several words
+פורטו	world	234168	160	פורטו נובו	not taken: a part of a name of several words
 פושאן	world	9498863	81	פושאן	not taken: known already
 פטגוניה	world	0	105	פטגוניה	not taken: known already
 פטנה	world	1684222	119	פטנה	not taken: a near key of "פונה"
+פטרבורג	world	5652922	273	סנקט פטרבורג	not taken: a part of a name of several words
 פטרוזבודסק	world	234577	105	פטרוזבודסק	taken
+פטרופבלובסק	world	162546	98	פטרופבלובסק-קמצ'טסקי	not taken: a part of a name of several words
 פיאטיגורסק	world	142895	82	פיאטיגורסק	taken
 פיונגיאנג	world	2863000	202	פיונגיאנג	taken
 פיזה	world	90677	157	פיזה	not taken: known already
@@ -1387,12 +1653,16 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 פלופונסוס	world	0	100	פלופונסוס	taken
 פלורס	world	0	80	פלורס	not taken: known already
 פלרמו	world	624618	175	פלרמו	not taken: known already
+פמיר	world	0	97	הרי פמיר	not taken: a part of a name of several words
+פן	world	2129371	182	פנום פן	not taken: a part of a name of several words
 פנג'אב	world	0	96	פנג'אב	not taken: a word with a geresh (#761)
+פנום	world	2129371	182	פנום פן	not taken: a part of a name of several words
 פנזה	world	487978	100	פנזה	taken
 פסקוב	world	185486	112	פסקוב	taken
 פצ'ורה	world	0	81	פצ'ורה	not taken: a word with a geresh (#761)
 פראג	world	1397880	271	פראג	not taken: known already
 פראיה	world	159050	158	פראיה	taken
+פרבט	world	0	91	ננגה פרבט	not taken: a part of a name of several words
 פרגנה	world	288850	84	פרגנה	taken
 פרובאנס	world	0	92	פרובאנס	taken
 פרטוריה	world	741651	194	פרטוריה	taken
@@ -1405,6 +1675,10 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 פרמריבו	world	223757	161	פרמריבו	taken
 פרנה	world	0	90	פרנה	not taken: known already
 פרנו	world	41520	107	פרנו	not taken: known already
+פרנס	world	987310	158	פורט-או-פרנס	not taken: a part of a name of several words
+פרנסיסקו	world	873965	240	סן פרנסיסקו	not taken: a part of a name of several words
+פרנקיבסק	world	238196	98	איוואנו-פרנקיבסק	not taken: a part of a name of several words
+פרנקפורט	world	760656	211	פרנקפורט על המיין	not taken: a part of a name of several words
 פרת	world	0	144	פרת	not taken: known already
 פרת'	world	2141834	178	פרת'	not taken: a word with a geresh (#761)
 פשאוור	world	1970042	110	פשאוור	taken
@@ -1413,7 +1687,11 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 צ'אנדיגאר	world	1055450	121	צ'אנדיגאר	not taken: a word with a geresh (#761)
 צ'בוקסרי	world	497061	105	צ'בוקסרי	not taken: a word with a geresh (#761)
 צ'ג'ו	world	0	83	צ'ג'ו	not taken: a word with a geresh (#761)
+צ'ו	world	0	84	צ'ו אויו	not taken: a part of a name of several words
 צ'ובשיה	world	1167061	138	צ'ובשיה	not taken: a word with a geresh (#761)
+צ'וקצ'י	world	0	95	ים צ'וקצ'י	not taken: a part of a name of several words
+צ'י	world	14002598	258	הו צ'י מין סיטי	not taken: a part of a name of several words
+צ'יאנג	world	1198000	93	צ'יאנג מאי	not taken: a part of a name of several words
 צ'יטה	world	337063	94	צ'יטה	not taken: a word with a geresh (#761)
 צ'ימבורסו	world	0	84	צ'ימבורסו	not taken: a word with a geresh (#761)
 צ'ינגדאו	world	10071722	110	צ'ינגדאו	not taken: a word with a geresh (#761)
@@ -1423,28 +1701,43 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 צ'רנוביץ	world	265471	105	צ'רנוביץ	not taken: a word with a geresh (#761)
 צ'רניהיב	world	286899	115	צ'רניהיב	not taken: a word with a geresh (#761)
 צ'רקאסי	world	269836	98	צ'רקאסי	not taken: a word with a geresh (#761)
+צ'רקסיה	world	468322	133	קאראצ'אי-צ'רקסיה	not taken: a part of a name of several words
 צ'רקסק	world	123100	82	צ'רקסק	not taken: a word with a geresh (#761)
 צחינוואלי	world	32699	112	צחינוואלי	taken
 צנעא	world	2957000	173	צנעא	not taken: known already
 קאבול	world	5333284	227	קאבול	not taken: known already
 קאזאן	world	1329825	164	קאזאן	not taken: known already
+קאילאש	world	0	92	הר קאילאש	not taken: a part of a name of several words
+קאלה	world	0	109	נור-פה דה קאלה	not taken: a part of a name of several words
+קאלי	world	2471474	116	סנטיאגו דה קאלי	not taken: a part of a name of several words
 קאמה	world	0	83	קאמה	not taken: known already
+קאן	world	3207000	84	קאן טהו	not taken: a part of a name of several words
 קאנפור	world	4581268	110	קאנפור	taken
 קאפרי	world	0	91	קאפרי	not taken: known already
+קאראצ'אי	world	468322	133	קאראצ'אי-צ'רקסיה	not taken: a part of a name of several words
 קאראקלפאקסטן	world	2149932	100	קאראקלפאקסטן	taken
 קארדיף	world	383536	164	קארדיף	not taken: known already
+קארה	world	0	103	ים קארה	not taken: a part of a name of several words
 קארקוראם	world	0	100	קארקוראם	taken
+קברדינו	world	905464	139	קברדינו-בלקריה	not taken: a part of a name of several words
 קהיר	world	9801536	262	קהיר	not taken: known already
+קואלה	world	9000280	214	קואלה לומפור	not taken: a part of a name of several words
 קובנה	world	305120	146	קובנה	taken
 קוואנגג'ו	world	1490092	98	קוואנגג'ו	not taken: a word with a geresh (#761)
+קוויבק	world	574482	150	קוויבק סיטי	not taken: a part of a name of several words
 קווקז	world	0	167	קווקז	taken
+קול	world	0	88	איסיק קול	not taken: a part of a name of several words
+קולה	world	0	84	חצי האי קולה	not taken: a part of a name of several words
 קולומבו	world	647557	153	קולומבו	not taken: known already
 קולומבוס	world	905748	161	קולומבוס	not taken: known already
 קולומנה	world	164000	86	קולומנה	taken
 קולורדו	world	0	100	קולורדו	not taken: known already
 קולקטה	world	4496694	208	קולקטה	taken
 קומאסי	world	3903480	95	קומאסי	taken
+קומי	world	714785	140	רפובליקת קומי	not taken: a part of a name of several words
+קומסומולסק	world	233716	82	קומסומולסק על אמור	not taken: a part of a name of several words
 קונאקרי	world	1667864	164	קונאקרי	taken
+קונג	world	7413070	304	הונג קונג	not taken: a part of a name of several words
 קוניה	world	2232374	115	קוניה	taken
 קונמינג	world	8460088	110	קונמינג	taken
 קונספסיון	world	217537	228	קונספסיון	not taken: known already
@@ -1455,10 +1748,13 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 קוריטיבה	world	1773718	259	קוריטיבה	taken
 קורסק	world	434696	108	קורסק	not taken: known already
 קורפו	world	0	101	קורפו	taken
+קושצ'ושקו	world	0	86	הר קושצ'ושקו	not taken: a part of a name of several words
 קזבלנקה	world	3215935	153	קזבלנקה	not taken: known already
 קטוביץ	world	278090	163	קטוביץ	taken
 קטמנדו	world	845767	199	קטמנדו	taken
+קיאה	world	0	87	מאונה קיאה	not taken: a part of a name of several words
 קיגאלי	world	1745555	165	קיגאלי	taken
+קיוו	world	0	82	אגם קיוו	not taken: a part of a name of several words
 קיוטו	world	1463723	260	קיוטו	not taken: known already
 קיושו	world	0	139	קיושו	taken
 קיזיל	world	131981	95	קיזיל	taken
@@ -1474,21 +1770,29 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 קלוגה	world	324989	103	קלוגה	taken
 קלייפדה	world	158420	129	קלייפדה	taken
 קלינינגרד	world	488690	160	קלינינגרד	taken
+קליפורניה	world	0	86	חצי האי באחה קליפורניה	not taken: a part of a name of several words
 קליפרטון	world	0	89	קליפרטון	taken
 קלמיקיה	world	267588	143	קלמיקיה	taken
 קלן	world	1025523	190	קלן	not taken: known already
 קמפינאס	world	1213792	83	קמפינאס	taken
 קמפלה	world	1680600	184	קמפלה	taken
+קמצ'טסקי	world	162546	98	פטרופבלובסק-קמצ'טסקי	not taken: a part of a name of several words
 קמצ'טקה	world	0	105	קמצ'טקה	not taken: a word with a geresh (#761)
 קמרובו	world	542928	98	קמרובו	taken
 קנברה	world	381488	213	קנברה	taken
+קנדי	world	49848	113	חאן קנדי	not taken: a part of a name of several words
 קנו	world	4348000	87	קנו	not taken: known already
 קנצ'נג'נגה	world	0	104	קנצ'נג'נגה	not taken: a word with a geresh (#761)
+קנריה	world	0	0	קנריה	sure: the hand list of places
 קפדוקיה	world	0	106	קפדוקיה	taken
 קראגנדי	world	515632	104	קראגנדי	taken
 קראצ'י	world	14910352	207	קראצ'י	not taken: a word with a geresh (#761)
 קראקס	world	2245744	217	קראקס	not taken: known already
+קרבאך	world	0	0	קרבאך	sure: the hand list of places
+קרוס	world	3122605	92	סנטה קרוס דה לה סיירה	not taken: a part of a name of several words
 קרופיבניצקי	world	219676	96	קרופיבניצקי	taken
+קריבי	world	603904	97	קריבי ריה	not taken: a part of a name of several words
+קרים	world	2340921	195	חצי האי קרים	not taken: a part of a name of several words
 קרישנה	world	0	82	קרישנה	not taken: known already
 קרליה	world	518950	142	קרליה	taken
 קרמנצ'וג	world	215271	82	קרמנצ'וג	not taken: a word with a geresh (#761)
@@ -1499,6 +1803,7 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 ראוניון	world	0	183	ראוניון	not taken: known already
 ראיפור	world	1010087	96	ראיפור	taken
 ראנצ'י	world	1073440	95	ראנצ'י	not taken: a word with a geresh (#761)
+ראשמור	world	0	96	הר ראשמור	not taken: a part of a name of several words
 רבאט	world	515619	191	רבאט	taken
 רואן	world	117662	156	רואן	not taken: known already
 רובה	world	98286	187	רובה	not taken: known already
@@ -1508,15 +1813,22 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 רוטרדם	world	664311	170	רוטרדם	not taken: known already
 רומא	world	2743851	344	רומא	not taken: known already
 רון	world	0	107	רון	not taken: known already
+רוס	world	0	89	ים רוס	not taken: a part of a name of several words
+רוסטוב	world	1143123	143	רוסטוב על הדון	not taken: a part of a name of several words
 ריאזאן	world	519315	106	ריאזאן	taken
 ריגה	world	588911	226	ריגה	not taken: known already
 ריגן	world	0	87	ריגן	not taken: known already
+ריה	world	603904	97	קריבי ריה	not taken: a part of a name of several words
+ריו	world	6211223	303	ריו דה ז'ניירו	not taken: a part of a name of several words
 ריין	world	0	190	ריין	not taken: known already
 רייקיאוויק	world	138772	218	רייקיאוויק	not taken: known already
 רסיפה	world	1488920	131	רסיפה	taken
+רפובליקת	world	1001664	154	רפובליקת סאחה-יקוטיה	not taken: a part of a name of several words
+רצועת	world	0	180	רצועת עזה	not taken: a part of a name of several words
 שאחריסאבז	world	142700	83	שאחריסאבז	taken
 שאנגחאי	world	24870895	251	שאנגחאי	taken
 שארג'ה	world	1247749	87	שארג'ה	not taken: a word with a geresh (#761)
+שה	world	10640458	97	שה-ג'יאג'וואנג	not taken: a part of a name of several words
 שומר	world	0	143	שומר	not taken: known already
 שומרון	world	0	142	יהודה ושומרון	taken
 שטוטגרט	world	609365	182	שטוטגרט	taken
@@ -1531,9 +1843,14 @@ K2	world	0	111	K2	not taken: a word with a geresh (#761)
 שיקוקו	world	0	131	שיקוקו	taken
 שלזיה	world	0	97	שלזיה	taken
 שלן	world	0	96	שלן	not taken: a near key of "שתן"
+שמדרום	world	0	92	אפריקה שמדרום לסהרה	not taken: a part of a name of several words
+שמפאן	world	0	105	שמפאן-ארדן	not taken: a part of a name of several words
 שנג'ן	world	17494398	141	שנג'ן	not taken: a word with a geresh (#761)
 שניאנג	world	9070093	118	שניאנג	not taken: known already
 שקי	world	68360	86	שקי	not taken: known already
+שראנט	world	0	104	פואטו-שראנט	not taken: a part of a name of several words
 תוניס	world	602560	184	תוניס	not taken: a near key of "תכניס"
-תמזה	world	0	131	תמזה	not taken: one letter more than "מזה"
+תחתית	world	0	118	אוסטריה תחתית	not taken: a part of a name of several words
+תמזה	world	0	0	תמזה	sure: the hand list of places
+תעלת	world	0	130	תעלת למאנש	not taken: a part of a name of several words
 תראקיה	world	0	102	תראקיה	not taken: known already

@@ -1,5 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.voice.own
 
+import com.github.dm17ryk.smartaikeyboard.engine.BlockedWords
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -26,6 +27,24 @@ class SoundAlikesTest {
         assertEquals("nearly alike", "Мендосу", fix("Мендосу", listOf("Мендоса")))
         assertEquals("not Russian", "Bennet", fix("Bennet", listOf("Benet", "Беннет")))
         assertEquals("no words of the user", "Качама", fix("Качама", emptyList()))
+    }
+
+    @Test
+    fun `a word on the Never suggest list is not put in, from the moment it is there`() {
+        var blocked = BlockedWords.EMPTY
+        val own = SoundAlikes(Hints(listOf("Кочамо", "Соланки"), blocked = { blocked }) { false })
+        assertEquals("Кочамо и Соланки", own.fix("Качама и Саланки"))
+        blocked = BlockedWords.of(listOf("кочамо"))
+        assertEquals("Качама и Соланки", own.fix("Качама и Саланки"))
+        assertEquals("what was heard stays", "Кочамо", own.fix("Кочамо"))
+        blocked = BlockedWords.EMPTY
+        assertEquals("Кочамо и Соланки", own.fix("Качама и Саланки"))
+    }
+
+    @Test
+    fun `of two words that sound the same the one that is not blocked is left`() {
+        val blocked = BlockedWords.of(listOf("Качама"))
+        assertEquals("Кочамо", SoundAlikes(Hints(listOf("Кочамо", "Качама"), blocked = { blocked }) { false }).fix("Кочама"))
     }
 
     @Test

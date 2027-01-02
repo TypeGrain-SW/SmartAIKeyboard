@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.content.Context
+import androidx.core.text.BidiFormatter
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.llm.ChatFormat
 import com.github.dm17ryk.smartaikeyboard.llm.Gguf
@@ -25,6 +26,12 @@ internal fun Context.gb(bytes: Long): String = getString(R.string.size_gb, bytes
 /** "4.8 GB", or "386 MB" for a file under a gigabyte (a small model, #327). */
 internal fun Context.size(bytes: Long): String =
     if (bytes >= GIGA) gb(bytes) else getString(R.string.size_mb, (bytes + HALF_MEGA) / MEGA)
+
+/** "Not enough room on this phone: 120 MB more is needed." Rounded up, so that freeing what it says is enough. */
+internal fun Context.noRoom(missing: Long): String {
+    val size = size(missing + if (missing >= GIGA) BYTES_PER_GB.toLong() / 20 else HALF_MEGA - 1)
+    return getString(R.string.language_packs_missing, BidiFormatter.getInstance(resources.configuration.locales[0]).unicodeWrap(size))
+}
 
 /** "1.2 GB of 2.0 GB · 60 % · 8.5 MB/s": a download's figures, as its row shows them. */
 internal fun Context.progressText(item: DownloadItem): String = buildList {

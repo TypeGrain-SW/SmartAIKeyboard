@@ -16,6 +16,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.StringRes
 import com.github.dm17ryk.smartaikeyboard.R
+import com.github.dm17ryk.smartaikeyboard.ui.OldPhoneIcons
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.materialswitch.MaterialSwitch
@@ -265,7 +266,7 @@ internal fun Context.navRow(
         context.getDrawable(it.resourceId)
     }
     addView(TextView(context).apply {
-        text = glyph
+        text = OldPhoneIcons.shown(glyph)
         gravity = Gravity.CENTER
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
     }, LinearLayout.LayoutParams(dp(44), WRAP_CONTENT).apply { marginEnd = dp(12) })
@@ -276,7 +277,7 @@ internal fun Context.navRow(
         })
         // A search result (#60) may have none.
         if (description.isNotEmpty()) addView(TextView(context).apply {
-            text = description
+            text = OldPhoneIcons.shown(description)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             alpha = 0.7f
             maxLines = descriptionLines
@@ -327,6 +328,9 @@ internal class PageScrollView(context: Context) : ScrollView(context) {
 
     /** Told when a touch starts anywhere on the page: the user takes over from [spotlight]. */
     var onUserTouch: (() -> Unit)? = null
+
+    /** Told of every touch and key anywhere on the screen, the header too ([SettingsActivity.onUserInteraction]). */
+    var onUserInput: (() -> Unit)? = null
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) onUserTouch?.invoke()

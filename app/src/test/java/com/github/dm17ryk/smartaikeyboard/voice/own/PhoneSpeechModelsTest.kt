@@ -39,8 +39,8 @@ class PhoneSpeechModelsTest {
             assertEquals(listOf(SpeechModel.RUSSIAN_ENGLISH, SpeechModel.RUSSIAN_ENGLISH_LIGHT), SpeechModel.of(tag))
         }
         for (tag in listOf("he", "iw", "he-IL")) assertEquals(listOf(SpeechModel.HEBREW), SpeechModel.of(tag))
-        // Ukrainian is in the light model's file, and was not measured.
-        for (tag in listOf("de", "uk", "")) assertEquals(emptyList<SpeechModel>(), SpeechModel.of(tag))
+        for (tag in listOf("uk", "uk-UA")) assertEquals(listOf(SpeechModel.RUSSIAN_ENGLISH_LIGHT), SpeechModel.of(tag))
+        for (tag in listOf("de", "")) assertEquals(emptyList<SpeechModel>(), SpeechModel.of(tag))
     }
 
     @Test

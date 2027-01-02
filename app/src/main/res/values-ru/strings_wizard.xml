@@ -9,6 +9,8 @@
     <string name="wizard_keyboard_title">Включим Typegrain</string>
     <string name="wizard_keyboard_text">Два коротких шага, и ею можно печатать везде.</string>
     <string name="wizard_keyboard_turn_on">Включить Typegrain</string>
+    <string name="keyboard_list_switch">Включите переключатель напротив Typegrain.</string>
+    <string name="wizard_keyboard_name_note">Нажатие на название только вернёт вас сюда.</string>
     <string name="wizard_keyboard_turned_on">Typegrain включена</string>
     <string name="wizard_keyboard_choose">Выбрать Typegrain</string>
     <string name="wizard_keyboard_chosen">Теперь вы печатаете на Typegrain</string>

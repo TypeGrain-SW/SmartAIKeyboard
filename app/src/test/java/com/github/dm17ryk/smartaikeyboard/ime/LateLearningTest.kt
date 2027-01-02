@@ -4,6 +4,8 @@ import com.github.dm17ryk.smartaikeyboard.engine.Corrector
 import com.github.dm17ryk.smartaikeyboard.engine.LanguageRules
 import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
+import com.github.dm17ryk.smartaikeyboard.engine.TouchPlace
+import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
 import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -501,5 +503,31 @@ class LateLearningTest {
         assertEquals(1.0, ru.uses("дела"), 0.0)
         assertEquals("once", 1.0, en.personal!!.wordCount("hello"), 0.0)
         assertEquals(0.0, ru.uses("hello"), 0.0)
+    }
+
+    // ------------------------------------------------------------ where a word was typed (My typing, #1179)
+
+    @Test
+    fun `words waiting for the dictionary each keep the place they were typed in`() {
+        for (moved in listOf(true, false)) {
+            val counts = TypingCounts(java.io.File("unused"), java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it).apply { isDaemon = true } }) { 1L }
+            val upright = TouchPlace("ru", "ru", listOf("йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю"), cased = true, tablet = false, sideways = false)
+            var here: TouchPlace? = upright
+            val where = ArrayList<Pair<String, Boolean>>()
+            val p = Phone("ru")
+            p.session.countsIn = { here?.let(counts::mark) }
+            p.learner.countsIn = { p.session.typedAt }
+            p.learner.onWordStayed = { mark, typed, _, _ -> where += typed to mark.place.sideways }
+            p.type("привет ")
+            here = upright.copy(sideways = true)
+            p.type("дома ")
+            here = null
+            p.type("один ")
+            here = upright
+            if (moved) p.moveAway()
+            p.ready()
+            p.send()
+            assertEquals("cursor moved: $moved", listOf("привет" to false, "дома" to true), where)
+        }
     }
 }

@@ -53,6 +53,12 @@ internal class FakeLoader : ModelLoader {
     var loadedNow = 0
     var openStreams = 0
 
+    /** So many blocks of speech the live model hears before it has a text for them. */
+    var textAfter = 0
+
+    /** The live model has no new word after this many: as with a TV that it makes nothing more of. */
+    var lastWord = Int.MAX_VALUE
+
     /** Blocks the live model has recognized. */
     var blocks = 0
     val names = mutableListOf<String>()
@@ -88,22 +94,29 @@ internal class FakeLoader : ModelLoader {
         private var words = 0
         private var silence = 0
 
+        /** As TinyASR's: once finished it hears nothing any more, also after [next]. */
+        private var isFinished = false
+
         override fun accept(samples: FloatArray): String {
             recognizeError?.let { throw it }
             blocks++
             whileRecognizing()
+            if (isFinished) return ""
             if (Level.peak(samples) > 0.1f) {
-                words++
+                words = minOf(words + 1, lastWord)
                 silence = 0
             } else {
                 silence++
             }
-            return (1..words).joinToString(" ") { "w$it" }
+            return if (words <= textAfter) "" else (1..words).joinToString(" ") { "w$it" }
         }
 
         override fun isPause() = silence >= 10
 
-        override fun finish() = (1..words).joinToString(" ") { "w$it" }
+        override fun finish(): String {
+            isFinished = true
+            return (1..words).joinToString(" ") { "w$it" }
+        }
 
         override fun next() {
             words = 0

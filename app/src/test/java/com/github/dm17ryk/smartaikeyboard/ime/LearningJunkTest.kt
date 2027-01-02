@@ -253,6 +253,217 @@ class LearningJunkTest {
         assertEquals("что и что и что и ", editor.toString())
     }
 
+    /** The correction deleted after a restart of the field, and the word typed again. */
+    private fun typeAgainOverRestart() {
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+        session.restarted()
+        repeat("клавиатура ".length) { session.onBackspace { editor.deleteBefore(1) } }
+        session.restarted()
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+    }
+
+    @Test
+    fun `a word typed again over a restart is corrected again after some minutes (#1230)`() {
+        var time = 0L
+        session.clock = { time }
+        typeAgainOverRestart()
+        send()
+        session.fieldStarted()
+        time += TypedAgain.TYPED_AGAIN_MS - 1
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+        send()
+        session.fieldStarted()
+        time += TypedAgain.TYPED_AGAIN_MS
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
+
+    @Test
+    fun `where nothing is learned a word typed again is forgotten with the field (#1230)`() {
+        session.learningEnabled = false
+        typeAgainOverRestart()
+        session.reset()
+        session.fieldStarted()
+        learner.newField()
+        editor.text.setLength(0)
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
+    @Test
+    fun `a word typed again in incognito is forgotten when incognito goes off in the same field (#1230)`() {
+        session.learningEnabled = false
+        typeAgainOverRestart()
+        session.reset()
+        session.learningEnabled = true
+        learner.forgetRejected() // as the service does (the same field goes on)
+        editor.text.setLength(0)
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
+
+    @Test
+    fun `a correction deleted in one field is not being typed again in the next one (#1230)`() {
+        for (left in listOf(0, 3)) { // all of it deleted, or a part
+            type("клавиаткрв ")
+            session.restarted()
+            repeat("клавиатура ".length - left) { session.onBackspace { editor.deleteBefore(1) } }
+            session.restarted()
+            session.reset()
+            learner.newField()
+            session.fieldStarted()
+            editor.text.setLength(0)
+            type("клавиаткрв ")
+            assertEquals("$left letters left", "клавиатура ", editor.toString())
+            session.reset()
+            editor.text.setLength(0)
+        }
+    }
+    /** "клавиаткрв" is corrected, something typed after it (so Backspace deletes, no undo), and the correction deleted. */
+    private fun correctedAndDeleted(before: String = "") {
+        type("${before}клавиаткрв да ")
+        assertTrue("corrected: $editor", editor.toString().startsWith("${before}клавиатур"))
+        repeat(editor.toString().length - before.length) { session.onBackspace { editor.deleteBefore(1) } }
+        assertEquals(before, editor.toString())
+    }
+    @Test
+    fun `in one open field a word typed again stays however long ago it was corrected (#1230)`() {
+        var time = 0L
+        session.clock = { time }
+        type("клавиаткрв да ")
+        time += 60 * 60_000L
+        repeat("клавиатура да ".length) { session.onBackspace { editor.deleteBefore(1) } }
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+        time += 60 * 60_000L
+        type("клавиаткрв ")
+        assertEquals("and for the rest of the field", "клавиаткрв клавиаткрв ", editor.toString())
+    }
+
+    @Test
+    fun `a restart while the word is being typed again keeps the choice, whatever its letters and capitals (#1230)`() {
+        for ((first, rest) in listOf("клавиатк" to "рв ", "Кл" to "авиаткрв ", "К" to "лавиаткрв ")) {
+            correctedAndDeleted()
+            type(first)
+            session.restarted()
+            type(rest)
+            assertEquals(first + rest, editor.toString())
+            send(readable = false)
+            session.fieldStarted()
+            session.fieldOf(null)
+        }
+    }
+
+    @Test
+    fun `a field restarted after every key keeps the choice (#1230)`() {
+        type("клавиаткрв да ")
+        session.restarted()
+        repeat("клавиатура да ".length) {
+            session.onBackspace { editor.deleteBefore(1) }
+            session.restarted()
+        }
+        for (ch in "клавиаткрв") {
+            type(ch.toString())
+            session.restarted()
+            session.restarted()
+        }
+        // Typed on after the last restart: checked at the Space.
+        repeat(1) { session.onBackspace { editor.deleteBefore(1) } }
+        session.restarted()
+        type("в ")
+        assertEquals("клавиаткрв ", editor.toString())
+    }
+
+    /** The app's Send: the field is emptied and restarted. */
+    private fun appSends() {
+        editor.finishComposing()
+        editor.text.setLength(0)
+        session.restarted()
+    }
+
+    @Test
+    fun `a saved correction does not go over to the next message (#1230)`() {
+        // Another word in progress, a field emptied of it, and a field emptied of the text before the deleted word.
+        for ((before, typedThen) in listOf("" to "ка", "" to "кла", "вот " to "")) {
+            correctedAndDeleted(before)
+            type(typedThen)
+            appSends()
+            type("клавиаткрв ")
+            assertTrue("$before|$typedThen: $editor", editor.toString().startsWith("клавиатур"))
+            send(readable = false)
+            session.fieldStarted()
+            session.fieldOf(null)
+        }
+    }
+
+    @Test
+    fun `a word in progress with nothing of the correction forgets it at a restart (#1230)`() {
+        correctedAndDeleted("вот ")
+        type("ну")
+        session.restarted()
+        repeat(2) { session.onBackspace { editor.deleteBefore(1) } }
+        type("клавиаткрв ")
+        assertTrue("corrected: $editor", editor.toString().startsWith("вот клавиатур"))
+    }
+    @Test
+    fun `a field that restarted keeps a correction however old, as the same field (#1230)`() {
+        var time = 0L
+        session.clock = { time }
+        type("клавиаткрв да ")
+        session.restarted()
+        time += 60 * 60_000L
+        repeat(editor.toString().length) { session.onBackspace { editor.deleteBefore(1) } }
+        type("клавиаткрв ")
+        assertEquals("клавиаткрв ", editor.toString())
+    }
+
+    @Test
+    fun `anything but Delete, a restart and the word's letters ends the retyping (#1230)`() {
+        val events = listOf<Pair<String, () -> Unit>>(
+            "a sign" to { session.onSeparator("?") },
+            "a digit" to { session.onSeparator("1") },
+            "a space" to { session.onSpace() },
+            "an emoji" to { session.onEmoji("\uD83D\uDE00") },
+            "Enter" to { session.onEnter { } },
+            "a paste" to { session.endedByPaste("") },
+            "a pick" to { session.pick("да") },
+            "a cursor move" to { session.onCursorMoved() },
+            "a panel or mode switch" to { session.reset() },
+            "Send" to { session.fieldEmptied() },
+        )
+        for ((name, event) in events) for (restartBefore in listOf(false, true)) for (restartAfter in listOf(false, true)) {
+            correctedAndDeleted()
+            if (restartBefore) session.restarted()
+            event()
+            editor.finishComposing()
+            editor.text.setLength(0)
+            if (restartAfter) session.restarted()
+            type("клавиаткрв ")
+            assertTrue("$name, restart $restartBefore/$restartAfter: $editor", editor.toString().startsWith("клавиатур"))
+            session.reset()
+            session.fieldStarted()
+            session.fieldOf(null)
+            learner.newField()
+            editor.text.setLength(0)
+        }
+    }
+
+    @Test
+    fun `a correction deleted before other text does not go into the next message (#1230)`() {
+        type("клавиаткрв ")
+        // The cursor is put right after the correction, before " да".
+        session.reset()
+        editor.text.setLength(editor.text.length - 1)
+        editor.after = " да"
+        repeat(editor.toString().length) { session.onBackspace { editor.deleteBefore(1) } }
+        assertEquals("", editor.toString())
+        editor.after = ""
+        appSends()
+        type("клавиаткрв ")
+        assertEquals("клавиатура ", editor.toString())
+    }
     /** The cursor put into the "и", and "т" picked from its strip. */
     @Test
     fun `a word picked back over its correction is not corrected again (#918)`() {

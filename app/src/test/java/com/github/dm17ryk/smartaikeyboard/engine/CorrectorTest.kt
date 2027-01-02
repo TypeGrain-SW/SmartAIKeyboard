@@ -1593,6 +1593,67 @@ class CorrectorTest {
     }
 
     @Test
+    fun `an unknown word with a capital after an unknown name is the rest of that name (#1261)`() {
+        val ruNames = TestData.corrector("ru", withNames = true)
+        val enNames = TestData.corrector("en", withNames = true)
+        for ((c, first, typed) in listOf(Triple(ruNames, "Зорблат", "Привкт"), Triple(enNames, "Zorblat", "Hrllo"))) {
+            val r = c.correct(typed, first)
+            assertNull("$first $typed", r.autoCorrection)
+            assertEquals(Corrector.Kept.NAME, r.kept)
+            assertTrue("offered: ${r.suggestions}", r.suggestions.first().text in listOf("Привет", "Hello"))
+        }
+        // A name of the list is still put in.
+        assertEquals("Москва", ruNames.correct("Москаа", "Зорблат").autoCorrection)
+        assertEquals("London", enNames.correct("Londom", "Zorblat").autoCorrection)
+        // Nothing but an unknown word with a capital, in the same letters and the same sentence, is such a name.
+        for (before in listOf("и", "Всем", "зорблат", "ЗОРБЛАТ", "Zorblat", BigramModel.START, null)) {
+            assertEquals("$before", "Привет", ruNames.correct("Привкт", before).autoCorrection)
+        }
+        // Nor is a name that the list keeps only for a capital typed by hand ("Вове ^", #743): it is known.
+        for (before in listOf("Вове", "Васе")) {
+            assertEquals(before, false, ruNames.isKnown(before))
+            assertEquals(before, "Привет", ruNames.correct("Привкт", before).autoCorrection)
+        }
+        // A word in lower case after the name is an ordinary one.
+        assertEquals("привет", ruNames.correct("привкт", "Зорблат").autoCorrection)
+    }
+
+    @Test
+    fun `a typo in a text written in capitals is put right in capitals (#1262)`() {
+        assertEquals("ПРИВЕТ", ru.correct("ПРИВКТ", "ВСЕМ").autoCorrection)
+        assertEquals("ГРЕЮТСЯ", ru.correct("ГРКЮТСЯ", "ДЕТИ").autoCorrection)
+        assertEquals("HELLO", en.correct("HRLLO", "SAY").autoCorrection)
+        assertEquals("HAPPY", en.correct("HAPPU", "VERY").autoCorrection)
+        // A word in capitals between ordinary ones, at a sentence start, or after an unknown one in capitals stays.
+        for (before in listOf("всем", "Всем", "ЗРКВ", BigramModel.START, null)) assertNull("$before", ru.correct("ПРИВКТ", before).autoCorrection)
+        for (before in listOf("say", "Say", "NVDQ", BigramModel.START, null)) assertNull("$before", en.correct("HRLLO", before).autoCorrection)
+        // A word of one letter tells nothing of capitals: "I" always has one, "Я" at the start of a sentence.
+        for (before in listOf("Я", "И")) assertNull(before, ru.correct("ПРИВКТ", before).autoCorrection)
+        for (before in listOf("I", "A")) assertNull(before, en.correct("HRLLO", before).autoCorrection)
+        // Abbreviations stay, known and short unknown ones, also inside such a text and two in a row.
+        for ((before, typed) in listOf("НАШ" to "СНИЛС", "НАШ" to "ГРКЗ", "НАШ" to "ЗРКВ", "ЗРКВ" to "ГРКЗ")) assertNull(typed, ru.correct(typed, before).autoCorrection)
+        for ((before, typed) in listOf("THE" to "GOP", "THE" to "NRAA", "THE" to "NASDAQ", "NRA" to "NVDA")) assertNull(typed, en.correct(typed, before).autoCorrection)
+    }
+
+    /** "US", "IT", "ВОЗ" are ordinary words too, but written in capitals in any text. */
+    @Test
+    fun `an abbreviation that is a word too is no proof of a text in capitals (#1262)`() {
+        val enFull = TestData.corrector("en", withAbbreviations = true, withNames = true)
+        val ruFull = TestData.corrector("ru", withAbbreviations = true, withNames = true)
+        for (before in listOf("US", "IT", "WHO", "AIDS")) {
+            assertTrue(before, enFull.isOrdinaryWord(before))
+            assertNull(before, enFull.correct("HRLLO", before).autoCorrection)
+        }
+        for (before in listOf("ВОЗ", "ИП", "УК")) {
+            assertTrue(before, ruFull.isOrdinaryWord(before))
+            assertNull(before, ruFull.correct("ПРИВКТ", before).autoCorrection)
+        }
+        // A text really in capitals: "THIS IS WROGN", "ВОТ ТАК ПРИВКТ".
+        assertEquals("WRONG", enFull.correct("WROGN", "IS").autoCorrection)
+        assertEquals("ПРИВЕТ", ruFull.correct("ПРИВКТ", "ТАК").autoCorrection)
+    }
+
+    @Test
     fun `a dictionary word is not replaced by a correction that scores lower (#108)`() {
         // "логи" after "а": "они" (-13.2) scored lower than the typed word read as a word of its own
         // (-10.7), and a bold setting let the context replace it. It never does now.

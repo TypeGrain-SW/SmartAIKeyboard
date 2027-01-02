@@ -22,6 +22,9 @@
     <string name="language_packs_server">The server did not give the file. Try again later.</string>
     <string name="language_packs_broken">The file that came is damaged, so it was not used. Try again.</string>
     <string name="language_packs_space">There is not enough room on the phone, or the file could not be saved.</string>
+    <!-- %1$s is a size, like "120 MB" -->
+    <string name="language_packs_missing">Not enough room on this phone: %1$s more is needed. Free some and try again.</string>
+    <string name="language_packs_unavailable">The languages are not available right now. Try again later.</string>
     <string name="language_packs_cancelled">Cancelled</string>
     <string name="language_packs_new_app">This needs a newer Typegrain. Update the app first.</string>
     <string name="language_packs_list_refused">The list could not be checked, so it was not used. Try again later.</string>

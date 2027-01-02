@@ -62,6 +62,7 @@ internal object SettingsIndex {
         SettingsPage.LANGUAGES -> listOf(R.string.search_words_languages)
         SettingsPage.AUTOCORRECT -> listOf(R.string.search_words_autocorrect, R.string.search_words_suggestions)
         SettingsPage.DICTIONARY, SettingsPage.LEARNED_WORDS -> listOf(R.string.search_words_learning)
+        SettingsPage.MY_TYPING -> listOf(R.string.search_words_my_typing)
         SettingsPage.NEVER_SUGGEST -> listOf(R.string.search_words_suggestions, R.string.search_words_rude)
         SettingsPage.BACKUP -> listOf(R.string.search_words_backup)
         SettingsPage.AI -> listOf(R.string.search_words_ai)
@@ -170,6 +171,8 @@ internal object SettingsIndex {
             // Each language has its own page: the list is where it is opened from.
             add(R.string.language_layout_section, words = R.string.search_words_languages, within = R.string.languages_on)
             add(R.string.language_packs_more, words = R.string.search_words_languages, within = R.string.languages_on)
+            // Gone once the list is there.
+            add(R.string.language_packs_ask, words = R.string.search_words_languages, within = R.string.languages_on)
         }
         on(SettingsPage.TYPING) {
             add(R.string.typing_auto_caps, words = R.string.search_words_capitals)
@@ -217,6 +220,8 @@ internal object SettingsIndex {
             add(R.string.voice_engine_phone, words = R.string.search_words_voice)
             add(R.string.voice_engine_own, R.string.voice_own_note, R.string.search_words_voice)
             add(R.string.voice_models_section, words = R.string.search_words_voice)
+            // "Retry" when the list did not come.
+            add(R.string.voice_models_ask, words = R.string.search_words_voice, within = R.string.voice_models_section)
             add(R.string.voice_microphone_section, words = R.string.search_words_voice)
             add(R.string.voice_only_phone, R.string.voice_only_phone_note, R.string.search_words_voice)
             add(R.string.voice_languages_section, R.string.voice_languages_note, R.string.search_words_voice)
@@ -231,6 +236,9 @@ internal object SettingsIndex {
         }
         on(SettingsPage.NEVER_SUGGEST) {
             add(R.string.never_suggest_add, R.string.never_suggest_intro, R.string.search_words_suggestions)
+        }
+        on(SettingsPage.MY_TYPING) {
+            add(R.string.my_typing_delete, R.string.my_typing_delete_note, R.string.search_words_my_typing)
         }
         on(SettingsPage.BACKUP) {
             add(R.string.backup_save, R.string.backup_save_note, R.string.search_words_backup)

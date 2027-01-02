@@ -197,6 +197,12 @@ android {
         jniLibs.excludes += listOf("armeabi-v7a", "x86", "x86_64")
             .flatMap { listOf("lib/$it/libsherpa-onnx-jni.so", "lib/$it/libonnxruntime.so") }
     }
+    bundle {
+        // Google Play would send a phone only the texts of its own languages, but the lens speaks the names of the
+        // keys in the keyboard's language (ime/LensSpeech.kt): every phone gets all texts, as from GitHub (#1249).
+        // tools/check_play_build.py checks it in the bundle.
+        language { enableSplit = false }
+    }
     lint {
         // Lint fails on errors (CI runs it, #94); app/lint.xml holds the few scoped exceptions, each with its reason.
         lintConfig = file("lint.xml")
@@ -309,7 +315,7 @@ tasks.named("preBuild") { dependsOn(fetchTinyAsrNative) }
 
 // The PC typing simulator (#250): tools in the unit tests (sim/SimTools.kt), run on their own with
 // their settings passed as system properties; the normal test run skips them.
-//   ./gradlew :app:fitTypist -PsimLogs=<folder of Debug-mode *.jsonl> [-PsimFitOut=<file>] [-PsimFitReport=<file>]
+//   ./gradlew :app:fitTypist -PsimLogs=<folder of Debug-mode *.jsonl> [-PsimFitOut=<file>] [-PsimFitReport=<file>] [-PsimOlderLogs=true]
 //   ./gradlew :app:simulate [-PsimLangs=uk,de] [-PsimProfile=compare] [-PsimSeed=98] [-PsimSentences=300]
 //     [-PsimShapes=all] [-PsimFit=<file>] [-PsimTexts=<folder of tools/talk>] [-PsimThreads=1]
 fun registerSimTool(name: String, testMethod: String, what: String, paths: List<String>, settings: List<String>) =
@@ -328,7 +334,7 @@ fun registerSimTool(name: String, testMethod: String, what: String, paths: List<
         settings.forEach { p -> (findProperty(p) as String?)?.let { systemProperty(p, it) } }
         if (testMethod == "simulate") systemProperty("simRun", "true")
     }
-registerSimTool("fitTypist", "fitTypist", "Fits the simulated typist to Debug-mode logs (-PsimLogs=<dir>).", listOf("simLogs", "simFitOut", "simFitReport"), emptyList())
+registerSimTool("fitTypist", "fitTypist", "Fits the simulated typist to Debug-mode logs (-PsimLogs=<dir>).", listOf("simLogs", "simFitOut", "simFitReport"), listOf("simOlderLogs"))
 registerSimTool("simulate", "simulate", "Runs the typing simulator (-PsimLangs, -PsimProfile, -PsimSeed, -PsimSentences, -PsimShapes, -PsimFit, -PsimTexts, -PsimThreads).", listOf("simFit", "simTexts"), listOf("simLangs", "simProfile", "simSeed", "simSentences", "simShapes", "simThreads"))
 
 /**

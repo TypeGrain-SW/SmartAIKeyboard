@@ -92,6 +92,13 @@ class BigramModel private constructor(
     /** Whether the pair data has the word [id] right after the context [contextId] at least once. */
     fun hasPair(contextId: Int, id: Int): Boolean = pairs.count(contextId, id) > 0
 
+    /** How many pairs of two words the data counts in all ([START] left out); summed once, when first asked for. */
+    private val allPairs: Long by lazy { pairs.allPairs() }
+
+    /** log of the share the words [first] and [second] side by side have of all pairs (#1200); null when the data lacks them. */
+    fun pairShare(first: Int, second: Int): Double? =
+        pairs.count(first, second).takeIf { it > 0 }?.let { ln(it.toDouble() / allPairs) }
+
     /**
      * The pairs of two words ([START] left out) that make up at least [minShare] of the count of
      * all such pairs, each as (first word id, second word id, count) (#414), in the order of the
@@ -144,6 +151,13 @@ class BigramModel private constructor(
         /** How many times the word [id] came right after [contextId]; 0 when never. */
         fun count(contextId: Int, id: Int): Int = map[key(contextId, id)]
 
+        /** The count of all pairs, those after the sentence start left out. */
+        fun allPairs(): Long {
+            var total = 0L
+            for (contextId in 0 until contexts - 1) total += total(contextId)
+            return total
+        }
+
         /**
          * [BigramModel.frequentPairs]: in the order of [map]'s slots. A pair whose word ids are not the
          * dictionary's (a damaged key of a compiled file; never one read from the text) is skipped, so
@@ -151,9 +165,7 @@ class BigramModel private constructor(
          */
         fun frequentPairs(minShare: Double): List<Triple<Int, Int, Int>> {
             val startId = contexts - 1
-            var total = 0L
-            for (contextId in 0 until startId) total += total(contextId)
-            val minCount = minShare * total
+            val minCount = minShare * allPairs()
             val out = ArrayList<Triple<Int, Int, Int>>()
             map.forEach { key, count ->
                 val first = (key ushr 32).toInt()

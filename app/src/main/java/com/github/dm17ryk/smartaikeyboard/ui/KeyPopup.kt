@@ -52,6 +52,8 @@ class KeyPopup(private val context: Context) {
     /** The window of the long-press grid. */
     private var popup: PopupWindow? = null
     private var grid: LinearLayout? = null
+    /** The key that [grid] belongs to. */
+    private var gridKey: View? = null
     /** Option views by grid position: rows[0] is the row right above the key. */
     private var rows: List<List<TextView>> = emptyList()
     /** Option views in the order the options were given. */
@@ -179,6 +181,7 @@ class KeyPopup(private val context: Context) {
         if (icon != null) cells.firstOrNull()?.let { drawIcon(it, icon, cellW, cellH) }
         rows = built
         grid = layout
+        gridKey = anchor
         show(layout, anchor, gridW, rowCount * cellH + 2 * pad, xOff = left - loc[0])
         cells.firstOrNull()?.let(::highlight)
     }
@@ -207,9 +210,12 @@ class KeyPopup(private val context: Context) {
     /** Which of the options given to [showMulti] is picked now; -1 while no grid is shown. */
     fun pickedIndex(): Int = if (cells.isEmpty()) -1 else selectedIndex
 
+    /** Whether the grid shown is that of [anchor]: all keys share this popup, and another finger's key closes it or opens its own. */
+    fun isOpenFor(anchor: View): Boolean = gridKey === anchor
+
     fun hideAll() {
         popup?.dismiss(); popup = null
-        grid = null; rows = emptyList(); cells = emptyList()
+        grid = null; gridKey = null; rows = emptyList(); cells = emptyList()
         previews.forEach { it.hide() }
     }
 

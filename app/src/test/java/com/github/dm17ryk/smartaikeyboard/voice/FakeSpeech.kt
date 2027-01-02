@@ -39,8 +39,15 @@ class FakeSpeechService(vararg sources: SpeechSource) : SpeechService {
     /** False: an Android that has no such question (before 13). */
     var canAsk = true
 
+    /** Who listens, whatever is opened. */
+    var recognizer: Recognizer = Recognizer.Phone()
+
+    override fun recognizer(source: SpeechSource, language: String) = recognizer
+
     /** The questions still open, by who asks. */
     val questions = mutableListOf<(SupportAnswer) -> Unit>()
+    /** Who was asked, in order. */
+    val asked = mutableListOf<SpeechSource>()
     var released = 0
     val opened = mutableListOf<FakeRecognition>()
 
@@ -64,6 +71,7 @@ class FakeSpeechService(vararg sources: SpeechSource) : SpeechService {
     override fun askSupport(source: SpeechSource, language: String, answer: (SupportAnswer) -> Unit): (() -> Unit)? {
         if (!canAsk) return null
         questions += answer
+        asked += source
         return { released++ }
     }
 

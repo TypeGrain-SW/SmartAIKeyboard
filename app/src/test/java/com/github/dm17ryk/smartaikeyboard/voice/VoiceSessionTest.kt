@@ -15,10 +15,11 @@ class VoiceSessionTest {
 
     private val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
         override fun onListening() { told += "listening" }
+        override fun onReopening() { told += "reopening" }
         override fun onPartial(text: String) { told += "partial $text" }
         override fun onSegment(text: String) { told += "segment $text"; onSegment() }
         override fun onEnd(error: SpeechError?) { told += "end $error" }
-    }) { logged += it }
+    }, recognizer = Recognizer.Phone("com.example.speech", "Speech")) { logged += it }
 
     private val phone get() = service.recognition
     private fun toldNow() = told.toList().also { told.clear() }
@@ -79,7 +80,7 @@ class VoiceSessionTest {
         val reasons = mapOf(
             1 to SpeechError.NO_NETWORK, 2 to SpeechError.NO_NETWORK, 3 to SpeechError.MICROPHONE, 4 to SpeechError.SERVICE,
             5 to SpeechError.SERVICE, 6 to SpeechError.NOTHING_HEARD, 7 to SpeechError.NOTHING_HEARD, 8 to SpeechError.BUSY,
-            9 to SpeechError.NO_PERMISSION, 10 to SpeechError.BUSY, 11 to SpeechError.SERVICE,
+            9 to SpeechError.NO_PERMISSION, 10 to SpeechError.BUSY, // 11 has a second try, below
             12 to SpeechError.LANGUAGE_NOT_SUPPORTED, 13 to SpeechError.LANGUAGE_NOT_DOWNLOADED, 14 to SpeechError.SERVICE,
             15 to SpeechError.SERVICE, 99 to SpeechError.SERVICE,
         )
@@ -261,7 +262,90 @@ class VoiceSessionTest {
         phone.listener.onError(SpeechErrors.NETWORK)
         assertTrue(logged.isNotEmpty())
         val names = logged.flatten().map { it.first }.toSet()
-        assertEquals(setOf("what", "engine", "lang", "ms", "code", "error", "segments"), names)
+        assertEquals(setOf("what", "engine", "recognizer", "lang", "ms", "code", "error", "segments", "sound"), names)
         assertFalse(logged.toString().contains("secret", ignoreCase = true))
+    }
+
+    /** The service went away (#1222). */
+    private val gone = SpeechErrors.SERVER_DISCONNECTED
+
+    @Test
+    fun `a service that went away is opened once more, and listening goes on`() {
+        session.start()
+        phone.listener.onError(gone)
+        assertEquals(listOf("reopening"), toldNow())
+        assertEquals(1, phone.listeners.size)
+        timer.advance(VoiceSession.REOPEN_MS)
+        assertEquals(2, phone.listeners.size)
+        phone.listener.onReady()
+        phone.listener.onFinal("Hello.")
+        assertEquals(listOf("listening", "segment Hello."), toldNow())
+    }
+
+    @Test
+    fun `the second time it went away is the end, also much later`() {
+        listening()
+        phone.listener.onPartial("one")
+        phone.listener.onError(gone)
+        assertEquals("the words shown stay", listOf("partial one", "segment one", "reopening"), toldNow())
+        timer.advance(VoiceSession.REOPEN_MS)
+        phone.listener.onReady()
+        phone.listener.onFinal("Two.")
+        timer.advance(0)
+        phone.listener.onReady()
+        toldNow()
+        phone.listener.onError(gone)
+        timer.advance(60_000)
+        assertEquals(listOf("end SERVICE"), toldNow())
+        assertEquals(3, phone.listeners.size)
+    }
+
+    @Test
+    fun `whatever goes wrong with the new try is told, with no third one`() {
+        for (code in listOf(gone, SpeechErrors.RECOGNIZER_BUSY, SpeechErrors.CLIENT, null)) {
+            val ends = mutableListOf<SpeechError?>()
+            val session = VoiceSession(service, timer, SpeechSource.ON_DEVICE, "en-US", object : VoiceSession.Listener {
+                override fun onListening() = Unit
+                override fun onPartial(text: String) = Unit
+                override fun onSegment(text: String) = Unit
+                override fun onEnd(error: SpeechError?) { ends += error }
+            })
+            session.start()
+            phone.listener.onError(gone)
+            timer.advance(VoiceSession.REOPEN_MS)
+            if (code == null) timer.advance(VoiceSession.READY_MS) else phone.listener.onError(code)
+            timer.advance(60_000)
+            assertEquals("$code", listOf(if (code == SpeechErrors.RECOGNIZER_BUSY) SpeechError.BUSY else SpeechError.SERVICE), ends)
+            assertEquals("$code", 2, phone.listeners.size)
+        }
+    }
+
+    @Test
+    fun `no new try after a stop or a cancel`() {
+        listening()
+        session.stop()
+        phone.listener.onError(gone)
+        timer.advance(60_000)
+        assertEquals("told as what it is", listOf("end SERVICE"), toldNow())
+        assertEquals(1, phone.listeners.size)
+    }
+
+    @Test
+    fun `a cancel while the new try waits opens nothing`() {
+        listening()
+        phone.listener.onError(gone)
+        session.cancel()
+        timer.advance(60_000)
+        assertEquals(1, phone.listeners.size)
+    }
+
+    @Test
+    fun `the log names the recognizer and tells whether there was sound`() {
+        listening()
+        phone.listener.onSpeechBegan()
+        phone.listener.onError(SpeechErrors.NO_MATCH)
+        assertEquals(listOf("ready", "error", "end"), logged.map { it.toMap()["what"] })
+        assertEquals(setOf<Any?>("com.example.speech"), logged.map { it.toMap()["recognizer"] }.toSet())
+        assertEquals(listOf(null, true, true), logged.map { it.toMap()["sound"] })
     }
 }

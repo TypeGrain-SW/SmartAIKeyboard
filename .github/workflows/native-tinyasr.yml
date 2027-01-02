@@ -4,6 +4,9 @@ name: Native TinyASR library
 # build downloads. Run it by hand after changing native/tinyasr; bump native/tinyasr/VERSION first (a published
 # version is never replaced, since builds pin its SHA-256), then commit the printed hash to
 # native/tinyasr/release.sha256.
+#
+# It builds from the sources of the branch it is started on, which must have this file too:
+#   gh workflow run native-tinyasr.yml --ref <branch>
 
 on:
   workflow_dispatch:
@@ -25,7 +28,12 @@ jobs:
 
       - name: Version
         id: version
-        run: echo "version=$(tr -d '[:space:]' < native/tinyasr/VERSION)" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ ! -f native/tinyasr/VERSION ]; then
+            echo "$GITHUB_REF_NAME has no native/tinyasr: start this on a branch that has it." >&2
+            exit 1
+          fi
+          echo "version=$(tr -d '[:space:]' < native/tinyasr/VERSION)" >> "$GITHUB_OUTPUT"
 
       - name: Refuse to replace a published version
         env:
@@ -40,7 +48,12 @@ jobs:
         run: |
           rustup toolchain install "$RUST" --profile minimal --target aarch64-linux-android
           rustup default "$RUST"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null
+          # No licence is accepted here: that is for the owner to do. If sdkmanager asks, this step stops.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" < /dev/null
+          if [ ! -f "$ANDROID_HOME/ndk/$NDK/source.properties" ]; then
+            echo "The NDK $NDK was not installed. If a licence is asked for above, the owner has to accept it." >&2
+            exit 1
+          fi
 
       - name: Test
         run: cargo test --release --locked --manifest-path native/tinyasr/Cargo.toml
@@ -53,8 +66,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${{ steps.version.outputs.version }}
+          # Without --target the tag points to master, not to the built commit (as in native-llm): the notes name the commit.
           gh release create "native-tinyasr-$v" --prerelease --title "Native TinyASR library $v" \
-            --notes "Speech library for light models for the app build (native/tinyasr). Not an app release." \
+            --notes "Speech library for light models for the app build (native/tinyasr), built from $GITHUB_SHA. Not an app release." \
             "out/typegrain-tinyasr-$v.zip" "out/typegrain-tinyasr-$v.zip.sha256"
           echo "Commit this to native/tinyasr/release.sha256:"
           cat "out/typegrain-tinyasr-$v.zip.sha256"

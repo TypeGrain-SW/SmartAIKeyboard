@@ -1,8 +1,6 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
 import android.app.Activity
-import android.content.Intent
-import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
@@ -30,13 +28,15 @@ internal fun homePage(host: SettingsHost, search: SettingsSearch, open: (Setting
     val move = Distribution.moveCard(host)
     // An announcement and a "Did you know?" tip (#181), above the settings list.
     val cards = homeCards(host)
+    val (listHint, renderHint) = ctx.keyboardHint()
     val root = ctx.column {
         move?.let { addView(it.root, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
         addView(card, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         addView(ctx.row(
-            ctx.button(R.string.home_enable_keyboard) { ctx.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+            ctx.button(R.string.home_enable_keyboard) { ctx.openKeyboardList() },
             ctx.button(R.string.home_switch_keyboard) { ctx.getSystemService(InputMethodManager::class.java).showInputMethodPicker() },
         ))
+        addView(listHint)
         val tryField = EditText(ctx).typedText().apply { hint = ctx.getString(R.string.home_try_hint) }
         addView(tryField, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         if (DebugPrefs(ctx).enabled) addView(tryButtons(ctx, tryField), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -57,7 +57,8 @@ internal fun homePage(host: SettingsHost, search: SettingsSearch, open: (Setting
         card.refreshCrashCard()
         move?.onStart?.invoke()
         cards.onStart()
-    })
+        renderHint()
+    }, onFocus = renderHint)
 }
 
 /**

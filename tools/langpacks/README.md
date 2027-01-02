@@ -120,6 +120,10 @@ And these with the third (Romanian, Dutch, Czech, Greek, Hungarian, Swedish):
   the language two times in three, or small in three of ten and among them nine times in ten (`AT_HOME`).
 - **Words of their own** (`OWN_WORDS`): some real words look like a slip or like a word without its accents: Dutch "kokken"
   (cooks) beside "koken", Hungarian "torok" (throat) beside "török". Read by hand from the commonest dropped words.
+- **The stock names of Tatoeba** (`STOCK_NAMES`): "Yanni" and "Ziri" stand nearly always at the start of a sentence, where a capital
+  says nothing, so they were common words in small letters (Basque "laylak" was the 110th). The listed ones count by Wikipedia alone
+  and have their capital. Belarusian, Czech, Danish, Finnish, Polish, Romanian, Slovak, Serbian and Ukrainian have a few, too, behind
+  the 1,000th word; they can be listed when those packs are built the next time.
 
 And these with the fourth (Catalan, Belarusian, Slovenian, Lithuanian, Latvian, Estonian, Macedonian):
 
@@ -198,6 +202,7 @@ The downloads folder holds, under the names they have at their source:
   look through a new language's `pack/<lang>/rude.txt` and add there what does not belong. Without a list the pack has no `rude.txt`.
   Romanian, Greek, Slovak, Bulgarian, Croatian, Serbian, Catalan, Belarusian, Slovenian, Lithuanian, Latvian, Estonian, Macedonian, Azerbaijani, Albanian, Galician, Basque, Armenian, Icelandic and Welsh are in neither: for them `rude/ldnoobw-v2_<lang>.txt` ([LDNOOBW V2](https://github.com/LDNOOBWV2/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words_V2),
   CC0 1.0). A machine translated much of it, so more than half of its words are in `not_rude.tsv`. It is used only where the other two have no list.
+  Common rude words that the lists lack are in `RUDE_MORE` (Croatian "kurac" was the 718th word and offered).
 
 What the pack holds: `words.tsv`, `bigrams.tsv` (400,000 pairs), `names.tsv`,
 `abbrev.tsv`, `spelling.tsv` (the plain letter for the one behind its long press: "despues"), `rude.txt`, the layouts and

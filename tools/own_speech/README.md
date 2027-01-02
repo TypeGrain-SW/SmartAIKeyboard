@@ -28,7 +28,8 @@ java -Djava.library.path=<folder of the DLLs> -cp <classes>;<kotlin-stdlib>;<cla
 ```
 
 For the light models: `tiny <folder> <list> <results file> language=ru` and `tinyhebrew ... language=he`. On the 150
-sentences they made 5.3 % wrong words in Russian and 16.7 % in Hebrew. With 64 words of the user, half of them names in
+sentences they made 5.3 % wrong words in Russian, 5.6 % in Ukrainian (151 of 2,693; і and ї count as different letters) and
+16.7 % in Hebrew. With 64 words of the user, half of them names in
 the sentences and half not, 34 instead of 29 of 34 names were right in Russian and 25 instead of 17 of 32 in Hebrew,
 and none was put in wrongly. The library takes the first 64 words.
 
@@ -45,7 +46,7 @@ model of up to 460 MB.
 
 `phone_check.ps1` runs recorded sentences through a debug build that is installed on a device: its own classes, library
 and models, with the sound as fast as a microphone gives it, but without the microphone. It needs the models on the
-device (`push_models.ps1`) and a folder of sentences outside the repository, whose names begin with `ru`, `en` or `he`:
+device (`push_models.ps1`) and a folder of sentences outside the repository, whose names begin with `ru`, `en`, `uk` or `he`:
 
 ```
 tools\own_speech\phone_check.ps1 -Device <serial> -Sentences <folder>

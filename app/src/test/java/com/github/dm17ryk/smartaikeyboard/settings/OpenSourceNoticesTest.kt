@@ -1,5 +1,8 @@
 package com.github.dm17ryk.smartaikeyboard.settings
 
+import com.github.dm17ryk.smartaikeyboard.engine.pack.SpeechEntry
+import com.github.dm17ryk.smartaikeyboard.voice.own.ModelFiles
+import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -193,6 +196,57 @@ class OpenSourceNoticesTest {
         assertTrue(credits.any { "TinyASR speech models" in it.name && "YODAS v3" in it.note && "CC BY 3.0" in it.note })
     }
 
+    /** The speech models of the catalogue (tools/packs/speech_zip.py makes their zips), and the detector in each (#1000). */
+    private val speechModels: Set<String> by lazy {
+        val tool = find("../tools/packs/speech_zip.py", "tools/packs/speech_zip.py").readText().substringAfter("\nMODELS = [").substringBefore("\n]")
+        val made = Regex("""'id': '([^']+)'|tiny\('\w+', '([^']+)'""").findAll(tool).map { m -> m.groupValues.drop(1).first { it.isNotEmpty() } }.toSet()
+        assertEquals("the tool makes other models than the app knows", ModelFiles.KNOWN.keys, made)
+        made + "silero-vad"
+    }
+
+    /** What is wrong with the credit of a speech model; null when it is complete and its terms let anyone use and change it. */
+    private fun modelProblem(id: String, credits: List<Credit>): String? {
+        val credit = credits.singleOrNull { it.covers("model:$id") } ?: return "$id: not exactly one credit"
+        return when {
+            credit.by.isBlank() || credit.link.isBlank() -> "$id: no author or link"
+            credit.licenseLink.isBlank() -> "$id: no license link"
+            "Changes: " !in credit.note -> "$id: does not say what was changed"
+            !MODEL_LICENSE.matches(credit.license) -> "$id: ${credit.license} was not looked at yet"
+            else -> null
+        }
+    }
+
+    @Test
+    fun `every speech model is credited, with author, license, link and what was changed`() {
+        assertEquals(emptyList<String>(), speechModels.mapNotNull { modelProblem(it, credits) })
+        for ((file, owner) in mapOf("gigaam-license.txt" to "Copyright (c) 2026 Giga", "silero-vad-license.txt" to "Silero Team")) {
+            val text = File(assets, "libraries/$file").readText()
+            assertTrue(file, text.startsWith("MIT License") && owner in text && "Permission is hereby granted" in text)
+        }
+    }
+
+    @Test
+    fun `a speech model without a credit, or under terms that bind what is made with it, is caught`() {
+        fun model(license: String, note: String = "Changes: none.", link: String = "https://example.org/license") =
+            listOf(Credit("X", "Y", license, "https://example.org", link, note, artifacts = listOf("model:x")))
+        assertEquals(null, modelProblem("x", model("CC BY 4.0")))
+        val bad = listOf(
+            emptyList(), model("CC BY 4.0", note = ""), model("CC BY 4.0", link = ""),
+            model("CC BY-SA 4.0"), model("CC BY-NC 4.0"), model("Some terms"),
+        )
+        for (credits in bad) assertTrue("$credits", modelProblem("x", credits) != null)
+    }
+
+    @Test
+    fun `no model is taken whose download holds no license file`() {
+        for (model in SpeechModel.entries) {
+            val files = ModelFiles.KNOWN.getValue(model.id).map { it.name }.toSet()
+            val engine = if (model == SpeechModel.RUSSIAN_ENGLISH) SpeechEntry.Engine.NEMO_TRANSDUCER else SpeechEntry.Engine.TINYASR
+            assertTrue(model.id, engine.takes(files + SpeechEntry.LICENSE_FILE))
+            assertFalse(model.id, engine.takes(files))
+        }
+    }
+
     /**
      * The "group:name" of every dependency the app ships, read from app/build.gradle.kts and the
      * version catalog. Test-only and project dependencies are not shipped (or are our own code).
@@ -224,6 +278,8 @@ class OpenSourceNoticesTest {
     }
 
     private companion object {
+        /** Licenses of models that ask for no more than a credit: neither share-alike nor non-commercial. */
+        val MODEL_LICENSE = Regex("""MIT License|Apache License 2\.0|CC BY [34]\.0""")
         /** A word list's text (dict/en.txt), compiled by the build into dict/en.lex. */
         val WORD_LIST = Regex("""dict/([a-z]{2,3})\.txt""")
         /** What the APK leaves out (buildSrc DropWordListText): a word list's text or its word pairs. */

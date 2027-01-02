@@ -18,11 +18,12 @@ import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels.State
 import com.github.dm17ryk.smartaikeyboard.voice.own.SpeechModels.Unfit
 import com.github.dm17ryk.smartaikeyboard.voice.own.isWithinReach
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.util.Locale
 
 /**
  * Settings > Voice typing (#999): the speech engine, and Typegrain's own models with what each can do, its size,
  * Download and Remove. Own recognition can be chosen once a model that this phone can run is here or can be
- * downloaded; without a catalogue (#997) there is no Download, and the page says so.
+ * downloaded. The list of what can be downloaded comes on a tap (#997), and is kept for the next time.
  */
 internal class VoiceEngineSection(private val ctx: Context, private val prefs: VoicePrefs, private val changed: () -> Unit) {
     private val models = OwnVoice.models(ctx)
@@ -30,6 +31,8 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
     private val own = engine(R.string.voice_engine_own) { choose(own = true) }
     private val engineNote = ctx.note("")
     private val cards = ctx.column()
+    private val list = ctx.column()
+    private var drawnList = false to null as Problem?
 
     /** The states drawn: a download that only went on changes its bar in place, so that the page does not jump. */
     private var drawn = emptyMap<SpeechModel, State>()
@@ -41,6 +44,7 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
         addView(own)
         addView(engineNote)
         addView(ctx.section(R.string.voice_models_section))
+        addView(list)
         addView(cards)
         val listener = { update() }
         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
@@ -61,8 +65,8 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
     }
 
     private fun update() {
-        val now = SpeechModel.entries.associateWith(models::state)
-        val same = now.all { (model, state) -> state == drawn[model] || state is State.Downloading && drawn[model] is State.Downloading }
+        val now = models.all.associateWith(models::state)
+        val same = drawnList == models.checking to models.listProblem && now.keys == drawn.keys && now.all { (model, state) -> state == drawn[model] || state is State.Downloading && drawn[model] is State.Downloading }
         if (same) now.forEach { (model, state) -> if (state is State.Downloading) downloads[model]?.invoke(state) } else {
             show()
             changed()
@@ -70,17 +74,37 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
     }
 
     fun show() {
-        drawn = SpeechModel.entries.associateWith(models::state)
+        drawn = models.all.associateWith(models::state)
+        drawnList = models.checking to models.listProblem
         downloads.clear()
-        val within = SpeechModel.entries.any(models::isWithinReach)
+        val within = models.all.any(models::isWithinReach)
         own.isChecked = prefs.ownEngine && within
         own.isEnabled = within
         phone.isChecked = !own.isChecked
         engineNote.text = engineText(within)
+        engineNote.visibility = if (engineNote.text.isEmpty()) View.GONE else View.VISIBLE
+        showList()
         cards.removeAllViews()
-        for (model in SpeechModel.entries) {
+        for (model in models.all) {
             cards.addView(card(model, within), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ctx.dp(8) })
         }
+    }
+
+    /** Whether there is a catalogue whose models were not seen yet. */
+    private fun unasked(): Boolean = models.canCheck && models.all.none { models.offer(it) != null }
+
+    /** The button that asks for the catalogue, as on the Languages page. */
+    private fun showList() {
+        list.removeAllViews()
+        if (!models.canCheck) return
+        list.setPadding(0, 0, 0, ctx.dp(8))
+        if (models.checking) {
+            list.addView(progressBar(ctx, -1, running = true))
+            return
+        }
+        models.listProblem?.let { list.addView(ctx.note(text(it))) }
+        list.addView(ctx.note(R.string.language_packs_ask_note))
+        list.addView(ctx.button(if (models.listProblem == null) R.string.voice_models_ask else R.string.downloads_retry) { models.check() })
     }
 
     private fun choose(own: Boolean) {
@@ -98,7 +122,8 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
 
     private fun engineText(within: Boolean): String {
         if (within) return ctx.getString(R.string.voice_own_note)
-        val fit = SpeechModel.entries.any { models.unfit(it) == null }
+        val fit = models.all.any { models.unfit(it) == null }
+        if (fit && unasked()) return "" // the button below asks for what can be downloaded
         return ctx.getString(if (fit) R.string.voice_own_not_yet else R.string.voice_own_unfit) // each card says why
     }
 
@@ -111,19 +136,31 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
 
     /** [within]: some model can be had, so one that cannot be says it itself; otherwise the note above the cards does. */
     private fun card(model: SpeechModel, within: Boolean): View = ctx.card {
-        val name = ctx.getString(model.title)
+        val name = model.title
         addView(ctx.cardTitle(name))
         addView(ctx.note(model.does))
-        addView(ctx.note(ctx.getString(R.string.voice_model_size, ctx.voiceSize(models.offer(model) ?: model.bytes))))
+        val here = models.state(model).let { it is State.Installed || it == State.Removing || it is State.Downloading && it.isUpdate }
+        addView(ctx.note(ctx.getString(if (here) R.string.voice_model_takes else R.string.voice_model_will_take, ctx.voiceSize(model.bytes))))
         val unfit = unfitText(model)
         when (val state = models.state(model)) {
-            is State.Absent -> when {
-                unfit != null -> addView(ctx.note(unfit))
-                models.offer(model) != null -> {
-                    state.problem?.let { addView(ctx.note(text(it))) }
-                    addView(action(if (state.problem == null) R.string.packs_download else R.string.downloads_retry, name) { models.download(model) })
+            is State.Absent -> {
+                val offer = models.offer(model).takeIf { unfit == null }
+                when {
+                    unfit != null -> addView(ctx.note(unfit))
+                    offer != null -> {
+                        if (state.missing > 0) addView(ctx.note(ctx.noRoom(state.missing))) else state.problem?.let { addView(ctx.note(text(it))) }
+                        if (state.partial > 0) addView(ctx.note(figures(State.Downloading(state.partial, offer))))
+                        val label = when {
+                            state.problem != null -> ctx.getString(R.string.downloads_retry)
+                            state.partial > 0 -> ctx.getString(R.string.downloads_resume)
+                            else -> ctx.getString(R.string.voice_model_download, ctx.voiceSize(offer))
+                        }
+                        addView(action(label, name) { models.download(model) })
+                    }
+                    within && !unasked() -> addView(ctx.note(R.string.voice_model_not_yet))
                 }
-                within -> addView(ctx.note(R.string.voice_model_not_yet))
+                // What is here of a download that did not end, also of one that can no longer be had.
+                if (state.partial > 0) addView(action(R.string.language_packs_remove, name) { models.remove(model) })
             }
             is State.Downloading -> {
                 val bar = progressBar(ctx, percent(state), running = true)
@@ -139,14 +176,19 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
             }
             is State.Installed -> {
                 addView(ctx.note(unfit ?: ctx.getString(R.string.voice_model_here)))
-                state.problem?.let { addView(ctx.note(text(it))) }
+                if (state.missing > 0) addView(ctx.note(ctx.noRoom(state.missing))) else state.problem?.let { addView(ctx.note(text(it))) }
+                models.update(model)?.let { bytes ->
+                    addView(action("${ctx.getString(R.string.language_packs_update)} · ${ctx.voiceSize(bytes)}", name) { models.download(model) })
+                }
                 addView(action(R.string.language_packs_remove, name) { askRemove(model, name) })
             }
             State.Removing -> addView(ctx.note(R.string.voice_model_removing))
         }
     }
 
-    private fun action(@StringRes label: Int, name: String, onClick: () -> Unit) = ctx.button(label, onClick).apply {
+    private fun action(@StringRes label: Int, name: String, onClick: () -> Unit) = action(ctx.getString(label), name, onClick)
+
+    private fun action(label: String, name: String, onClick: () -> Unit) = ctx.button(label, onClick).apply {
         contentDescription = ctx.getString(R.string.language_packs_named, text, name)
     }
 
@@ -172,22 +214,33 @@ internal class VoiceEngineSection(private val ctx: Context, private val prefs: V
         Problem.NO_SPACE -> R.string.language_packs_space
         Problem.BROKEN -> R.string.language_packs_broken
         Problem.NOT_REMOVED -> R.string.language_packs_not_removed
+        Problem.SERVER -> R.string.language_packs_server
+        Problem.WIFI -> R.string.language_packs_wifi
+        Problem.OFFLINE -> R.string.language_packs_offline
+        Problem.NEW_APP -> R.string.language_packs_new_app
+        Problem.LIST_REFUSED -> R.string.language_packs_list_refused
+        Problem.UNAVAILABLE -> R.string.voice_models_unavailable
     }
 
-    private val SpeechModel.title: Int
+    /** A model only the catalogue knows has its name, and its languages, author and licence for what it does. */
+    private val SpeechModel.title: String
         get() = when (this) {
-            SpeechModel.RUSSIAN_ENGLISH -> R.string.voice_model_ru_en
-            SpeechModel.RUSSIAN_ENGLISH_LIGHT -> R.string.voice_model_ru_en_light
-            SpeechModel.HEBREW -> R.string.voice_model_he
+            SpeechModel.RUSSIAN_ENGLISH -> ctx.getString(R.string.voice_model_ru_en)
+            SpeechModel.RUSSIAN_ENGLISH_LIGHT -> ctx.getString(R.string.voice_model_ru_en_light)
+            SpeechModel.HEBREW -> ctx.getString(R.string.voice_model_he)
+            else -> ctx.voiceUnits(name)
         }
 
-    private val SpeechModel.does: Int
+    private val SpeechModel.does: String
         get() = when (this) {
-            SpeechModel.RUSSIAN_ENGLISH -> R.string.voice_model_ru_en_does
-            SpeechModel.RUSSIAN_ENGLISH_LIGHT -> R.string.voice_model_ru_en_light_does
-            SpeechModel.HEBREW -> R.string.voice_model_he_does
+            SpeechModel.RUSSIAN_ENGLISH -> ctx.getString(R.string.voice_model_ru_en_does)
+            SpeechModel.RUSSIAN_ENGLISH_LIGHT -> ctx.getString(R.string.voice_model_ru_en_light_does)
+            SpeechModel.HEBREW -> ctx.getString(R.string.voice_model_he_does)
+            else -> {
+                val spoken = languages.joinToString { Locale.forLanguageTag(it).getDisplayLanguage(ctx.resources.configuration.locales[0]) }
+                ctx.voiceUnits("$spoken · $author · $license")
+            }
         }
-
     private companion object {
         const val PERCENT = 100
     }
