@@ -4,7 +4,7 @@
 
 Typegrain is an Android keyboard for every language. English, Russian and Hebrew are built in, and 37 more languages download in the app, each with its own dictionary. This page shows how to install it, turn it on, keep it up to date and tell the developer about a problem. You need Android 7.0 or newer.
 
-Most Settings pages are in English for now. The first steps and the feedback form follow the phone's language.
+Settings, the first steps and the feedback form are in the phone's language if it is English, Russian or Hebrew, and in English on other phones. The pages **What's new**, **Test guide** and **Debug** are always in English.
 
 ## 1. Download and install
 
@@ -20,11 +20,13 @@ Most Settings pages are in English for now. The first steps and the feedback for
 
 ## 2. Turn it on and choose it
 
-1. Open **Typegrain** from the app list and tap **Enable keyboard**.
+1. Open **Typegrain** from the app list. The first time, **Getting started** opens. Tap **Turn on Typegrain**.
 2. In the list that opens, turn on **Typegrain**.
 3. Android warns that a keyboard may be able to collect all the text you type, including passwords and card numbers. Android shows this warning for every keyboard you add. Tap **OK**.
-4. Back in Typegrain, tap **Switch keyboard** and pick **Typegrain**. In other apps, switch keyboards with the keyboard icon in the navigation bar.
-5. Type in the **Try typing here** field to try it.
+4. Back in Typegrain, pick **Typegrain** in the list of keyboards. If the list does not open by itself, tap **Choose Typegrain**. In other apps, switch keyboards with the keyboard icon in the navigation bar.
+5. Tap **Next** to go through the other pages. The last one has a **Try it here** field to try the keyboard.
+
+If you left these pages, the app's home page has the buttons **Enable keyboard** and **Switch keyboard** for the same two steps, and a **Try typing here** field.
 
 **What Typegrain does with your typing:** typing, autocorrect and learning run on the phone. There is no account. What you type is not sent anywhere unless you send feedback, or turn on Debug mode or Also send corrected words, and nothing is learned in password fields. The app goes online only for what you start or turn on yourself, such as a translation pack, the on-device AI model or a report, plus a daily update check in builds from GitHub. Details: [Privacy](../README.md#privacy) and the [Privacy Policy](legal/privacy-policy.md).
 
