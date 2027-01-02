@@ -48,6 +48,11 @@ class BlankKeysTest {
     /** The legends among them: the space bar has the language and its arrows, and one key the way to the digits. */
     private fun legends(k: KeyboardHarness, language: String = "en"): List<String> = texts(k) - setOf("123", "‹", "›", mapOf("en" to "English", "ru" to "Русский", "he" to "עברית").getValue(language))
     private fun icons(k: KeyboardHarness): Int = descendants(k.keysContainer).filterIsInstance<ImageView>().count { it.alpha > 0f && it.drawable != null }
+    /** The comma's small microphone (#1281): a mark as the other keys' small symbols, so blank keys have none. */
+    private fun marks(k: KeyboardHarness): Int = descendants(k.keysContainer).filterIsInstance<ImageView>().count { icon ->
+        val key = icon.parent as ViewGroup
+        (0 until key.childCount).any { (key.getChildAt(it) as? TextView)?.text?.toString() == "," }
+    }
 
     /** Every key's place in the keyboard. */
     private fun places(k: KeyboardHarness): List<List<Int>> = descendants(k.keysContainer).filter { it.background != null && it !== k.keysContainer }
@@ -58,11 +63,12 @@ class BlankKeysTest {
 
     private fun blank(what: String, style: KeyboardStyle, device: Device = Device.PHONE, language: String = "en", hand: OneHandedMode = OneHandedMode.OFF) {
         var before = emptyList<List<Int>>(); var iconsBefore = 0
-        on(style, device, language, hand) { before = places(it); iconsBefore = icons(it) }
+        on(style, device, language, hand) { before = places(it); iconsBefore = icons(it) - marks(it); assertEquals("$what: the mark", 1, marks(it)) }
         on(style.copy(blankKeys = true), device, language, hand) { k ->
             assertEquals("$what: legends", emptyList<String>(), legends(k, language))
             assertTrue("$what: the page key", "123" in texts(k))
             assertEquals("$what: icons", iconsBefore, icons(k))
+            assertEquals("$what: no mark", 0, marks(k))
             assertEquals("$what: places", before, places(k))
             val letters = TestData.spec(language).letterRows.flatMap { row -> row.keys.map { it.label } }
             assertEquals("$what: names", emptyList<String>(), letters - names(k).map { it.lowercase() }.toSet())

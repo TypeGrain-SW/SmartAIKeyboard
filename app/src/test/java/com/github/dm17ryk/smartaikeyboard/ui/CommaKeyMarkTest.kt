@@ -16,8 +16,11 @@ import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.github.dm17ryk.smartaikeyboard.R
 import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguage
+import com.github.dm17ryk.smartaikeyboard.ime.KeyboardLanguages
+import com.github.dm17ryk.smartaikeyboard.ime.TestPacks
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardLoader
 import com.github.dm17ryk.smartaikeyboard.layout.KeyboardSpec
+import com.github.dm17ryk.smartaikeyboard.layout.ScriptMarks
 import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.ui.theme.KeyShape
 import com.github.dm17ryk.smartaikeyboard.settings.SettingsActivity
@@ -85,7 +88,7 @@ class CommaKeyMarkTest {
         }
     }
 
-    private fun View.comma() = all().filterIsInstance<TextView>().first { it.text.toString() == "," }
+    private fun View.comma() = all().filterIsInstance<TextView>().first { it.text.toString() in COMMAS }
 
     @Test
     fun `without the mark the comma is as a key that never had one`() {
@@ -179,13 +182,34 @@ class CommaKeyMarkTest {
         assertTrue("the punctuation of the long press stays", key.options.containsAll(listOf("?", "!", ";", ":")))
     }
 
+    /** Their comma is another key (#1291); the keys stand the same way on a phone that reads right to left. */
+    @Test
+    fun `the Arabic comma has the mark too, and keeps its size and place beside it`() {
+        RuntimeEnvironment.setQualifiers("+ar-ldrtl")
+        for (language in listOf("ar", "fa", "ur")) {
+            TestPacks.install(context, language)
+            val spec = KeyboardLanguages(context).layouts(language).single().spec
+            val marks = ScriptMarks.of(language)
+            for (style in listOf(KeyboardStyle(), KeyboardStyle(shape = KeyShape.ANTIQUE, cornerPct = 30, depthPct = 90)) + Skins.ALL.map { KeyboardStyle().withSkin(it) }) {
+                val never = commaCell(spec, style, symbolPage = false, voice = false, marks = marks)
+                val cell = commaCell(spec, style, symbolPage = false, marks = marks)
+                val what = "$language, ${style.theme.id}"
+                assertFalse("$what, a password", never.marked())
+                assertEquals("$what: as the other marks", style.cornerHints, cell.marked())
+                assertEquals("$what: size", never.comma().textSize, cell.comma().textSize, 0.01f)
+                assertEquals("$what: place", never.comma().translationY, cell.comma().translationY, 0.5f)
+            }
+        }
+        TestPacks.clear(context)
+    }
+
     private lateinit var keyboard: DynamicKeyboardView
 
     /** Every view under this one, itself included. */
     private fun View.all(): List<View> = listOf(this) + ((this as? ViewGroup)?.let { g -> (0 until g.childCount).flatMap { g.getChildAt(it).all() } } ?: emptyList())
 
     /** The cell of the comma key, in the bottom row of [spec] built in [style]. */
-    private fun commaCell(spec: KeyboardSpec, style: KeyboardStyle, symbolPage: Boolean, voice: Boolean = true): View {
+    private fun commaCell(spec: KeyboardSpec, style: KeyboardStyle, symbolPage: Boolean, voice: Boolean = true, marks: ScriptMarks? = null): View {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val container = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         activity.setContentView(FrameLayout(activity).apply { addView(container, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
@@ -193,6 +217,7 @@ class CommaKeyMarkTest {
         if (voice) keyboard.onVoice = { }
         keyboard.style = style.copy(entrance = false)
         keyboard.symbolPage = symbolPage
+        keyboard.scriptMarks = marks
         keyboard.buildInto(container, spec)
         keyboard.pauseLights()
         idle()
@@ -201,6 +226,10 @@ class CommaKeyMarkTest {
         container.layout(0, 0, width, container.measuredHeight)
         val bottom = container.getChildAt(container.childCount - 1) as LinearLayout
         return (0 until bottom.childCount).map { bottom.getChildAt(it) }
-            .single { cell -> cell.all().filterIsInstance<TextView>().any { it.text.toString() == "," } }
+            .single { cell -> cell.all().filterIsInstance<TextView>().any { it.text.toString() in COMMAS } }
+    }
+
+    private companion object {
+        val COMMAS = setOf(",", "\u060C")
     }
 }

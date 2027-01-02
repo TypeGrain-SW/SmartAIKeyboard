@@ -209,6 +209,30 @@ class VoicePanelServiceTest {
         assertTrue("hello wor" in shown())
     }
 
+    /** The pages of Arabic, Persian and Urdu have a comma key of their own (#1291). */
+    @Test
+    fun `holding the Arabic comma opens voice typing too, on a phone that reads right to left`() {
+        for (language in listOf("ar", "fa", "ur")) {
+            keyboard.close()
+            applyScreen(Device.PHONE, Look.RTL)
+            allow()
+            TestPacks.install(app, language)
+            check(KeyboardLanguages(app).setOn(language, true))
+            keyboard = KeyboardHarness(Look.RTL)
+            keyboard.start(language)
+            keyboard.service.speechService = { speech }
+            assertEquals(language, app.getString(R.string.tool_voice), barMic.contentDescription)
+            val key = key("،")
+            touch(key, MotionEvent.ACTION_DOWN)
+            ShadowLooper.idleMainLooper(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+            assertNull("$language: the finger is down", panel)
+            touch(key, MotionEvent.ACTION_UP)
+            idle()
+            assertNotNull(language, panel)
+        }
+        TestPacks.clear(app)
+    }
+
     @Test
     fun `a password field has no microphone anywhere`() {
         val field = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
