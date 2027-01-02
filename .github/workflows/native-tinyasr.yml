@@ -1,0 +1,68 @@
+name: Native TinyASR library
+
+# Builds the speech library for light models (native/tinyasr, #1198) and publishes it as the release asset the app
+# build downloads. Run it by hand after changing native/tinyasr; bump native/tinyasr/VERSION first (a published
+# version is never replaced, since builds pin its SHA-256), then commit the printed hash to
+# native/tinyasr/release.sha256.
+#
+# It builds from the sources of the branch it is started on, which must have this file too:
+#   gh workflow run native-tinyasr.yml --ref <branch>
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  RUST: 1.99.1
+  NDK: 30.0.16248370
+
+jobs:
+  build:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Version
+        id: version
+        run: |
+          if [ ! -f native/tinyasr/VERSION ]; then
+            echo "$GITHUB_REF_NAME has no native/tinyasr: start this on a branch that has it." >&2
+            exit 1
+          fi
+          echo "version=$(tr -d '[:space:]' < native/tinyasr/VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse to replace a published version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "native-tinyasr-${{ steps.version.outputs.version }}" > /dev/null 2>&1; then
+            echo "native-tinyasr-${{ steps.version.outputs.version }} is already published; bump native/tinyasr/VERSION." >&2
+            exit 1
+          fi
+
+      - name: Rust and the NDK
+        run: |
+          rustup toolchain install "$RUST" --profile minimal --target aarch64-linux-android
+          rustup default "$RUST"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null
+
+      - name: Test
+        run: cargo test --release --locked --manifest-path native/tinyasr/Cargo.toml
+
+      - name: Build
+        run: python3 native/tinyasr/build.py --ndk "$ANDROID_HOME/ndk/$NDK" --out out
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.version.outputs.version }}
+          gh release create "native-tinyasr-$v" --prerelease --title "Native TinyASR library $v" \
+            --notes "Speech library for light models for the app build (native/tinyasr), built from $GITHUB_SHA. Not an app release." \
+            "out/typegrain-tinyasr-$v.zip" "out/typegrain-tinyasr-$v.zip.sha256"
+          echo "Commit this to native/tinyasr/release.sha256:"
+          cat "out/typegrain-tinyasr-$v.zip.sha256"
