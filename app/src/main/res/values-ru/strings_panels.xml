@@ -38,7 +38,7 @@
     <string name="panel_same_language">Язык текста и язык перевода совпадают. Выберите другой.</string>
     <string name="panel_unknown_language">Не удалось определить язык текста. Выберите его в первом списке.</string>
     <string name="panel_get_ai_or_fast">ИИ-модель ещё не скачана. Скачайте её: Настройки → ИИ на устройстве, или нажмите «ИИ», чтобы перейти на «Быстро».</string>
-    <string name="panel_get_ai_for_language">Языковых пакетов Google нет для: %1$s. Это может перевести ИИ-модель: скачайте её: Настройки → ИИ на устройстве.</string>
+    <string name="panel_get_ai_for_language">Языковых пакетов Google нет для: %1$s. Перевести может ИИ-модель на телефоне. Скачайте её: Настройки → ИИ на устройстве.</string>
     <string name="panel_detect_not_found">Язык ещё не определён: выберите его в первом списке.</string>
     <string name="panel_copied">Скопировано</string>
     <string name="panel_already_in_field">Уже в поле</string>
@@ -48,15 +48,15 @@
     <string name="panel_nothing_put_copy">Текст в поле изменился, поэтому ничего не вставлено. Скопируйте перевод.</string>
     <string name="panel_no_pack">Для этой пары языков нет языкового пакета. Выберите «ИИ» или другой язык.</string>
     <string name="panel_translate_failed">Не удалось перевести. Попробуйте ещё раз.</string>
-    <string name="panel_draw_what">Напишите, что нарисовать, например «%1$s», и нажмите «Нарисуй меня». Или введите эмодзи.</string>
+    <string name="panel_draw_what">Напишите, что нарисовать, например «%1$s», и нажмите «Нарисуй мне». Или введите эмодзи.</string>
     <string name="panel_no_glyph">В шрифте эмодзи этого телефона нет картинки для %1$s. Попробуйте другой эмодзи.</string>
-    <string name="panel_draw_asking">Спрашиваю у ИИ-модели на телефоне картинку для «%1$s»…</string>
+    <string name="panel_draw_asking">Прошу ИИ-модель на телефоне нарисовать «%1$s»…</string>
     <string name="panel_draw_none">Нет картинки для «%1$s». Попробуйте слово, например %2$s, или введите эмодзи.</string>
     <string name="panel_art_blank">Картинка выходит пустой. Попробуйте «Инверсия» или другой контраст.</string>
     <string name="panel_put_over_words">Вставлено вместо набранных слов</string>
     <string name="art_this_app">это приложение</string>
     <string name="art_code_block">в блоке кода</string>
-    <string name="art_over_editor">Слишком длинно для %1$s: %2$d из %3$d символов · %4$s</string>
+    <string name="art_over_editor">%1$s: слишком длинно, %2$d из %3$d символов · %4$s</string>
     <string name="art_use_editor">Больше %2$d символов (%1$s): отправьте из расширенного редактора · %3$s · %4$s</string>
     <string name="art_may_wrap">Строки могут переноситься: %1$s без блока кода · %2$s</string>
     <string name="art_whole_in_editor">Строки не переносятся, если отправить из расширенного редактора (%1$s) · %2$s · %3$s</string>

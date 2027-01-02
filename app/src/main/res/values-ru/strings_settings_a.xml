@@ -2,7 +2,7 @@
 <resources>
     <!-- Settings > Keys & look > Themes (#604) -->
     <string name="look_mode_heading">Режим</string>
-    <string name="look_mode_note">«Системный» следует тёмному режиму телефона. У каждой темы есть светлая и тёмная стороны, а режим выбирает одну из них. «AMOLED» делает фон тёмной стороны чисто чёрным, а её клавиши темнее.</string>
+    <string name="look_mode_note">«Системная» следует тёмному режиму телефона. У каждой темы есть светлая и тёмная стороны, а режим выбирает одну из них. «AMOLED» делает фон тёмной стороны чисто чёрным, а её клавиши темнее.</string>
 
     <!-- Settings > Keys & look (#604) -->
     <string name="look_section_key_shape">Форма клавиш</string>

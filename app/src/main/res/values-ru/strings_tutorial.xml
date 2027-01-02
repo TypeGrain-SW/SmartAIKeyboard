@@ -2,16 +2,16 @@
 <!-- The first-run tutorial (#114): settings/TutorialPage.kt. -->
 <resources>
     <string name="tutorial_title">Знакомство с клавиатурой</string>
-    <string name="tutorial_desc">Как включить, главные приёмы, приватность</string>
-    <string name="tutorial_again">Посмотреть знакомство ещё раз</string>
+    <string name="tutorial_desc">Как включить, главные приёмы, конфиденциальность</string>
+    <string name="tutorial_again">Пройти знакомство ещё раз</string>
     <string name="tutorial_on_section">Включите клавиатуру</string>
     <string name="tutorial_on_text">1. Включите Typegrain в списке клавиатур телефона.\n2. Выберите её как свою клавиатуру.</string>
     <string name="tutorial_tricks_section">Главные приёмы</string>
     <string name="tutorial_trick_language">Проведите пальцем по пробелу, чтобы сменить язык.</string>
     <string name="tutorial_trick_cursor">Удерживайте пробел и ведите пальцем, чтобы двигать курсор.</string>
     <string name="tutorial_trick_hold">Нажмите и удерживайте клавишу, чтобы увидеть другие символы.</string>
-    <string name="tutorial_trick_undo">Нажмите «Удалить» сразу после исправления, чтобы вернуть то, что вы набрали.</string>
+    <string name="tutorial_trick_undo">Нажмите Delete сразу после исправления, чтобы вернуть то, что вы набрали.</string>
     <string name="tutorial_trick_tools">Нажмите кнопку с сеткой над клавишами, чтобы увидеть все инструменты.</string>
-    <string name="tutorial_privacy_section">Приватность</string>
+    <string name="tutorial_privacy_section">Конфиденциальность</string>
     <string name="tutorial_privacy_text">Набор, исправления и обучение работают на этом телефоне, аккаунт не нужен. То, что вы набираете, остаётся здесь, если вы сами это не отправите или не включите отправку в настройках.</string>
 </resources>

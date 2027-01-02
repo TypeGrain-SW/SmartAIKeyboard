@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- טקסטי ההגדרות שהועברו מהקוד (#604), קבוצה D: אודות, מה חדש ומדריך הבדיקה -->
-    <string name="about_tagline">מקלדת שמתקנת ולומדת בתוך הטלפון. אנגלית, רוסית ועברית קודם; שפות נוספות בדרך.</string>
+    <string name="about_tagline">מקלדת שמתקנת ולומדת בתוך הטלפון. אנגלית, רוסית ועברית כבר בפנים; שפות נוספות אפשר להוריד.</string>
     <string name="about_licenses_section">רישיונות</string>
     <string name="about_licenses_text">קוד המקור של Typegrain פתוח לציבור ברישיון PolyForm Noncommercial License 1.0.0: השימוש בו חינמי למטרות לא מסחריות, כמו לימוד אישי, מחקר ופרויקטים של תחביב, או בידי עמותות, בתי ספר ומוסדות ציבור. שימוש מסחרי דורש רישיון נפרד מהמחבר. גרסאות קודמות שפורסמו ברישיון Apache License 2.0 נשארות תחתיו. השם והלוגו אינם חלק מרישיון הקוד. הנתונים והספריות ש-Typegrain בנויה מהם שומרים על הרישיונות שלהם: ראו ״קוד פתוח״ למטה.\n\nתרגום וזיהוי שפה: Google ML Kit, לפי תנאי השימוש של ML Kit (developers.google.com/ml-kit/terms). THIS SERVICE MAY CONTAIN TRANSLATIONS POWERED BY GOOGLE. GOOGLE DISCLAIMS ALL WARRANTIES RELATED TO THE TRANSLATIONS, EXPRESS OR IMPLIED, INCLUDING ANY WARRANTIES OF ACCURACY, RELIABILITY, AND ANY IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\n\nקוד המקור, ההודעות המלאות ואיך מבקשים רישיון מסחרי: github.com/TypeGrain-SW/SmartAIKeyboard\n\nטקסט הרישיון: polyformproject.org/licenses/noncommercial/1.0.0\nRequired Notice: Copyright dm17ryk (https://github.com/dm17ryk)</string>
 
