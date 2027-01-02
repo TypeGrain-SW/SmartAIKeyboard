@@ -328,6 +328,9 @@ internal class PageScrollView(context: Context) : ScrollView(context) {
     /** Told when a touch starts anywhere on the page: the user takes over from [spotlight]. */
     var onUserTouch: (() -> Unit)? = null
 
+    /** Told of every touch and key anywhere on the screen, the header too ([SettingsActivity.onUserInteraction]). */
+    var onUserInput: (() -> Unit)? = null
+
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (ev.actionMasked == MotionEvent.ACTION_DOWN) onUserTouch?.invoke()
         return super.dispatchTouchEvent(ev)

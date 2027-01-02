@@ -15,6 +15,7 @@ import android.text.style.ForegroundColorSpan
 import android.text.style.URLSpan
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import android.view.inputmethod.BaseInputConnection
@@ -33,6 +34,7 @@ import com.github.dm17ryk.smartaikeyboard.debug.DebugLog
 import com.github.dm17ryk.smartaikeyboard.feedback.DumpScrubber
 import org.json.JSONObject
 import com.github.dm17ryk.smartaikeyboard.screenshots.Device
+import com.github.dm17ryk.smartaikeyboard.engine.Touch
 import com.github.dm17ryk.smartaikeyboard.screenshots.KeyboardHarness
 import com.github.dm17ryk.smartaikeyboard.screenshots.Look
 import com.github.dm17ryk.smartaikeyboard.screenshots.applyScreen
@@ -41,6 +43,7 @@ import com.github.dm17ryk.smartaikeyboard.screenshots.idle
 import com.github.dm17ryk.smartaikeyboard.screenshots.idleUntil
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView
 import com.github.dm17ryk.smartaikeyboard.ui.DynamicKeyboardView.SpecialKey
+import com.github.dm17ryk.smartaikeyboard.ui.SuggestionStripView
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1713,6 +1716,83 @@ class UndoRedoTest {
         type("a fsr ")
         assertEquals("a far ", text())
         assertFalse("an Undo that cannot check the field does nothing, so it is greyed out", undoButton().isEnabled)
+    }
+
+    @Test
+    fun `the word offered for a mark hit instead of a letter is put in by a tap, and undo brings the typed one back`() {
+        start("he", corrects = true)
+        type("של״")
+        val strip = SuggestionStripView::class.java.getDeclaredField("lastItems").apply { isAccessible = true }
+        fun items() = (strip.get(keyboard.strip) as List<*>).map { it as SuggestionStripView.Item }
+        // "שלך" is there as a completion of "של" too: a tap before the strip answers for the mark as well is ignored (#1216).
+        idleUntilStripAnswers()
+        assertTrue("the offer: ${items()}", items().any { it.text == "שלך" })
+        assertTrue("Space takes none of them: ${items()}", items().none { it.highlighted })
+        val slots = (keyboard.strip as ViewGroup).let { s -> (0 until s.childCount).map(s::getChildAt) }.filterIsInstance<TextView>().take(3)
+        tap(slots.single { it.text.toString() == "שלך" })
+        assertEquals("שלך ", text())
+        tapUndo()
+        assertEquals("no space is left behind", "של״", text())
+    }
+
+    /**
+     * Waits until the strip's words are the answer for the word now before the cursor: the keyboard ignores a tap on an
+     * older word's strip, and an older strip may show the wanted word already.
+     */
+    private fun idleUntilStripAnswers() {
+        val word = text().take(field.selectionStart).substringAfterLast(' ')
+        idleUntil("the strip's answer for \"$word\"") { field("suggestionsWord") == word }
+    }
+
+    /** "ך-" for "ל-" on the Hebrew page, hit in the middle of its key, then [word] on the English page (#1168). */
+    private fun typeBehindPrefix(word: String, before: String = "") {
+        type(before)
+        for (c in "ך-") press(DynamicKeyboardView.KeyEvent(text = c.toString(), touch = Touch(0f, 0f)))
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.LANG_PREV))
+        idleUntil("the English dictionary") { (field("correctors") as CorrectorRepository).get("en") != null }
+        type(word)
+    }
+
+    private fun toHebrew() = press(DynamicKeyboardView.KeyEvent(special = SpecialKey.LANG_NEXT))
+
+    @Test
+    fun `a prefix put right is put right again in the next message (#1191)`() {
+        start("he", corrects = true)
+        typeBehindPrefix("update ", before = "זה ")
+        assertEquals("זה ל-update ", text())
+        // The app's own Send button empties the same field.
+        field.setText("")
+        settle()
+        toHebrew()
+        typeBehindPrefix("update ", before = "זה ")
+        assertEquals("זה ל-update ", text())
+    }
+
+    @Test
+    fun `a prefix typed again after the user emptied the field by hand stays (#1191)`() {
+        start("he", corrects = true)
+        openField(InputType.TYPE_CLASS_TEXT, editor = { KeyEventEditor(it) })
+        typeBehindPrefix("update ", before = "זה ")
+        assertEquals("זה ל-update ", text())
+        repeat(20) { if (text().isNotEmpty()) press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE)) }
+        assertEquals("", text())
+        toHebrew()
+        typeBehindPrefix("update ", before = "זה ")
+        assertEquals("זה ך-update ", text())
+    }
+
+    @Test
+    fun `a slip whose word was deleted does not change the prefix of another line (#1191)`() {
+        start("he", corrects = true)
+        openField(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, "שלום ך-\nזה ")
+        settle()
+        typeBehindPrefix("u")
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.DELETE))
+        assertEquals("שלום ך-\nזה ך-", text())
+        field.setSelection("שלום ך-".length)
+        settle()
+        type("update ")
+        assertEquals("שלום ך-update \nזה ך-", text())
     }
 
     // ------------------------------------------------------------------ helpers

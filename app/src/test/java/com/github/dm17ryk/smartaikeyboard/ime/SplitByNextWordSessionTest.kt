@@ -1,6 +1,7 @@
 package com.github.dm17ryk.smartaikeyboard.ime
 
 import com.github.dm17ryk.smartaikeyboard.engine.Corrector
+import com.github.dm17ryk.smartaikeyboard.engine.PersonalModel
 import com.github.dm17ryk.smartaikeyboard.engine.TestData
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -207,5 +208,95 @@ class SplitByNextWordSessionTest {
         assertEquals("it is how we do", journal.joinToString(" ") { it.committed })
         s.onBackspace { editor.deleteBefore(1) }
         assertEquals("it is howwe do", editor.toString())
+    }
+
+    /** Types [text] with the corrector of [lang], and gives what the editor then holds. */
+    private fun typed(lang: String, text: String, set: (AutocorrectSession, Editor) -> Unit = { _, _ -> }): String {
+        val c = TestData.corrector(lang)
+        val editor = Editor()
+        val s = AutocorrectSession(editor) { c }
+        for (ch in text) if (ch == ' ') s.onSpace() else s.onLetter(ch.toString())
+        set(s, editor)
+        return editor.toString()
+    }
+
+    @Test
+    fun `glued words no list has are split once the next word shows it, and Backspace puts them back (#414)`() {
+        for ((lang, glued, meant) in listOf(
+            Triple("he", "אפגוש אותךבשש וחצי ", "אפגוש אותך בשש וחצי "), Triple("ru", "многое значатв политических ", "многое значат в политических "),
+        )) {
+            assertEquals("before the next word", glued.substringBeforeLast(' ').substringBeforeLast(' ') + " ", typed(lang, glued.substringBeforeLast(' ').substringBeforeLast(' ') + " "))
+            assertEquals(meant, typed(lang, glued))
+            assertEquals(glued.trimEnd(), typed(lang, glued) { s, e -> s.onBackspace { e.deleteBefore(1) } })
+        }
+    }
+
+    @Test
+    fun `a right word no list has stays whole whatever follows it (#414)`() {
+        for ((lang, text) in listOf("en" to "over the smartwatchband is ", "ru" to "мне кому незадолго до ", "he" to "מעט יירד גשם ", "he" to "שאלתי מיזה הוא ")) {
+            assertEquals(text, typed(lang, text))
+        }
+    }
+
+    @Test
+    fun `a word typed with a capital inside a sentence is never split by the next word (#414)`() {
+        for (text in listOf("Шевроле Сильверадо конца ", "Шевроле Сильверадо белого ", "многое Значатв политических ")) {
+            assertEquals(text, typed("ru", text))
+        }
+    }
+
+    @Test
+    fun `a split refused on Space whatever its lead is not made by the next word (#414)`() {
+        for (text in listOf("шевроле сильверадо конца ", "шевроле сильверадо белого ")) assertEquals(text, typed("ru", text))
+    }
+
+    @Test
+    fun `a Hebrew word typed right behind a prefix is never split by the next word (#414)`() {
+        for (text in listOf("יש לישנים מאוחר ", "יש לישנים בבית ", "גם לישנים רבות ", "אני מאשראי מייל ")) assertEquals(text, typed("he", text))
+    }
+
+    @Test
+    fun `a listed word typed in capitals is still split (#414)`() {
+        type("НУ, ТАКТЫ ДУМАЕШЬ ")
+        assertEquals("НУ, ТАК ТЫ ДУМАЕШЬ ", editor.toString())
+    }
+
+    @Test
+    fun `a capital the keyboard put in is no name, one the user typed is (#414)`() {
+        fun inside(auto: Boolean): String {
+            val editor = Editor()
+            val s = AutocorrectSession(editor) { ru }
+            for (word in listOf("ну", "Такты", "думаешь")) {
+                word.forEachIndexed { i, ch -> s.onLetter(ch.toString(), autoCapital = auto && i == 0 && ch.isUpperCase()) }
+                s.onSpace()
+            }
+            return editor.toString()
+        }
+        assertEquals("ну Так ты думаешь ", inside(auto = true))
+        assertEquals("ну Такты думаешь ", inside(auto = false))
+    }
+    @Test
+    fun `a split taken back is not made again, in this field or the next (#414)`() {
+        val c = TestData.corrector("ru").also { it.personal = PersonalModel("ru") }
+        val learner = FinalEditLearner { c }
+        val editor = Editor()
+        val s = AutocorrectSession(editor) { c }
+        s.onCommitted = { learner.onCommitted(it) }
+        s.onUndone = { restored, word, after -> learner.onUndone(restored, word, after) }
+        s.rejectedHere = learner::rejectedHere
+        s.onTakenBack = learner::takenBack
+        fun type(text: String) { for (ch in text) if (ch == ' ') s.onSpace() else s.onLetter(ch.toString()) }
+        type("многое значатв политических ")
+        assertEquals("многое значат в политических ", editor.toString())
+        s.onBackspace { editor.deleteBefore(1) }
+        type(" многое значатв этих ")
+        assertEquals("the same field, another next word", "многое значатв политических многое значатв этих ", editor.toString())
+        learner.finish(editor.toString())
+        editor.deleteBefore(editor.toString().length)
+        learner.newField()
+        s.reset()
+        s.fieldStarted()
+        type("многое значатв этих ")
+        assertEquals("the next field", "многое значатв этих ", editor.toString())
     }
 }

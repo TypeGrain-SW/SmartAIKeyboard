@@ -218,6 +218,77 @@ class ContextEvalTest {
         }
     }
 
+    /**
+     * Words no list has, kept as typed and read again with the word after them (#414), on the sentences that did not choose
+     * [Corrector.Config.unknownSplitBackMargin] (every second one). Harm: held-out right words in the place of a word of a
+     * sentence. Fixed: two words of a sentence typed glued that stayed as typed.
+     */
+    @Test
+    fun splitUnknownByNextWord() {
+        for ((lang, least) in listOf("en" to 25, "ru" to 55, "he" to 60)) {
+            val c = TestData.corrector(lang)
+            val lexicon = TestData.lexicon(lang)
+            val slots = ArrayList<Triple<String, String, String>>()
+            var kept = 0; var fixed = 0; var wrong = 0
+            File(TestData.resourceDir, "eval/sentences_$lang.txt").readLines(Charsets.UTF_8).filterIndexed { i, _ -> i % 2 == 1 }.map(::spacedTokens).forEach { (w, spaced) ->
+                for (i in 0 until w.size - 1) {
+                    if (!spaced[i + 1]) continue
+                    val previous = previousOf(w, i)
+                    slots += Triple(previous, w[i], w[i + 1])
+                    if (i + 2 >= w.size || !spaced[i + 2] || lexicon.contains(w[i] + w[i + 1])) continue
+                    val r = c.correct(w[i] + w[i + 1], previous)
+                    if (r.autoCorrection != null) continue
+                    kept++
+                    val s = c.splitBack(r.typed, previous, w[i + 2], r)?.takeIf { it.made } ?: continue
+                    if (s.split == w[i] + " " + w[i + 1]) fixed++ else wrong++
+                }
+            }
+            val rnd = Random(SEED)
+            val harmed = ArrayList<String>()
+            val right = File(TestData.resourceDir, "eval/heldout_$lang.txt").readLines(Charsets.UTF_8).map { it.trim().lowercase() }
+                .filter { it.length > 1 && it.all(Char::isLetter) && !lexicon.contains(it) }
+            // Each before the words that most often follow another, in the place of a word of a sentence, and with a capital too.
+            val common = slots.groupingBy { it.third }.eachCount().entries.sortedByDescending { it.value }.take(COMMON_NEXT_WORDS).map { it.key }
+            for (word in right) {
+                val (previous, _, next) = slots[rnd.nextInt(slots.size)]
+                for (typed in setOf(word, word.replaceFirstChar(Char::uppercase))) {
+                    val r = c.correct(typed, previous)
+                    if (r.autoCorrection != null) continue
+                    (common + next).firstOrNull { c.splitBack(typed, previous, it, r)?.made == true }?.let { harmed += "$previous [$typed] $it" }
+                }
+            }
+            println("SPLIT UNKNOWN BY NEXT WORD %s: glued pairs kept %d, then split right %d, wrong %d; right words split %d of %d %s".format(
+                lang, kept, fixed, wrong, harmed.size, right.size, harmed.take(5)))
+            assertTrue("$lang: right words split $harmed", harmed.size <= MAX_SPLIT_BY_NEXT_WORD)
+            assertTrue("$lang: glued pairs split right $fixed of $kept", fixed >= least)
+        }
+    }
+
+    /**
+     * Every Hebrew word of the eval sentences and the held-out words that no list has and that counts as right (a prefix and a
+     * listed word), typed right, before the most frequent next words: never split, as before the words no list has were (#414).
+     */
+    @Test
+    fun rightPrefixedWordsAreNotSplit() {
+        val c = TestData.corrector("he")
+        val lexicon = TestData.lexicon("he")
+        val sentences = File(TestData.resourceDir, "eval/sentences_he.txt").readLines(Charsets.UTF_8).map(::tokens)
+        val held = File(TestData.resourceDir, "eval/heldout_he.txt").readLines(Charsets.UTF_8).map { it.trim() }
+        val follows = HashMap<String, LinkedHashSet<String>>()
+        for (w in sentences) for (i in 0 until w.size - 1) follows.getOrPut(w[i]) { LinkedHashSet() }.add(w[i + 1])
+        val common = sentences.flatten().groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(COMMON_NEXT_WORDS).map { it.key }
+        val right = (sentences.flatten() + held).toSet().filter { !lexicon.contains(it) && c.isKnown(it) }
+        val harmed = ArrayList<String>()
+        for (word in right) {
+            val r = c.correct(word, BigramModel.START)
+            if (r.autoCorrection != null) continue
+            (common + follows[word].orEmpty()).firstOrNull { c.splitBack(word, BigramModel.START, it, r) != null }?.let { harmed += "$word $it" }
+        }
+        println("SPLIT PREFIXED BY NEXT WORD he: right words split ${harmed.size} of ${right.size}")
+        assertTrue("right prefixed words checked ${right.size}", right.size > 100)
+        assertTrue("right words split ${harmed.take(20)}", harmed.isEmpty())
+    }
+
     private fun tally(t: IntArray, c: Corrector, left: String, right: String, previous: String, expected: String) {
         t[1]++; if (c.tryMerge(left, right, previous) == expected) t[0]++
         t[3]++; if (c.tryMerge(left, right) == expected) t[2]++
@@ -364,6 +435,7 @@ class ContextEvalTest {
         const val MAX_GLUED_PCT = 0.5
         /** Dictionary words of the eval sentences, typed right, that a split by the next word may break (#190). */
         const val MAX_SPLIT_BY_NEXT_WORD = 0
+        const val COMMON_NEXT_WORDS = 30
         const val NEAR_SPACE = 2.0 // same reach as the corrector's letters "above the space bar"
         val WORD = Regex("\\p{L}+")
     }

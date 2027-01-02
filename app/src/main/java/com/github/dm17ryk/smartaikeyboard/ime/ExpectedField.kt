@@ -222,6 +222,21 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
         return sentSelections.count { now - it.at <= OPEN_MS } + readPast.count { now - it.at <= OPEN_MS }
     }
 
+    /**
+     * Whether the keyboard's last edit took text away, or may have (false: it put text in, or changed none). Told by every edit,
+     * the text known or not. A new field keeps it: a read still due may be of the one before.
+     */
+    private var tookAway = false
+
+    /** How long the composing text is the keyboard last set, the text known or not: a shorter one in its place takes letters away. */
+    private var composedLength = 0
+
+    /**
+     * A field found empty now may have been emptied by the keyboard itself, not by the app (its Send): the text is what the
+     * keyboard's edits left, where that is known; else by the last of them ([tookAway]). For a read, asked before [read] (#1179).
+     */
+    val mayHaveEmptied: Boolean get() = text?.isBlank() ?: tookAway
+
     /** The field as the keyboard's edits leave it; null when not known. */
     val state: FieldState? get() = text?.let { FieldState(it, selStart, selEnd) }
 
@@ -644,6 +659,9 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
     fun composed(inserted: CharSequence?, newCursorPosition: Int) = replace(inserted, newCursorPosition, composing = true)
 
     private fun replace(inserted: CharSequence?, newCursorPosition: Int, composing: Boolean) {
+        val length = inserted?.length ?: 0
+        tookAway = if (composing) length < composedLength else length == 0
+        composedLength = if (composing) length else 0
         deletedFrom = null
         deleteChecked = false
         val old = text
@@ -697,6 +715,7 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
 
     /** setComposingRegion([start], [end]): that text, as it is, is composing; clamped to the text as the editor does. */
     fun regionSet(start: Int, end: Int) {
+        composedLength = kotlin.math.abs(end - start)
         val now = text
         if (now == null) {
             sentUnknown()
@@ -730,6 +749,7 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
 
     /** finishComposingText(): the text stays, none of it composing; not taken as done by an editor that kept it before ([composingKept]). */
     fun finishedComposing() {
+        composedLength = 0
         val ended = (text != null || cursorKnown) && composingKnown && composingStart >= 0
         noComposing()
         composingKnown = !composingKept
@@ -740,6 +760,7 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
 
     /** deleteSurroundingText([before], [after]): text before and after the selection goes; the composing text stays whole. */
     fun deleted(before: Int, after: Int) {
+        tookAway = true
         val old = text ?: return if (cursorKnown && composingKnown && composingStart < 0 && before >= 0 && after >= 0) {
             // At the cursor read (#858): the text before it is that long, so the cursor goes back as much as is taken.
             selStart -= minOf(before, selStart)
@@ -756,6 +777,7 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
 
     /** deleteSurroundingTextInCodePoints([before], [after]): as [deleted], counted in code points. */
     fun deletedCodePoints(before: Int, after: Int) {
+        tookAway = true
         val old = text ?: return lost(0)
         if (before < 0 || after < 0 || !composingKnown) return lost(0)
         val (a, b) = keptRange()
@@ -904,6 +926,7 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
      * is not known, and a read that shows any change restarts the history (#381).
      */
     fun deleteKey() {
+        tookAway = true
         val checked = deleteChecked
         deleteChecked = false
         cursorKnown = false
@@ -970,6 +993,8 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
      * selection may have been moved meanwhile ([placementSure]), what it cut is not known.
      */
     fun contextMenuAction(id: Int, pasted: String? = null) {
+        if (id == android.R.id.cut) tookAway = true
+        if (id == android.R.id.paste || id == android.R.id.pasteAsPlainText) tookAway = pasted?.isEmpty() == true
         val now = text ?: return when (id) {
             android.R.id.copy -> Unit
             android.R.id.selectAll, android.R.id.cut -> lost(0)
@@ -1001,12 +1026,27 @@ class ExpectedField(private val clock: () -> Long = { System.nanoTime() / 1_000_
 
     /**
      * A key event that moves the cursor or the selection, or takes text away, and never puts any in
-     * (an arrow, Home, End, a modifier, Delete): what it did is not known, but the text grew none.
+     * (an arrow, Home, End, a modifier, Delete): what it did is not known, but the text grew none. [deletes]: it is a Delete.
      */
-    fun moveOrDeleteKey() = lost(0)
+    fun moveOrDeleteKey(deletes: Boolean) {
+        if (deletes) tookAway = true
+        lost(0)
+    }
+
+    /**
+     * Enter or the editor's action (Send): a field empty after it was emptied by the app. Not by Enter over selected text,
+     * which goes as by any key.
+     */
+    fun handedOver() {
+        tookAway = selStart != selEnd && text != null
+        lost(null)
+    }
 
     /** An edit whose result is not known here, which may have put in any text. Composing text the editor had stays unknown; none stays none. */
-    fun unknown() = lost(null)
+    fun unknown() {
+        tookAway = true // or not: it cannot be told
+        lost(null)
+    }
 
     /**
      * An edit whose result is not known here, which put in at most [grows] characters (null: any number):

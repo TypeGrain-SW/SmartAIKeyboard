@@ -32,6 +32,9 @@ import com.github.dm17ryk.smartaikeyboard.engine.Phrases
 import com.github.dm17ryk.smartaikeyboard.engine.RulePack
 import com.github.dm17ryk.smartaikeyboard.engine.ScriptNormalizer
 import com.github.dm17ryk.smartaikeyboard.engine.Touch
+import com.github.dm17ryk.smartaikeyboard.engine.TouchPlace
+import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
+import kotlin.math.abs
 import com.github.dm17ryk.smartaikeyboard.engine.WrongLetters
 import com.github.dm17ryk.smartaikeyboard.engine.correctBehind
 import com.github.dm17ryk.smartaikeyboard.ui.AppIconColors
@@ -46,6 +49,7 @@ import com.github.dm17ryk.smartaikeyboard.ui.EmojiPanelView
 import com.github.dm17ryk.smartaikeyboard.ui.HoldPopup
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardSize
 import com.github.dm17ryk.smartaikeyboard.ui.KeyboardWindow
+import com.github.dm17ryk.smartaikeyboard.ui.NavBarRoom
 import com.github.dm17ryk.smartaikeyboard.ui.ToolbarView
 import com.github.dm17ryk.smartaikeyboard.ui.ToolsPanelView
 import com.github.dm17ryk.smartaikeyboard.emoji.Emoji
@@ -609,6 +613,9 @@ class LlmKeyboardService : InputMethodService() {
         currentCorrector()?.lowerFollowsShortForm(word, ownCapital) == true
     /** Where a key's time goes, step by step, in debug mode (#292); see [timedKey]. */
     private val keyTiming = KeyTiming()
+
+    /** The counts of My typing (#1179). */
+    private val typingCounts by lazy { TypingCounts.of(this) }
     /**
      * How long a key, a pick or a report waits for the editor (#782), in every mode: past it, reads give
      * null and the readers that would write by them go the safe way ([ReadLimit.refusing]).
@@ -680,6 +687,7 @@ class LlmKeyboardService : InputMethodService() {
         correctors.onLoadedAhead = { lang, loaded -> learner.onLoaded(lang, loaded) }
         session = AutocorrectSession(EditorTarget()) { currentCorrector() }
         session.clock = SystemClock::uptimeMillis
+        session.typedAgainClock = SystemClock::elapsedRealtime
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
         // The language of each word, for the words before it and those typed on the wrong page (#978).
@@ -712,6 +720,9 @@ class LlmKeyboardService : InputMethodService() {
         learner.onModelChanged = { correctors.savePersonal(it) }
         learner.capitals = { lang -> correctors.capitalsOf(lang) }
         learner.onCapitalsChanged = { correctors.saveCapitals() }
+        session.countsIn = { if (countsHere()) touchPlace?.let(typingCounts::mark) else null }
+        learner.countsIn = { session.typedAt }
+        learner.onWordStayed = typingCounts::word
         learner.usedElsewhere = { lang, word -> correctors.noteUsed(lang, word) }
         // A word left before its dictionary is loaded waits for it (#1003).
         learner.language = { session.typedInLanguage ?: currentLangCode() }
@@ -720,7 +731,8 @@ class LlmKeyboardService : InputMethodService() {
         // A word the log hides as a part of an address, also where the session could not read the text before it (an editor that
         // gives no text): the learner's events about it, made when the field ends, are flagged too (#742).
         session.onCommitted = { learner.onCommitted(if (it.address || !addressNow()) it else it.copy(address = true)) }
-        session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after) }
+        session.onUndone = { restored, learned, after -> learner.onUndone(restored, learned, after, session.undoneInName) }
+        session.onWordAdded = learner::wordAdded
         session.rejectedHere = learner::rejectedHere
         session.onTakenBack = learner::takenBack
         session.wasDictated = learner::wasDictated
@@ -823,6 +835,7 @@ class LlmKeyboardService : InputMethodService() {
             mainHandler.removeCallbacks(keysCheck)
             barNotices.destroy()
             // The field's last learning is in (super.onDestroy): saved now, on the personal data's thread.
+            typingCounts.save()
             if (::correctors.isInitialized) correctors.saveNow()
             suggestionGeneration.incrementAndGet() // suggestions still on their way are not shown
             suggestionWorker.shutdownNow() // only suggestions and lists read ahead: nothing to keep
@@ -983,6 +996,7 @@ class LlmKeyboardService : InputMethodService() {
         learner.finish(fieldText, stays = true)
         // What was learned is saved now, on the personal data's thread (#736): the app may be killed hidden.
         if (::correctors.isInitialized) correctors.saveNow()
+        typingCounts.save()
         RelayLogs.onKeyboardHidden(this)
         // The dev self-update (#338) and the release updater (#335); nothing in the Play build (#180).
         Distribution.onKeyboardHidden(this)
@@ -1756,7 +1770,7 @@ class LlmKeyboardService : InputMethodService() {
         cursorWord = null
         editedSinceReport = false
         pickedCursor = -1
-        session.reset()
+        if (restarting) session.restarted() else session.reset()
         startLearnerField(attribute, restarting)
         lateCheckDue = false // the words it was for belong to the field before
         slideStart = null
@@ -1794,6 +1808,7 @@ class LlmKeyboardService : InputMethodService() {
         val key = FieldKey.of(info)
         val sameField = restarting && key != null && key == fieldKey
         fieldKey = key
+        session.fieldOf(info?.packageName)
         if (sameField) return
         DebugLog.fieldStarted() // an address half typed in the last field does not go on here; a restart of the same field keeps it (#662)
         learner.finish(fieldText)
@@ -1901,6 +1916,8 @@ class LlmKeyboardService : InputMethodService() {
         // incognito is never learned after the switch is turned off (a second call finds no word).
         session.reset()
         applyLearning(currentInputEditorInfo)
+        // The field goes on and learns again: what was undone while it did not holds no longer (#1230).
+        if (!typingPrefs.incognito) learner.forgetRejected()
         voicePrivacyChanged()
         voiceIfUsed?.let { showVoice(it.state) }
         if (typingPrefs.incognito) artPanel?.stopRemembering()
@@ -1969,6 +1986,7 @@ class LlmKeyboardService : InputMethodService() {
         val state = if (historyAllowed) fieldState(ic, before, after) else null
         // Cut while reading: what was read may be only part of the field, which is no field at all.
         if (readLimit.refusing) return false
+        val sent = !expected.mayHaveEmptied // asked before the history starts it again with what was read
         if (historyAllowed) noteHistory(state)
         // Between keys, once for a field: whether a key can read the selection with the text around it in one (#345).
         if (historyAllowed) (ic as? EditTrackingConnection)?.learnSurrounding()
@@ -1981,7 +1999,7 @@ class LlmKeyboardService : InputMethodService() {
             // A pick in pasted text can confirm a fix without a journal entry (#501).
             // End the message even then, but only log sent text for journaled words.
             if (learner.pending > 0) logFieldText("sent")
-            learner.finish(fieldText?.takeIf { it.isNotBlank() })
+            learner.finish(fieldText?.takeIf { it.isNotBlank() }, counts = sent)
         }
         fieldWindow = window
         return true
@@ -1994,6 +2012,7 @@ class LlmKeyboardService : InputMethodService() {
         session.reset() // the word being typed stays as typed and joins the journal
         takeFieldSnapshot()
         learner.finish(fieldText)
+        typingCounts.save() // the words of a message end with it, maybe after the keyboard was hidden
         learner.newField()
         session.fieldStarted()
         fieldWindow = null
@@ -2526,6 +2545,10 @@ class LlmKeyboardService : InputMethodService() {
         }
         // Read only with the cursor at the very start and a word to forget (#1006): a late report may tell that place too.
         if (newSelStart == 0 && newSelEnd == 0 && session.hasLeftWord && (emptied || fieldEmpty())) session.forgetLeftWord()
+        // Not where the user deleted it all: what they type again is meant (#1191).
+        if (newSelStart == 0 && newSelEnd == 0 && session.remembersPrefixes && (emptied || movedByOthers && fieldEmpty())) session.forgetPrefixes()
+        // The app emptied the field (its Send): a correction being deleted there is not typed again in the next message (#1230).
+        if (newSelStart == 0 && newSelEnd == 0 && session.carriesOver && (emptied || movedByOthers && fieldEmpty())) session.fieldEmptied()
         if (stepEnds) readOwed = true
         // A late report of the keyboard's own (#763): the reports of its newer edits are still to come.
         if (report == ExpectedField.Report.LATE) return
@@ -2875,7 +2898,7 @@ class LlmKeyboardService : InputMethodService() {
         ViewCompat.setOnApplyWindowInsetsListener(container) { v, insets ->
             val nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
             // The case closes above the bar too (#323).
-            dyn.applyBottomInset(v, nav.bottom)
+            dyn.applyBottomInset(v, NavBarRoom.under(v, nav.bottom))
             insets // не CONSUMED — прокидываем дальше
         }
         window?.window?.let { NavBarIcons.follow(it, container, { dyn.style.theme.deck }, { dyn.bottomInsetPx }) }
@@ -3096,12 +3119,41 @@ class LlmKeyboardService : InputMethodService() {
             val fields = keyLogFields(ev, mode.name, row, hidesKey(ev), dyn.largeKeysShown, dyn.stretchedRowsShown)
             DebugLog.event("key", *fields.toTypedArray())
         }
+        countKey(ev)
         // What the key tells of the token is noted once the key is handled (#742): the word a Space or Enter ends is logged while
         // the key is handled, still as part of the token, so in an editor that gives no text the last word of an address is hidden.
         try {
             typeKey(ic, ev)
         } finally {
             noteKeyToken(ev)
+        }
+    }
+
+    /** Where the letter keys are now, for the counts of My typing (#1179); null before the first page. */
+    private var touchPlace: TouchPlace? = null
+
+    /**
+     * Whether this field counts for My typing (#1179): only where the keyboard learns and logs, so never in a password, e-mail, web
+     * address or private field, in incognito, with learning off, in dictated text, or in an address typed in any other field.
+     */
+    private fun countsHere(): Boolean =
+        session.learningEnabled && !fieldHadIncognito && !fieldDictated && !tokenInAddress && !session.wordInEmail
+
+    /** Counts the key for My typing (#1179): in memory, a few lookups; the files are written when the keyboard hides. */
+    private fun countKey(ev: DynamicKeyboardView.KeyEvent) {
+        if (ev.special == SpecialKey.SHIFT) return
+        val place = touchPlace
+        if (place == null || mode != Mode.ALPHA || !countsHere()) return typingCounts.pause()
+        when (ev.special) {
+            null -> {
+                val letter = ev.text?.let { Casing.of(place.lang).lower(it) }?.singleOrNull()?.takeIf(Char::isLetter)
+                val touch = ev.touch
+                if (letter == null || touch == null) typingCounts.pause()
+                else typingCounts.press(place, letter, touch, ev.upAt ?: SystemClock.uptimeMillis())
+            }
+            SpecialKey.SPACE -> typingCounts.space(place)
+            SpecialKey.DELETE -> typingCounts.delete(SystemClock.uptimeMillis())
+            else -> typingCounts.pause()
         }
     }
 
@@ -3742,6 +3794,27 @@ class LlmKeyboardService : InputMethodService() {
         correctors.request(code, keys)
         // Where letter keys sit as drawn, large keys included, for the word-free fields of the debug log (#336).
         logLayout = runCatching { WordFree.Layout(keys.letterRows, keys.geometry()) }.getOrNull()
+        touchPlace = touchPlaceOf(code, shown, keys.standardKeysAcross)
+    }
+
+    /** The place the presses on [shown], the letter page of [code], count in (#1179): the one there is while nothing of it changed. */
+    private fun touchPlaceOf(code: String, shown: KeyboardSpec, across: Int?): TouchPlace {
+        val area = KeyboardWindow.area(this)
+        val place = TouchPlace(
+            lang = code,
+            layout = languages.firstOrNull { it.id == code }?.layout.orEmpty(),
+            rows = shown.letterRows.map { row -> row.keys.mapNotNull { it.label.singleOrNull()?.lowercaseChar() }.joinToString("") }.filter { it.isNotEmpty() },
+            cased = shown.cased,
+            tablet = area.tablet,
+            sideways = area.widthPx > area.heightPx,
+            keys = when {
+                shown.largeKeys -> TouchPlace.Keys.LARGE
+                abs(dyn.rowStretch(shown) - 1.0) > 0.01 -> TouchPlace.Keys.STRETCHED
+                else -> TouchPlace.Keys.STANDARD
+            },
+            standardAcross = across,
+        )
+        return touchPlace?.takeIf { it == place } ?: place
     }
 
     /** Where the letter keys of [shown] are, a page drawn from its layout file's [standard] page. */
@@ -4306,6 +4379,8 @@ class LlmKeyboardService : InputMethodService() {
         // A short form picked where the word has its period already: no second one ("кв. 7", #795).
         val written = if (now.periodAfter && item.text.endsWith('.')) item.text.dropLast(1) else item.text
         val cursorAfter = if (knowSelection(ic)) selStart - found.before + written.length else -1
+        // What stands behind the word may make it a piece of a name ("zorbx-7"), which teaches no word and no fix (#1229).
+        val behind = ic.getTextAfterCursor(CursorWord.READ_AFTER, 0)?.toString().orEmpty().drop(now.after)
         ic.beginBatchEdit()
         try {
             ic.deleteSurroundingText(found.before, found.after)
@@ -4319,11 +4394,12 @@ class LlmKeyboardService : InputMethodService() {
         // takes the replaced word's place in the journal, which follows the text's order; what it teaches
         // is the part the corrector checks ("cna" -> "can" for "can't"), as typing learns it. A contraction
         // typed in this message is journaled as that part alone, so its entry is found by it.
+        val inName = CodeToken.holds(now.textBefore + written + behind, now.textBefore.length until now.textBefore.length + written.length)
         learner.onReplaced(
             CommittedWord(found.word, item.text, corrected = false, touches = null, picked = true, id = id,
-                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START),
+                autoPick = item.highlighted, startOfSentence = found.context == com.github.dm17ryk.smartaikeyboard.engine.BigramModel.START, inName = inName),
             now.textBefore, now.fieldStart,
-            fix = found.learnedPick(item.text), head = found.headPick(item.text, id),
+            fix = found.learnedPick(item.text), head = found.headPick(item.text, id)?.copy(inName = inName),
         )
         showSuggestions(session.currentWord)
     }

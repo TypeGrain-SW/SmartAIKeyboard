@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- My typing (#1179). -->
+    <string name="my_typing_title">Моя печать</string>
+    <string name="my_typing_desc">Как часто вы попадаете по клавишам и где промахиваетесь</string>
+    <string name="my_typing_intro">Посчитано на этом устройстве по вашему набору. Эти числа остаются на этом устройстве. В полях паролей, почты, веб-адресов, в закрытых полях и в режиме инкогнито ничего не считается.</string>
+    <string name="my_typing_learning_off">«Учиться на моём наборе» в разделе «Словарь и обучение» выключено, поэтому ничего нового не считается.</string>
+    <string name="my_typing_empty">Пока слишком мало нажатий. Числа появятся примерно после 200 нажатий, а клавиша — примерно после 40.</string>
+    <string name="my_typing_failed">Не удалось прочитать числа.</string>
+    <string name="my_typing_words_section">Исправленные слова</string>
+    <string name="my_typing_words">Слов исправлено клавиатурой и оставлено вами: %1$s из %2$s.</string>
+    <string name="my_typing_hits_section">Точные нажатия</string>
+    <string name="my_typing_hits">В нужную клавишу попало %1$s нажатий.</string>
+    <string name="my_typing_hits_note">Посчитано по исправлениям. Промах, который никто не исправил, не виден.</string>
+    <string name="my_typing_keys_section">Где промахов больше всего</string>
+    <string name="my_typing_keys_none">Частых промахов нет.</string>
+    <string name="my_typing_key">%1$s: мимо %2$s из %3$s, чаще всего на %4$s (%5$s)</string>
+    <string name="my_typing_left">левее</string>
+    <string name="my_typing_right">правее</string>
+    <string name="my_typing_up">ряд выше</string>
+    <string name="my_typing_down">ряд ниже</string>
+    <string name="my_typing_map_note">Чем ярче цвет, тем чаще промах. Стрелка показывает, куда попал палец. Бледная буква: нажатий пока мало.</string>
+    <string name="my_typing_map_desc">Ваша клавиатура с клавишами, по которым вы промахиваетесь чаще всего. %1$s</string>
+    <string name="my_typing_speed_section">Скорость набора</string>
+    <string name="my_typing_speed">От %1$s до %2$s букв в минуту</string>
+    <string name="my_typing_speed_over">Больше %1$s букв в минуту</string>
+    <string name="my_typing_speed_note">Обычное время от одной буквы до следующей. Паузы не учитываются.</string>
+    <string name="my_typing_since">Считается с %1$s. Чем больше вы печатаете, тем меньше значат старые нажатия.</string>
+    <string name="my_typing_delete">Удалить эти числа</string>
+    <string name="my_typing_delete_note">Изученные слова останутся. «Забыть всё изученное» удаляет и эти числа.</string>
+    <string name="my_typing_delete_title">Удалить эти числа?</string>
+    <string name="my_typing_delete_message">Подсчёты по всем языкам будут удалены с этого устройства. Это нельзя отменить.</string>
+    <string name="my_typing_delete_yes">Удалить</string>
+    <string name="my_typing_delete_failed">Удалить удалось не всё. Попробуйте ещё раз.</string>
+    <string name="search_words_my_typing">статистика, скорость, точность, промахи, опечатки, числа</string>
+</resources>

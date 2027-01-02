@@ -58,6 +58,10 @@ class LensController(
     /** What says the focus aloud, or null with speech off. */
     private val voice: () -> LensVoice?,
     private val size: LensSize = LensSize(),
+    /** The labels the keys lay out but do not draw (blank keys, #50): the lens shows them all the same. */
+    private val unseen: () -> List<View> = { emptyList() },
+    /** Runs the taking of the keys' picture, the keys dressed for those labels while it lasts. */
+    private val picturing: (take: () -> Unit) -> Unit = { it() },
 ) {
     /** The lens while a finger is down. */
     private class Open(
@@ -378,8 +382,27 @@ class LensController(
             picture = it
         }
         bitmap.eraseColor(0)
-        host.draw(Canvas(bitmap))
+        val canvas = Canvas(bitmap)
+        // Into the picture only (#1178): the views stay as they are, so nothing shows on the keyboard and a screen
+        // reader hears of no change.
+        picturing {
+            host.draw(canvas)
+            unseen().forEach { view ->
+                canvas.save()
+                canvas.moveTo(view, host)
+                view.draw(canvas)
+                canvas.restore()
+            }
+        }
         return bitmap
+    }
+
+    /** Moves this canvas of [host] to where [view], one of its descendants, draws itself, as its parents would. */
+    private fun Canvas.moveTo(view: View, host: View) {
+        val parent = view.parent as? View ?: return
+        if (parent !== host) moveTo(parent, host)
+        translate((view.left - parent.scrollX).toFloat(), (view.top - parent.scrollY).toFloat())
+        concat(view.matrix)
     }
 
     /** The screen point ([rawX], [rawY]) in the keys' container's px; null without the container. */

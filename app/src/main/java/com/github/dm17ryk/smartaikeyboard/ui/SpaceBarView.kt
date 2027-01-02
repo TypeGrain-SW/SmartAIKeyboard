@@ -15,6 +15,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
+import com.github.dm17ryk.smartaikeyboard.R
 import kotlin.math.roundToInt
 
 /**
@@ -169,6 +170,8 @@ class SpaceBarView @JvmOverloads constructor(
     /** Установить полное имя языка в центр */
     fun setLanguageName(name: String) {
         center.text = name
+        // One name for the whole bar, not its arrows and the language one by one (#1211).
+        contentDescription = context.getString(R.string.key_name_space_language, name)
         reportNameWidth()
     }
 

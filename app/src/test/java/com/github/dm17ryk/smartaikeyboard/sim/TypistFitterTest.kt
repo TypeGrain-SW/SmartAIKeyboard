@@ -892,13 +892,15 @@ class TypistFitterTest {
         assertEquals(emptyList<String>(), PublicFit.problems(Json.parse(Json.write(clean.toJson()))))
         assertEquals(mapOf("words" to 100), clean.source)
         val p = clean.spacePlaces!!
-        assertEquals(mapOf("left1:bottom" to 7, "middle:bottom" to 13, "right1:bottom" to 10), p.letterForSpace)
+        assertEquals(mapOf("left1:bottom" to 5, "middle:bottom" to 15, "right1:bottom" to 10), p.letterForSpace)
         assertEquals(emptyMap<String, Int>(), p.spaceForLetter)
-        assertEquals(m.spacePlaces!!.missedAfter, p.missedAfter)
-        assertEquals(listOf(14), p.extraAfter.values.map { it.count }.distinct())
+        assertEquals(mapOf("top" to 20, "middle" to 30), p.missedAfter.mapValues { it.value.count })
+        assertEquals(mapOf("top" to true, "middle" to false, "bottom" to true), p.extraAfter.mapValues { it.value.few })
+        assertEquals(5, p.extraAfter.getValue("middle").count)
         assertEquals(listOf(0 to 120, 120 to null), clean.lost.map { it.fromMs to it.toMs })
-        assertEquals(27, clean.lost[0].lost)
-        assertEquals((0.1 + 31 * 0.2) / 32, clean.lost[0].p, 1e-9)
+        assertEquals(listOf(25, 10), clean.lost.map { it.lost })
+        val level = clean.lost.sumOf { it.p * (it.presses + it.lost) } / clean.lost.sumOf { it.presses + it.lost }
+        assertEquals(clean.slips.getValue(SlipKind.OMISSION).rate, level, 1e-6)
     }
 
     @Test
@@ -951,5 +953,13 @@ class TypistFitterTest {
         assertEquals(null, back["n"])
         assertEquals(true, back["b"])
         assertEquals(emptyMap<String, Any>(), back["m"])
+    }
+
+    @Test
+    fun `only the logs begun under a consent that names the model are used`() {
+        fun log(mark: Any?) = listOf(listOfNotNull("e" to "log_start", mark?.let { "forModel" to it }).toMap(), mapOf("e" to "key"))
+        val used = log(true)
+        // No mark: an app before it (#1179). False: recorded while the consent was still to be asked.
+        assertEquals(listOf(used), TypistFitter.agreed(listOf(log(null), used, log(false), emptyList())))
     }
 }

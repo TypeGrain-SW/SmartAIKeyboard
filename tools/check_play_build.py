@@ -18,6 +18,9 @@ in app/src/main/java/.../sound/SoundProfile.kt ("Rude jokes", sound_packs/humor)
 app/src/full/assets/sound_packs, which the Play build does not compile in. The packs are read from the
 sources, so a new adult pack is checked without changing this script. With --expect-full they must be there.
 
+A bundle also fails when Google Play would split it by language (#1249): a phone would then get only the texts of
+the languages it is set to, and the lens speaks the names of the keys in the keyboard's language.
+
 It also fails when the Play APK requests the advertising ID permission (AD_ID), which a Google library
 can add through manifest merging: the Play Console's "Advertising ID" answer is No
 (docs/play-listing/console-checklist.md). If one does, remove it in app/src/play/AndroidManifest.xml.
@@ -33,7 +36,7 @@ could not be reported inside the app, which Google Play's AI-Generated Content p
 The release workflow runs it on everything it publishes. The address itself is never printed.
 
 Usage (needs Python 3 and aapt2 from the Android SDK's build-tools: $AAPT2, $ANDROID_HOME or
-local.properties' sdk.dir; a bundle gets only the sound pack check, which needs no aapt2):
+local.properties' sdk.dir; a bundle gets only the sound pack and the language check, which need no aapt2):
   python tools/check_play_build.py app/build/outputs/apk/play/app-play-unsigned.apk
   python tools/check_play_build.py app/build/outputs/bundle/play/app-play.aab
   python tools/check_play_build.py --expect-full app/build/outputs/apk/debug/app-debug.apk
@@ -77,6 +80,11 @@ PLAY_PERMISSIONS = {
 OWN_PERMISSION = 'com.typegrain.keyboard.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 # Play Console's "Advertising ID" answer is No: the Play build must not request it.
 AD_ID_PERMISSION = 'com.google.android.gms.permission.AD_ID'
+# BundleConfig.pb in a bundle (bundletool's config.proto): optimizations > splits_config > split_dimension (one for
+# each kind of split that is set), and there the kind and "negate", which switches it off. Without an entry it is on.
+OPTIMIZATIONS, SPLITS_CONFIG, SPLIT_DIMENSION = 2, 1, 1
+SPLIT_KIND, SPLIT_NEGATE = 1, 2
+SPLIT_BY_LANGUAGE = 3
 # The facade both builds have, each its own (src/full and src/play).
 SHARED = {'Distribution.kt'}
 # What only the debug build has (#998): the choice of own speech recognition. src/notDebug has the empty stand-in.
@@ -142,6 +150,45 @@ def packs_in(archive):
     """The sound pack ids that have a file in the APK or bundle."""
     with zipfile.ZipFile(archive) as z:
         return {m.group(1) for m in (PACK_FILE.match(n) for n in z.namelist()) if m}
+
+
+def fields(message):
+    """The fields of a protocol buffer message as (number, value): bytes for a nested message, else a number."""
+    at = 0
+
+    def varint():
+        nonlocal at
+        value = shift = 0
+        while True:
+            byte = message[at]
+            at += 1
+            value |= (byte & 0x7f) << shift
+            shift += 7
+            if byte < 0x80:
+                return value
+
+    while at < len(message):
+        key = varint()
+        number, wire = key >> 3, key & 7
+        if wire == 0:
+            yield number, varint()
+            continue
+        size = varint() if wire == 2 else {1: 8, 5: 4}[wire]
+        value = message[at:at + size]
+        at += size
+        yield number, value if wire == 2 else int.from_bytes(value, 'little')
+
+
+def splits_languages(bundle):
+    """Whether Google Play sends a phone only the texts of its own languages from [bundle]."""
+    with zipfile.ZipFile(bundle) as z:
+        if 'BundleConfig.pb' not in z.namelist():
+            sys.exit(f'{bundle}: no BundleConfig.pb')
+        messages = [z.read('BundleConfig.pb')]
+    for wanted in (OPTIMIZATIONS, SPLITS_CONFIG, SPLIT_DIMENSION):
+        messages = [value for message in messages for number, value in fields(message) if number == wanted]
+    dimensions = [dict(fields(message)) for message in messages]
+    return not any(d.get(SPLIT_KIND) == SPLIT_BY_LANGUAGE and d.get(SPLIT_NEGATE) for d in dimensions)
 
 
 def sdk_dir():
@@ -244,14 +291,17 @@ def main():
     adult = adult_packs()
     present = adult & packs_in(args.apk)
     if args.apk.endswith('.aab'):
-        # A bundle: aapt2 cannot read it; the 18+ pack check is the part that applies.
+        # A bundle: aapt2 cannot read it; the 18+ pack check and the one of the texts are the parts that apply.
         if args.expect_full:
             sys.exit('--expect-full needs an APK')
         print(f'{args.apk}: {len(adult)} 18+ sound pack(s) checked: {", ".join(sorted(adult))}')
-        if present:
+        problems = [f'18+ sound pack in the bundle: sound_packs/{p}' for p in sorted(present)]
+        if splits_languages(args.apk):
+            problems.append('split by language: a phone would lack the texts of other languages (bundle { language } in app/build.gradle.kts)')
+        if problems:
             print('NOT a Play build:')
-            for p in sorted(present):
-                print(f'  18+ sound pack in the bundle: sound_packs/{p}')
+            for p in problems:
+                print(f'  {p}')
             sys.exit(1)
         print('OK: a Play bundle')
         return

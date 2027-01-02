@@ -69,6 +69,7 @@ internal fun wizardPage(host: SettingsHost): PageContent {
     }
     val footer = ctx.footer(part.buttons)
     if (page == WizardPage.HELP) content.afterTextIfLong(footer)
+    part.field?.let { FooterAside(content, footer, it) }
     return PageContent(
         FrameLayout(ctx).apply { addView(content, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL)) },
         onStart = part.onStart,
@@ -100,6 +101,8 @@ private class WizardPart(
     val buttons: List<View>,
     val onStart: () -> Unit = {},
     val onStyle: (KeyboardStyle) -> Unit = {},
+    /** The field typed in on this page: it stays in sight above the keyboard ([FooterAside]). */
+    val field: EditText? = null,
 )
 
 private fun SettingsHost.goTo(page: WizardPage) {
@@ -124,6 +127,7 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
     val choose = ctx.wideButton(ctx.getString(R.string.wizard_keyboard_choose)) {
         FirstRunHelp.showPicker(ctx)
     }
+    val (hint, renderHint) = ctx.keyboardHint()
     val enabled = ctx.doneLine(R.string.wizard_keyboard_turned_on)
     val chosen = ctx.doneLine(R.string.wizard_keyboard_chosen)
     // Until the keyboard is on, turning it on is the main thing here; Next is as easy to tap all the same.
@@ -134,6 +138,7 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
         val on = FirstRunHelp.keyboardEnabled(ctx)
         val ready = FirstRunHelp.keyboardReady(ctx)
         enable.visibility = if (on) View.GONE else View.VISIBLE
+        renderHint()
         enabled.visibility = if (on) View.VISIBLE else View.GONE
         choose.visibility = if (ready) View.GONE else View.VISIBLE
         choose.isEnabled = on
@@ -143,7 +148,7 @@ private fun keyboardPart(host: SettingsHost): WizardPart {
     render()
     val view = ctx.column {
         addTop("⌨️", R.string.wizard_keyboard_title, R.string.wizard_keyboard_text)
-        listOf(enable, enabled, choose, chosen).forEach { addView(it, gapAbove(8)) }
+        listOf(enable, hint, enabled, choose, chosen).forEach { addView(it, gapAbove(8)) }
         addView(ctx.note(R.string.wizard_keyboard_note), gapAbove(16))
     }
     return WizardPart(view, listOf(next), onStart = ::render)
@@ -333,6 +338,7 @@ private fun helpPart(host: SettingsHost): WizardPart {
         } else {
             HelpKind.entries.forEach { addView(ctx.helpCard(it, on = it !in open), gapAbove(8)) }
         }
+        addView(ctx.cardText(R.string.logs_model), gapAbove(8))
         addView(ctx.cardText(R.string.wizard_help_note), gapAbove(8))
         addView(LinearLayout(ctx).apply {
             if (!choosing) addView(ctx.textButton(ctx.getString(R.string.wizard_help_choose)) {
@@ -446,7 +452,7 @@ private fun Activity.showHelpDetails() {
     part(R.string.crash_relay_auto_switch, getString(R.string.crash_relay_consent_text) + "\n\n" + getString(R.string.crash_relay_auto_note))
     part(R.string.logs_stats_switch, getString(R.string.logs_stats_consent_text))
     part(R.string.logs_words_switch, getString(R.string.logs_words_consent_text))
-    part(R.string.logs_section, getString(R.string.logs_access))
+    part(R.string.logs_section, getString(R.string.logs_model) + "\n\n" + getString(R.string.logs_access))
     MaterialAlertDialogBuilder(this)
         .setTitle(R.string.wizard_help_details)
         .setMessage(text)
@@ -482,7 +488,7 @@ private fun readyPart(host: SettingsHost): WizardPart {
         addView(ctx.bodyText(ctx.getString(R.string.wizard_ready_languages, names)), gapAbove(16))
         if (RelayLogs.available) addView(ctx.bodyText(ctx.sentLine()))
     }
-    return WizardPart(view, listOf(ctx.wideButton(ctx.getString(R.string.common_done)) { whenSettled { host.closeWizard() } }), onStart = ::render)
+    return WizardPart(view, listOf(ctx.wideButton(ctx.getString(R.string.common_done)) { whenSettled { host.closeWizard() } }), onStart = ::render, field = field)
 }
 
 /**

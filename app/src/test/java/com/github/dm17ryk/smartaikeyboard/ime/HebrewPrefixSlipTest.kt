@@ -370,6 +370,30 @@ class HebrewPrefixSlipTest {
     }
 
     @Test
+    fun `the prefix goes in before a word corrected into two (#1191)`() {
+        val k = typed("נ", towardsHe, "alot ")
+        assertEquals("זה ה-a lot ", k.toString())
+        assertEquals("זה נ-alot", k.backspace().toString())
+        assertEquals("taken back, it stays", "זה נ-alot ", k.type(" ").toString())
+        assertEquals("זה ה-a lot,", typed("נ", towardsHe, "alot,").toString())
+        assertEquals("זה ה-a lot ", Learning("alot ", loading = true).k.apply { loaded() }.toString())
+        // About equally near: offered with both words.
+        assertEquals("נ-a lot", typed("נ", Touch(0f, 0f), "alot ").session.recheckOffered?.first)
+    }
+
+    @Test
+    fun `a slip left without its word does not reach another line (#1191)`() {
+        val k = typed("נ", towardsHe, "u").backspace()
+        assertEquals("זה נ-", k.toString())
+        assertTrue("a move must be told", k.session.hasPendingEdit)
+        k.editor.text.append("\nשלום נ-")
+        k.session.onCursorMoved()
+        assertEquals("זה נ-\nשלום נ-update ", k.type("update ").toString())
+        // With no move the slip still counts.
+        assertEquals("זה ה-update ", typed("נ", towardsHe, "u").backspace().type("update ").toString())
+    }
+
+    @Test
     fun `of several words typed while the dictionary loads, the toolbar takes back the last with its prefix`() {
         // The Hebrew letter ends the wait of the words before it: the late check never changes them with this one.
         val k = Learning("becuase ", loading = true).k.switchTo("he").type("זה ").type("נ-", towardsHe).switchTo("en").type("becuase ")

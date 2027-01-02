@@ -645,6 +645,17 @@
 кобачковом	кабачковом
 кобачковых	кабачковых
 кобачковыми	кабачковыми
+# "экстраверт" (#788): the morphology dictionary has the misspelling as a word, so it was kept as typed.
+экстроверт	экстраверт
+экстроверта	экстраверта
+экстроверту	экстраверту
+экстровертом	экстравертом
+экстроверте	экстраверте
+экстроверты	экстраверты
+экстровертов	экстравертов
+экстровертам	экстравертам
+экстровертами	экстравертами
+экстровертах	экстравертах
 
 # Words that are no words and have no right form, one per line (#1052): garbled text of the subtitles. They leave
 # the dictionary, so they are never offered, but still teach the letter model like the words above. Most are

@@ -17,6 +17,7 @@ import com.github.dm17ryk.smartaikeyboard.engine.WordLanguage
 import com.github.dm17ryk.smartaikeyboard.engine.WordMarks
 import com.github.dm17ryk.smartaikeyboard.engine.WordSource
 import com.github.dm17ryk.smartaikeyboard.layout.Accents
+import com.github.dm17ryk.smartaikeyboard.store.TypingCounts
 import java.lang.Character.UnicodeScript
 
 /** The editor the keyboard types into (an InputConnection in the app, a fake in tests). */
@@ -140,9 +141,12 @@ class AutocorrectSession(
     /** False in private (incognito) fields: nothing typed there is learned or remembered. */
     var learningEnabled: Boolean = true
         set(value) {
+            typedAgain.isPrivate = !value
+            if (value && !field) typedAgain.dropPrivate() // what was typed privately holds nowhere else (#1230)
             field = value
             // What waits for the dictionary is still checked, but never learned, also when this is on again later (#1003).
             if (!value) waiting.forEach { it.learn = false }
+            if (!value) typedAt = null
         }
 
     /**
@@ -191,6 +195,16 @@ class AutocorrectSession(
      */
     var onCommitted: (CommittedWord) -> Unit = {}
 
+    /** Where a word typed now counts for My typing (#1179); null where nothing is counted. Asked once a word, as it begins. */
+    var countsIn: () -> TypingCounts.Mark? = { null }
+
+    /**
+     * Where the word being typed, or the last one, was begun ([countsIn]); during [onCommitted] that of the word reported. It
+     * goes with the word: another page, field or dictionary that comes before the word is done does not change it. Null for a word picked up again: its letters may be the keyboard's.
+     */
+    var typedAt: TypingCounts.Mark? = null
+        private set
+
     /** The last word number given ([takeWordId]). */
     private var lastWordId = 0
 
@@ -211,6 +225,13 @@ class AutocorrectSession(
      * many journal entries came after the correction's and stay as they are (the stray letter of #774).
      */
     var onUndone: (restored: String, learned: String?, after: Int) -> Unit = { _, _, _ -> }
+
+    /** While [onUndone] runs: what was put back is a piece of a user name by the text before it, which teaches no word (#1229). */
+    var undoneInName = false
+        private set
+
+    /** An undo or a pick added [String] to the words of the [Corrector], which had it not: taken back if it turns out a piece (#1229). */
+    var onWordAdded: (Corrector, String) -> Unit = { _, _ -> }
 
     /**
      * Whether the user rejected the correction of typed to corrected in this field (FinalEditLearner.rejectedHere,
@@ -253,6 +274,8 @@ class AutocorrectSession(
         val committed: String,
         val original: String,
         val learnWord: String?,
+        /** The word a split by the next word took apart (#414): once taken back it is not split again in this field. */
+        val unsplit: String? = null,
         val swap: List<Pair<String, Any?>>? = null,
         val whole: Undo? = null,
         val byBackspace: Boolean = true,
@@ -280,6 +303,7 @@ class AutocorrectSession(
      */
     private data class Restored(
         val text: String, val learnWord: String?, val entriesAfter: Int? = null, val journaled: String = text, val lastJournaled: Boolean = true,
+        val inName: Boolean = false,
     )
     private var restored: Restored? = null
     /**
@@ -314,6 +338,8 @@ class AutocorrectSession(
         val touches: List<Touch?>? = null,
         val id: Int = 0,
         val locked: Boolean = false,
+        /** Its capital, if any, is not one the user's Shift typed (#414). */
+        val keyboardCapital: Boolean = false,
         val said: String? = null,
         /** Of several languages with the same letters, the one that answered for the word (#980). */
         val lang: String? = null,
@@ -354,6 +380,9 @@ class AutocorrectSession(
     private var prefixSlip: PrefixSlip? = null
     /** The prefixes the user took back in this field, each with its word as typed and as put in, in lower case ("נ-update"): put in no more. */
     private val prefixesKept = HashSet<String>()
+
+    /** The words, in lower case, whose split by the next word was taken back in this field (#414). */
+    private val unsplitHere = HashSet<String>()
     /** The prefixes put right in this field, as [prefixesKept] has them, to the text before each: deleted and typed again there, it was meant (#918). */
     private val prefixesMade = HashMap<String, String>()
 
@@ -394,9 +423,15 @@ class AutocorrectSession(
         val end = trailing + mark
         val before = target.textBefore(CONTEXT_CHARS)?.toString()?.takeIf { it.endsWith(end) } ?: return false
         // The whole word, also one with an apostrophe, which was finished in two parts.
-        val token = before.dropLast(end.length).takeLastWhile { !it.isWhitespace() }
+        val body = before.dropLast(end.length)
+        val last = body.takeLastWhile { !it.isWhitespace() }
+        // Corrected into two words ("alot" to "a lot"), it starts where its correction does (#1191).
+        val fixedAt = undo?.takeIf { it.byBackspace && it.swap == null && it.committed.length > end.length && before.endsWith(it.committed) }
+            ?.let { before.length - it.committed.length }
+        val token = if (last.startsWith(slip.typed) || fixedAt == null) last
+        else body.take(fixedAt).takeLastWhile { !it.isWhitespace() } + body.drop(fixedAt)
         val out = token.removePrefix(slip.typed)
-        if (out == token || out.length < 2 || !out.all { isLatin(it) || it == '-' || it in APOSTROPHES } || target.hasSelection()) return false
+        if (out == token || out.length < 2 || !out.all { isLatin(it) || it == '-' || it == ' ' || it in APOSTROPHES } || target.hasSelection()) return false
         // The correction of the word, or of its part before or behind an apostrophe.
         val own = undo?.takeIf { it.byBackspace && it.swap == null && it.committed.length > end.length && (out + end).endsWith(it.committed) }
         val back = if (own != null) (out + end).dropLast(own.committed.length) + own.original else out + mark
@@ -511,16 +546,46 @@ class AutocorrectSession(
     /** A word left or finished may still get its touches back ([forgetLeftWord]). */
     val hasLeftWord: Boolean get() = leftWord != null
 
+    /** What was done to a prefix in this field is still known ([forgetPrefixes]). */
+    val remembersPrefixes: Boolean get() = prefixesKept.isNotEmpty() || prefixesMade.isNotEmpty()
+
+    /** The app emptied the field (its Send): a prefix in the next message is not one the user typed again (#1191). */
+    fun forgetPrefixes() {
+        prefixesKept.clear()
+        prefixesMade.clear()
+    }
+
     /** Another field: a word at the same place there is another word. */
     fun fieldStarted() {
         leftWord = null
         wordStart = null
         undoneBehind.clear()
-        prefixesKept.clear()
-        prefixesMade.clear()
-        fixedHere.clear()
+        unsplitHere.clear()
+        forgetPrefixes()
+        typedAgain.fieldStarted()
     }
 
+    /** A field of [app] starts: what was typed again holds in it only when it is the app it was typed in (#1230). */
+    fun fieldOf(app: String?) = typedAgain.fieldOf(app)
+
+    /** The app restarted the field: [reset], but a correction the user is deleting to type its word again is still known (#1230). */
+    fun restarted() {
+        val read = typedAgain.carriesOver
+        typedAgain.restarted(currentWord, if (read) target.textBefore(ADDRESS_LOOKBACK)?.toString() else null, if (read) target.textAfter(1)?.toString() else null)
+        leaveWord()
+    }
+
+    /** The field holds something beside the cursor. */
+    /** The text before the place of a word [length] long that ends at the cursor ([TypedAgain.PLACE]). */
+    private fun placeBefore(length: Int): String? = target.textBefore(TypedAgain.PLACE + length)?.dropLast(length)?.toString()
+
+    private fun otherText(): Boolean = target.textBefore(1)?.isNotEmpty() == true || target.textAfter(1)?.isNotEmpty() == true
+
+    /** Something typed again may still be carried over, so an emptied field is worth telling of ([fieldEmptied]). */
+    val carriesOver: Boolean get() = typedAgain.carriesOver
+
+    /** The app emptied the field (its Send): what was being typed again went with it (#1230). */
+    fun fieldEmptied() = typedAgain.end()
     /**
      * Whether a sentence starts at the cursor as auto caps asked for sentences sees it
      * ([sentenceStartsAfter]): not after "e.g. " or "Wait... ", whatever the field asks for.
@@ -559,9 +624,9 @@ class AutocorrectSession(
      * A word finished while the corrector loaded ([Previous.late]), or after one that was, not checked yet
      * (#641). [entry]: a word put in after one that waits (a pick, a part of an address) is reported for learning
      * after it, in the text's order. [learn]: false once the field was private, in between too ([learningEnabled]).
-     * [around]: what stood before it, which tells its language ([languageOf], #979).
+     * [around]: what stood before it, which tells its language ([languageOf], #979). [typedAt]: where it was typed (#1179).
      */
-    private class Waiting(val word: Previous, val entry: CommittedWord?, var learn: Boolean, val around: WordBefore) {
+    private class Waiting(val word: Previous, val entry: CommittedWord?, var learn: Boolean, val around: WordBefore, val typedAt: TypingCounts.Mark?) {
         /** The wrong prefix before the word (#1168): put right after the check, if no word was typed after it, so one undo has both. */
         var prefix: WaitingPrefix? = null
     }
@@ -692,19 +757,11 @@ class AutocorrectSession(
     /** The corrections behind an elided part that were undone in this field (#410): these words have no journal entry to tell. */
     private val undoneBehind = HashSet<Pair<String, String>>()
 
-    /** The corrections made in this field, typed to put in, in lower case: for a word typed again in place of its correction ([typedAgain]). */
-    private val fixedHere = HashMap<String, String>()
-    /** The word in the text that the word being typed is made from, letters deleted from its end, all of them too (#918); null for a new word. */
-    private var madeOver: String? = null
-    /** [madeOver] of the word whose last letter Backspace has just taken, for the word typed next in its place. */
-    private var erased: String? = null
+    /** The words typed again in place of their corrections (#918, #1230). */
+    private val typedAgain = TypedAgain({ word.isNotEmpty() }) { typedAgainClock() }
 
-    /**
-     * The user deleted the correction [auto] of [typed] and typed the same word again: it was meant, so it stays (#918).
-     * An undo tells the same ([rejectedHere]), but it is gone once something is typed after the correction.
-     */
-    private fun typedAgain(typed: String, auto: String): Boolean =
-        madeOver?.lowercase() == auto.lowercase() && fixedHere[typed.lowercase()] == auto.lowercase()
+    /** What the minutes of a word typed again are counted by (#1230): the keyboard's clock goes on in deep sleep. */
+    var typedAgainClock: () -> Long = { clock() }
     /** The word being typed is all there is, by the text around it: no part of an address, an identifier or a longer word (#908). */
     val wordStandsAlone: Boolean get() = !inAddress && !inIdentifier && !attached && !beforeLetters && !begunUnread
     /**
@@ -763,7 +820,7 @@ class AutocorrectSession(
      */
     val hasPendingEdit: Boolean get() =
         undo != null || previousWords.isNotEmpty() || waiting.isNotEmpty() || spaceDue || head != null || restored != null || colonTook > 0 ||
-            recheckOffer != null
+            recheckOffer != null || prefixSlip != null
 
     /**
      * The fix offered for the word before the last one (#495): that word as the text has it, and the
@@ -859,6 +916,7 @@ class AutocorrectSession(
 
     /** The cursor moved away from where the keyboard left it: forget the undo and the previous words. */
     fun onCursorMoved() {
+        typedAgain.end()
         cursorMoves++
         keepRestored()
         leaveWaiting()
@@ -873,6 +931,7 @@ class AutocorrectSession(
         previousWords = emptyList()
         wordBeforeDash = null
         recheckOffer = null
+        prefixSlip = null // a word typed elsewhere is not the one behind that prefix (#1191)
         // A word picked up after the move may be another one written the same way (#743 review).
         ownCapitalWord = null
         // Backspace no longer brings the ended word back: a word picked at the cursor is in the keys' language (#964).
@@ -971,6 +1030,7 @@ class AutocorrectSession(
         spaceDue = false
         val fresh = word.isEmpty()
         val picked = if (fresh) pickUpWord() else 0
+        if (fresh) typedAt = if (picked == 0) countsIn() else null
         if (fresh) begunUnread = readsCut()
         if (fresh && picked == 0) {
             this.autoCapital = autoCapital && sentenceStartsAtCursor()
@@ -1065,6 +1125,7 @@ class AutocorrectSession(
      * it in the new language (#245), so nothing changes at the switch. A word that cannot be checked then ends now.
      */
     fun languageSwitched(from: String, to: String, correctorOf: (String) -> Corrector?) {
+        typedAgain.end()
         pageChosen = true
         val lang = typedIn?.lang ?: from
         if (!correctionEnabled || correctorOf(lang) == null) return reset()
@@ -1086,6 +1147,7 @@ class AutocorrectSession(
      * checked as before that key. The paste goes in after it, so Backspace then deletes from the paste.
      */
     fun endedByPaste(mark: String) {
+        typedAgain.end()
         keepRestored()
         finishWord("", next = mark)
         reset()
@@ -1104,7 +1166,7 @@ class AutocorrectSession(
      * (Backspace into a word), so this also sets [inIdentifier] and [inAddress] from the text before it.
      * [checkSelection]: none is picked up when the editor shows text selected ([TextTarget.selectedNow]).
      */
-    private fun pickUpWord(checkSelection: Boolean = false): Int {
+    private fun pickUpWord(checkSelection: Boolean = false, typing: Boolean = true): Int {
         if (typedIn != null) {
             // A new word, in the keys' language: it is not joined with the words before the switch (#964).
             typedIn = null
@@ -1127,8 +1189,8 @@ class AutocorrectSession(
         inAddress = head != null && isAddressHead(head)
         inEmail = head != null && AddressToken.isAddress(head)
         pickedUp = existing
-        madeOver = existing ?: erased
-        erased = null
+        // A Backspace that picks up no word begins none.
+        if (typing || existing != null) typedAgain.begins(existing) { placeBefore(existing?.length ?: 0) }
         if (existing == null) return 0
         // Typed again: it waits anew once finished (#641).
         if (waiting.lastOrNull()?.word?.committed == existing) waiting = waiting.dropLast(1)
@@ -1156,12 +1218,16 @@ class AutocorrectSession(
         val r = restored ?: return
         restored = null
         val entered = r.journaled.isNotEmpty()
-        val teaches = learningEnabled && !(entered && undoneWasDictated(r.journaled, r.entriesAfter ?: 0))
+        val teaches = learningEnabled && !r.inName && !(entered && undoneWasDictated(r.journaled, r.entriesAfter ?: 0))
         val learned = r.learnWord?.takeIf { teaches && learnConfirmed(it, WordSource.UNDO) }
         // Where nothing may be learned, the undo still holds for the user's word while this corrector lasts (#753).
         if (!teaches) r.learnWord?.let { corrector()?.keepWhileHere(it) }
         trace("undo_kept", listOf("restored" to r.text, "learned" to learned))
-        if (entered) onUndone(r.journaled, learned, r.entriesAfter ?: 0)
+        if (entered) {
+            undoneInName = r.inName
+            onUndone(r.journaled, learned, r.entriesAfter ?: 0)
+            undoneInName = false
+        }
     }
 
     /** The corrector of the language of [word], the keys' own while that one is not at hand. */
@@ -1185,7 +1251,21 @@ class AutocorrectSession(
     private fun learnConfirmed(word: String, source: WordSource): Boolean {
         val c = dictionaryOf(word) ?: return false
         val usesBefore = c.personal?.wordCount(c.casing.lower(word)) ?: 0.0
-        return (c.isKnown(word) || LearnRule.confirmed(word, usesBefore)) && c.addUserWord(word, source, inUse = true)
+        val had = c.isOwnWord(word) // in any of its spellings (a geresh)
+        if (!c.isKnown(word) && !LearnRule.confirmed(word, usesBefore) || !c.addUserWord(word, source, inUse = true)) return false
+        if (!had) onWordAdded(c, word)
+        return true
+    }
+
+    /**
+     * Whether [word], right before the cursor with [tail] after it, is glued to what stands before it into a user name
+     * or an address ([CodeToken]). What follows it is not typed yet: the finished text tells of that.
+     */
+    private fun inName(word: String, tail: String = ""): Boolean {
+        val before = target.textBefore(ADDRESS_LOOKBACK + word.length + tail.length)?.toString() ?: return false
+        if (!before.endsWith(word + tail)) return false
+        val start = before.length - word.length - tail.length
+        return CodeToken.holds(before, start until start + word.length)
     }
 
     /**
@@ -1197,7 +1277,7 @@ class AutocorrectSession(
         if (!correctionEnabled || word.isEmpty() || attached) return false
         // Where nothing may be learned, the pick still holds for the user's word while this corrector lasts (#753).
         if (!learningEnabled || madeFromDictated) return false.also { corrector()?.keepWhileHere(currentWord) }
-        return learnConfirmed(currentWord, WordSource.PICKED)
+        return !inName(currentWord) && learnConfirmed(currentWord, WordSource.PICKED)
     }
 
     /**
@@ -1211,6 +1291,7 @@ class AutocorrectSession(
      * (#304); null for a press without one (a hold, a hardware key, the tests).
      */
     fun onSpace(touch: Touch? = null) {
+        typedAgain.end()
         keepRestored()
         spaceDue = false
         periodPicked = false
@@ -1235,6 +1316,7 @@ class AutocorrectSession(
 
     /** Punctuation, digits, symbols: finish the word, then insert [text]. */
     fun onSeparator(text: String) {
+        typedAgain.end()
         keepRestored()
         // The period of a short form just picked ("кв.", #795) is written already: a period typed now is it.
         val pickedPeriod = periodPicked && word.isEmpty() && text == "." && target.textBefore(pickedText.length)?.toString() == pickedText
@@ -1288,6 +1370,7 @@ class AutocorrectSession(
      * with it, as it takes the space.
      */
     fun onEmoji(emoji: String) {
+        typedAgain.end()
         keepRestored()
         spaceDue = false
         periodPicked = false
@@ -1325,6 +1408,7 @@ class AutocorrectSession(
      * and puts nothing into the text.
      */
     fun onEnter(splits: Boolean = true, sendEnter: () -> Unit) {
+        typedAgain.end()
         keepRestored()
         spaceDue = false
         periodPicked = false
@@ -1364,7 +1448,7 @@ class AutocorrectSession(
             // The letters after a period that made the word before it an address are all gone (#774).
             if (word.isEmpty()) {
                 correctionBack()
-                erased = madeOver
+                typedAgain.erasedAll(placeBefore(0)) { otherText() }
             }
             noteWordKind()
             onWordChanged(currentWord)
@@ -1421,6 +1505,7 @@ class AutocorrectSession(
      * stays as typed, and text an undo restored is not learned, since it is being taken away again.
      */
     fun textReplaced() {
+        typedAgain.end()
         restored = null
         reset()
     }
@@ -1452,10 +1537,11 @@ class AutocorrectSession(
                 "len" to u.original.length,
             ))
             prefixesKept += u.prefix
+            u.unsplit?.let { unsplitHere += it.lowercase() }
             (u.own ?: u).takeIf { it.behind }?.let { undoneBehind += it.original.lowercase() to it.committed.trimEnd().lowercase() }
             // Learned only once kept: an edit right away means the typo was not meant. The journal too
             // changes only then: Redo puts the correction back in, and its entry is still there.
-            restored = Restored(u.original, u.learnWord, u.entriesAfter, u.journaled ?: u.original, u.lastJournaled)
+            restored = Restored(u.original, u.learnWord, u.entriesAfter, u.journaled ?: u.original, u.lastJournaled, u.original.substringBefore(' ').let { inName(it, u.original.removePrefix(it) + u.tail) })
             return true
         }
         return false
@@ -1470,13 +1556,14 @@ class AutocorrectSession(
      */
     private fun backspaceIntoWord(selected: Boolean?): Boolean {
         if (selected ?: target.hasSelection()) return false
-        val picked = pickUpWord(checkSelection = selected == false)
+        val picked = pickUpWord(checkSelection = selected == false, typing = false)
         if (picked == 0) return false
+        typedAt = null
         word.setLength(word.length - 1)
         touches.removeAt(touches.lastIndex)
         target.composeBefore(picked, word)
         wordStart = target.cursorKept()?.minus(word.length)
-        if (word.isEmpty()) erased = madeOver
+        if (word.isEmpty()) typedAgain.erasedAll(placeBefore(0)) { otherText() }
         noteWordKind()
         onWordChanged(currentWord)
         return true
@@ -1488,14 +1575,19 @@ class AutocorrectSession(
      * which counts as its first use. [automatic]: it is the word Space would have committed, the keyboard's own choice.
      */
     fun pick(suggestion: String, learned: Boolean = false, id: Int = takeWordId(), automatic: Boolean = false) {
+        typedAgain.end()
         keepRestored()
         keptAtMark = null
         val prefix = prefixSlip
         prefixSlip = null
         val typed = currentWord
         val touched = touches.toList()
+        // The word being typed is right before the cursor: what is glued before it is glued to the pick as well (#1229).
+        val inName = typed.isNotEmpty() && target.textBefore(ADDRESS_LOOKBACK + typed.length)?.toString()?.let { before ->
+            before.endsWith(typed) && CodeToken.holds(before.dropLast(typed.length) + suggestion, before.length - typed.length until before.length - typed.length + suggestion.length)
+        } == true
         // One of the user's own words picked: they asked for it once more (#750).
-        if (typed.isNotEmpty() && !madeFromDictated) askedAgain(suggestion)
+        if (typed.isNotEmpty() && !madeFromDictated && !inName) askedAgain(suggestion)
         // Read before the pick replaces the word: a capital at a sentence start is the sentence's (#679).
         val sentenceStart = correctionEnabled && typed.isNotEmpty() && contextWord() == BigramModel.START
         if (typedIn == null) pageChosen = false
@@ -1513,7 +1605,7 @@ class AutocorrectSession(
         onWordChanged("")
         if (correctionEnabled && typed.isNotEmpty()) {
             val entry = CommittedWord(typed, suggestion, corrected = false, touches = touched, picked = true, replaces = takeReplaces(), pickLearned = learned, id = id, address = inAddress, autoPick = automatic,
-                startOfSentence = sentenceStart, pickedUp = pickedUp)
+                startOfSentence = sentenceStart, pickedUp = pickedUp, inName = inName)
             // The words before it are still to be checked, and are reported before it (#641). An undo of their check
             // leaves the word picked.
             if (waiting.isEmpty()) onCommitted(entry) else addWaiting(Previous(typed, suggestion, asTyped = suggestion), entry)
@@ -1529,6 +1621,7 @@ class AutocorrectSession(
      * not a spelling fix, so nothing is learned from it.
      */
     fun replaceWord(text: String) {
+        typedAgain.end()
         if (typedIn == null) pageChosen = false
         keepRestored()
         keptAtMark = null
@@ -1549,6 +1642,7 @@ class AutocorrectSession(
      * with nothing changed, when the word being typed is not a code.
      */
     fun replaceEmojiCode(emoji: String): Boolean {
+        typedAgain.end()
         val code = emojiCodeAt() ?: return false
         keepRestored()
         keptAtMark = null
@@ -1578,6 +1672,7 @@ class AutocorrectSession(
      * False, with nothing changed, when the text before the cursor is no longer [original] + [trailing].
      */
     fun swap(original: String, replacement: String, trailing: String, event: List<Pair<String, Any?>>): Boolean {
+        typedAgain.end()
         val typed = currentWord
         val replaced = original + trailing
         if (target.textBefore(replaced.length)?.toString() != replaced) return false
@@ -1622,6 +1717,11 @@ class AutocorrectSession(
      * a late report let it pass (#763); its entry teaches nothing ([CommittedWord.dropped]).
      */
     fun reset(dropped: Boolean = false) {
+        leaveWord(dropped)
+        typedAgain.end()
+    }
+
+    private fun leaveWord(dropped: Boolean = false) {
         keepRestored()
         leaveWaiting()
         ownCapitalWord = null
@@ -1642,8 +1742,7 @@ class AutocorrectSession(
         beforeLetters = false
         replacesUndone = false
         pickedUp = null
-        madeOver = null
-        erased = null
+        typedAgain.wordEnded()
         word.setLength(0)
         touches.clear()
         previousWords = emptyList()
@@ -1659,6 +1758,7 @@ class AutocorrectSession(
         inEmail = false
         begunUnread = false
         typedIn = null
+        typedAt = null
         onWordChanged("")
     }
 
@@ -1804,9 +1904,12 @@ class AutocorrectSession(
         val waits = behind == null && (answer?.part?.corrector ?: c)?.elidedParts?.contains(typed.lowercase()) != true
         if (apostrophe != null && waits && suggested != null && suggested.none { it in APOSTROPHES }) head = Head(typed, suggested, apostrophe, asTyped, startOfSentence = context == BigramModel.START)
         val auto = suggested?.takeIf { apostrophe == null }
-        if (auto != null) fixedHere[typed.lowercase()] = auto.lowercase()
+        if (auto != null) typedAgain.corrected(typed, auto)
         // It holds for the rest of the field, as after an undo (#1078).
-        else if (result?.autoCorrection?.let { typedAgain(typed, it) } == true) onTakenBack(typed)
+        else if (result?.autoCorrection?.let { typedAgain.keeps(typed, it) } == true) {
+            onTakenBack(typed)
+            typedAgain.confirmed(typed)
+        }
         val out = fixedFragment ?: auto ?: typed
         val id = takeWordId()
         // A part of an e-mail address carries the log's address flag (#742): the keyboard then knows the field holds one. A link,
@@ -1877,7 +1980,7 @@ class AutocorrectSession(
         // After a split, the word before as typed, and this word as it is (#190); with the rest of the
         // entry before them as it is, so what is put back is what the journal then holds.
         undo = when {
-            split != null -> Undo(split.entry.committed + " " + out + trailing, split.restored + " " + out, learnWord = null)
+            split != null -> Undo(split.entry.committed + " " + out + trailing, split.restored + " " + out, learnWord = split.word, unsplit = split.word)
             recheck != null -> recheckUndo(recheck, out, trailing, if (auto != null) Undo(out + trailing, asTyped, learnWord = typed) else null)
             auto != null && behind != null -> Undo(out + trailing, asTyped, learnWord = null, journaled = "", lastJournaled = false, behind = true)
             auto != null -> Undo(out + trailing, asTyped, learnWord = typed)
@@ -1901,7 +2004,7 @@ class AutocorrectSession(
             else -> previousWords
         }
         val finished = Previous(typed, out, late, asTyped, spaceTouch, identifier, entryStart = split?.entry,
-            result = answered, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open,
+            result = answered, scoredAfter = context, touches = touched, id = id, locked = typedBack || replaces > 0 || open, keyboardCapital = !own,
             said = if (answer != null) reading?.saidIn(answer.part) else around.said, lang = answer?.part?.lang)
         // A word of another language is never joined with the next one, nor read again after it.
         previousWords = if (mergeable && elsewhere == null) (before + finished).takeLast(MAX_MERGED - 1) else emptyList()
@@ -2014,7 +2117,7 @@ class AutocorrectSession(
         // Typed while the dictionary loaded, or in another language: "col·legi" is no typo of an English word (#994).
         if (typed.any { it in WordMarks.letters } && hasUncheckedMark(typed)) return null
         // The user rejected this very correction in this field: Space keeps the word (#410).
-        if (rejectedHere(typed, auto) || typed.lowercase() to auto.lowercase() in undoneBehind || typedAgain(typed, auto)) return null
+        if (rejectedHere(typed, auto) || typed.lowercase() to auto.lowercase() in undoneBehind || typedAgain.keeps(typed, auto)) return null
         if (identifier && splits(result, typed)) return null
         if (!result.capitalized || !identifier) return auto
         return withoutNameCapitals(typed, auto, result.casing).takeIf { it != typed }
@@ -2044,7 +2147,9 @@ class AutocorrectSession(
      * at its start or end ("привет-", [hyphenAtEnd], #796) or one of another language typed on this page ([meantIn], #978).
      */
     fun correctionOnSpace(result: Corrector.Result): String? =
-        if (inAddress || hyphenAtEnd(result.typed) || meantIn(currentWord, touches, around) != null || taughtIn(currentWord) != null) null
+        if (inAddress || hyphenAtEnd(result.typed) || meantIn(currentWord, touches, around) != null || taughtIn(currentWord) != null ||
+            // Space leaves such a word unchecked ("של״"): its fix is only offered, never shown as Space's (#1187).
+            hasUncheckedMark(result.typed)) null
         else autoCorrection(result, result.typed, inIdentifier)?.takeIf { autoCorrectEnabled }
 
     /** [next], typed right after a word, continues an identifier ("paris|123", "paris|_", "paris|@"). */
@@ -2185,9 +2290,11 @@ class AutocorrectSession(
         val elsewhere = ArrayList<Previous>() // those of another language, typed on the wrong page (#978)
         fun startOf(i: Int) = starts[i - first]
         fun gapAfter(i: Int) = before.substring(startOf(i) + words[i].word.committed.length, if (i < words.lastIndex) startOf(i + 1) else before.length)
+        val typedLast = typedAt
         for ((i, w) in words.withIndex()) {
             val p = w.word
             val late = p.late
+            typedAt = w.typedAt
             if (late == null) {
                 around = w.around
                 entered[i] = report(w)
@@ -2262,6 +2369,7 @@ class AutocorrectSession(
             }
             now[i] = now[i].copy(committed = out, said = if (answer != null) reading?.saidIn(answer.part) else said, lang = answer?.part?.lang)
         }
+        typedAt = typedLast
         // A word of another language is never joined with the next one, nor are the words before it (#978).
         val after = previousWords.indexOfLast { p -> elsewhere.any { it === p } } + 1
         previousWords = previousWords.drop(after).map { p -> words.indexOfFirst { it.word === p }.let { if (it >= 0) now[it] else p } }
@@ -2366,16 +2474,19 @@ class AutocorrectSession(
             startOfSentence = late.context == BigramModel.START, unread = late.unread, pickedUp = late.pickedUp)
         // The learner asks for its language now: by the words before this one, not by those before the word at the cursor.
         val atCursor = around
+        val typedLast = typedAt
+        typedAt = w.typedAt
         around = w.around.takeIf { late == null || it.langs.isNotEmpty() }
             ?: WordBefore(null, null, null, languagesNow()?.ofAll(w.around.words).orEmpty(), w.around.words)
         entry?.let(onCommitted)
         around = atCursor
+        typedAt = typedLast
         return entry != null
     }
 
     /** [p] waits for its check, or its [entry] for the words before it; the oldest goes when too many do. */
     private fun addWaiting(p: Previous, entry: CommittedWord?, learn: Boolean = learningEnabled) {
-        waiting = waiting + Waiting(p, entry, learn, around)
+        waiting = waiting + Waiting(p, entry, learn, around, typedAt)
         if (waiting.size <= MAX_WAITING) return
         val oldest = waiting.first()
         waiting = waiting.drop(1)
@@ -2387,7 +2498,9 @@ class AutocorrectSession(
      * waited has an entry of its own to replace; words before them that wait are reported first (#641).
      */
     private fun commitJoined(entry: CommittedWord, parts: Int, p: Previous) {
-        val learn = waiting.takeLast(parts).all { it.learn }
+        val joined = waiting.takeLast(parts)
+        val learn = joined.all { it.learn }
+        if (joined.any { it.typedAt == null }) typedAt = null // one of them does not count, so the word they make does not
         waiting = waiting.dropLast(parts)
         when {
             waiting.isNotEmpty() -> addWaiting(p, entry, learn && learningEnabled)
@@ -2400,7 +2513,7 @@ class AutocorrectSession(
         val last = waiting.lastOrNull() ?: return
         val mark = last.word.late?.mark ?: return
         if (mark != "\"" && !(mark.length == 1 && mark[0] in APOSTROPHES)) return
-        waiting = waiting.dropLast(1) + Waiting(last.word.copy(late = null), entry = null, last.learn, last.around)
+        waiting = waiting.dropLast(1) + Waiting(last.word.copy(late = null), entry = null, last.learn, last.around, last.typedAt)
     }
 
     /** [hasUncheckedMark] for the language [word] is typed in; while its dictionary loads, for any on the phone. */
@@ -2550,8 +2663,7 @@ class AutocorrectSession(
     }
 
     /**
-     * The word before the one just finished, a dictionary word put in as typed with one space after
-     * it, split in two now that the word after it ([out], typed as [typed], followed by [trailing])
+     * The word before the one just finished, put in as typed with one space after it (a dictionary word, or one no list has, #414), split in two now that the word after it ([out], typed as [typed], followed by [trailing])
      * shows it was two words (#190): "атак" + "вообще" is "а так вообще" ([Corrector.splitBack]). The
      * word before is read in the context of the word before it, as the corrector reads every word.
      * Logged as `split_back` with the split's lead over the word, when it is made and when it leads
@@ -2571,7 +2683,10 @@ class AutocorrectSession(
         // "didn't he": "t" glued to an apostrophe is not a word of its own.
         if (start > 0 && !endsWord(before[start - 1])) return null
         val context = previousWordOf(before.substring(0, start), atFieldStart = before.length < CONTEXT_CHARS + expected.length)
-        val s = c.splitBack(p.typed, p.readAfter(context), out)?.takeIf { mayPutIn(it.split, listOf(p.typed)) } ?: return null
+        // A word no list has is weighed by what the corrector gave for it, unless the user typed it back or the word before it changed (#414).
+        val after = p.readAfter(context)
+        val kept = p.result?.takeIf { !p.locked && after == (p.said ?: p.scoredAfter) }
+        val s = c.splitBack(p.typed, after, out, kept, p.keyboardCapital)?.takeIf { mayPutIn(it.split, listOf(p.typed)) } ?: return null
         // The journal entry the split takes the place of: the word before's, with the words before it there.
         val earlier = p.entryStart
         val entry = EntryStart(
@@ -2579,7 +2694,8 @@ class AutocorrectSession(
             startOfSentence = earlier?.startOfSentence ?: (context == BigramModel.START),
         )
         // The user undid this very split in this field (#410), the entry as the journal had it: the word stays.
-        val rejected = s.made && rejectedHere(entry.typed + " " + typed, entry.committed + " " + out)
+        val rejected = s.made && (p.typed.lowercase() in unsplitHere || rejectedHere(p.typed, s.split) ||
+            rejectedHere(entry.typed + " " + typed, entry.committed + " " + out))
         fun log(made: Boolean, why: String?, id: Int?) = trace("split_back", listOf(
             "typed" to p.typed, "split" to s.split, "next" to out, "context" to context, "lead" to s.lead,
             "made" to made, "why" to why, "n" to id,
@@ -2592,7 +2708,7 @@ class AutocorrectSession(
         log(made = true, why = null, id = id)
         target.deleteBefore(expected.length)
         target.commit(s.split + " " + out + trailing)
-        return SplitDone(entry, listOfNotNull(earlier?.committed, p.asTyped).joinToString(" "), id)
+        return SplitDone(entry, listOfNotNull(earlier?.committed, p.asTyped).joinToString(" "), id, p.typed)
     }
 
     /**
@@ -2600,7 +2716,7 @@ class AutocorrectSession(
      * became); [restored], what an undo puts in that entry's place (the word as typed after the rest of
      * the entry as it is); and the split's number.
      */
-    private class SplitDone(val entry: EntryStart, val restored: String, val id: Int)
+    private class SplitDone(val entry: EntryStart, val restored: String, val id: Int, val word: String)
 
     /**
      * "кто–то": a dash typed in place of a hyphen (an en or em dash, a minus sign) between the word

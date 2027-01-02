@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- My typing (#1179). -->
+    <string name="my_typing_title">My typing</string>
+    <string name="my_typing_desc">How often your presses hit, and which keys you miss</string>
+    <string name="my_typing_intro">Counted on this device from your own typing. These numbers stay on this device. Nothing is counted in password, e-mail, web address and private fields, or in incognito.</string>
+    <string name="my_typing_learning_off">Learn from my typing is off in Dictionary &amp; learning, so nothing new is counted.</string>
+    <string name="my_typing_empty">Too few presses so far. The numbers show after about 200 presses, and a key after about 40.</string>
+    <string name="my_typing_failed">The numbers could not be read.</string>
+    <string name="my_typing_words_section">Words put right</string>
+    <string name="my_typing_words">The keyboard put right %1$s of %2$s words, and you left them so.</string>
+    <string name="my_typing_hits_section">Presses that hit</string>
+    <string name="my_typing_hits">%1$s of your presses hit the key you meant.</string>
+    <string name="my_typing_hits_note">Worked out from corrections. A miss that nobody corrected is not seen.</string>
+    <string name="my_typing_keys_section">Keys missed most</string>
+    <string name="my_typing_keys_none">No key is missed often.</string>
+    <string name="my_typing_key">%1$s: missed %2$s of %3$s times, most often onto %4$s (%5$s)</string>
+    <string name="my_typing_left">to the left</string>
+    <string name="my_typing_right">to the right</string>
+    <string name="my_typing_up">the row above</string>
+    <string name="my_typing_down">the row below</string>
+    <string name="my_typing_map_note">The stronger the color, the more often the key is missed. The arrow shows where the finger landed. A pale letter has too few presses to say.</string>
+    <string name="my_typing_map_desc">Your keyboard with the keys missed most. %1$s</string>
+    <string name="my_typing_speed_section">Typing speed</string>
+    <string name="my_typing_speed">From %1$s to %2$s letters a minute</string>
+    <string name="my_typing_speed_over">More than %1$s letters a minute</string>
+    <string name="my_typing_speed_note">The usual time from one letter to the next. Pauses are left out.</string>
+    <string name="my_typing_since">Counted since %1$s. Older presses count for less as you type on.</string>
+    <string name="my_typing_delete">Delete these numbers</string>
+    <string name="my_typing_delete_note">Your learned words stay. Forget everything learned deletes these numbers too.</string>
+    <string name="my_typing_delete_title">Delete these numbers?</string>
+    <string name="my_typing_delete_message">The counts of every language will be deleted from this device. This cannot be undone.</string>
+    <string name="my_typing_delete_yes">Delete</string>
+    <string name="my_typing_delete_failed">Not everything could be deleted. Try again.</string>
+    <string name="search_words_my_typing">statistics, stats, speed, accuracy, misses, typos, numbers</string>
+</resources>
