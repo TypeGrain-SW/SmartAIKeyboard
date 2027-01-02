@@ -52,7 +52,7 @@ class VowelMarkPickTest {
                 val target = keyboard!!.lensTargetsForTests.first { it.character && it.label() == label }
                 assertEquals("$lang $label lens label", ScriptMarks.shown(mark), target.extras().first())
                 target.typeExtra(0)
-                assertEquals("$lang $label lens", mark, typed.removeLast())
+                assertEquals("$lang $label lens", mark, typed.removeLastOrNull())
             }
         }
     }
