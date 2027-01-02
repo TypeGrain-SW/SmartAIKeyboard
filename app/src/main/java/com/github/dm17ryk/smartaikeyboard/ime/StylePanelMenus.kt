@@ -10,6 +10,7 @@ import com.github.dm17ryk.smartaikeyboard.settings.label
 import com.github.dm17ryk.smartaikeyboard.translate.LanguageSearch
 import com.github.dm17ryk.smartaikeyboard.translate.TranslateLogic
 import com.github.dm17ryk.smartaikeyboard.ui.DropMenuView
+import com.github.dm17ryk.smartaikeyboard.ui.OldPhoneIcons
 import com.github.dm17ryk.smartaikeyboard.ui.StylePanelView
 import com.github.dm17ryk.smartaikeyboard.ui.StylePanelView.Menu
 import com.github.dm17ryk.smartaikeyboard.ui.TranslateInputBar
@@ -102,7 +103,7 @@ class StylePanelMenus(private val context: Context, private val view: StylePanel
         val code = t.code ?: return context.getString(R.string.ai_lang_same)
         val english = languageName(context, code)
         val name = if (t.label.equals(english, ignoreCase = true)) t.label else "${t.label} · $english"
-        return "${TranslateLogic.flag(code)}  $name"
+        return "${OldPhoneIcons.shown(TranslateLogic.flag(code))}  $name"
     }
 
     // ------------------------------------------------------------------ the style menu
@@ -118,7 +119,7 @@ class StylePanelMenus(private val context: Context, private val view: StylePanel
                 }
                 is StyleMenu.Row.Language -> {
                     underLanguage = true
-                    DropMenuView.Line("${TranslateLogic.flag(row.code)}  ${TranslateLogic.nativeName(row.code)}", heading = true)
+                    DropMenuView.Line("${OldPhoneIcons.shown(TranslateLogic.flag(row.code))}  ${TranslateLogic.nativeName(row.code)}", heading = true)
                 }
                 is StyleMenu.Row.Item -> DropMenuView.Line(row.style.label(context), indent = underLanguage)
                 StyleMenu.Row.Own -> DropMenuView.Line(context.getString(R.string.style_own_menu))
@@ -164,7 +165,7 @@ class StylePanelMenus(private val context: Context, private val view: StylePanel
         else StylePanelLogic.searchTargets(targets, query) { languageName(context, it) }.filter { it.code != null }.take(MAX_MATCHES)
         inputBar.showSearch(
             query,
-            matches.map { "${TranslateLogic.flag(it.code!!)} ${it.label}" },
+            matches.map { "${OldPhoneIcons.shown(TranslateLogic.flag(it.code!!))} ${it.label}" },
             matches.map { menuLabel(it) },
         )
     }
