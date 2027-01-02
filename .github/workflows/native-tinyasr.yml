@@ -48,7 +48,12 @@ jobs:
         run: |
           rustup toolchain install "$RUST" --profile minimal --target aarch64-linux-android
           rustup default "$RUST"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" > /dev/null
+          # No licence is accepted here: that is for the owner to do. If sdkmanager asks, this step stops.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK" < /dev/null
+          if [ ! -f "$ANDROID_HOME/ndk/$NDK/source.properties" ]; then
+            echo "The NDK $NDK was not installed. If a licence is asked for above, the owner has to accept it." >&2
+            exit 1
+          fi
 
       - name: Test
         run: cargo test --release --locked --manifest-path native/tinyasr/Cargo.toml
@@ -61,6 +66,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${{ steps.version.outputs.version }}
+          # Without --target the tag points to master, not to the built commit (as in native-llm): the notes name the commit.
           gh release create "native-tinyasr-$v" --prerelease --title "Native TinyASR library $v" \
             --notes "Speech library for light models for the app build (native/tinyasr), built from $GITHUB_SHA. Not an app release." \
             "out/typegrain-tinyasr-$v.zip" "out/typegrain-tinyasr-$v.zip.sha256"
