@@ -13,6 +13,11 @@ inputs:
   parts:
     description: How many parts there are.
     required: true
+  list:
+    description: >
+      true: after the part, also upload the list of every test of the build, unsplit, as
+      unit-tests-<build>-list (tools/check_test_parts.py).
+    default: 'false'
 
 runs:
   using: composite
@@ -91,5 +96,24 @@ runs:
           app/build/reports/tests/
           app/build/test-results/
         if-no-files-found: ignore
+        overwrite: true
+        retention-days: 14
+
+    # Every test a whole run would take, without running it. After the part's reports are uploaded: it
+    # writes its own over them. The classes are compiled already.
+    - name: List all unit tests
+      if: inputs.list == 'true'
+      shell: bash
+      env:
+        BUILD: ${{ inputs.build }}
+      run: ./gradlew --console=plain ":app:test${BUILD}UnitTest" --test-dry-run
+
+    - name: Upload the list of unit tests
+      if: inputs.list == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: unit-tests-${{ inputs.build }}-list
+        path: app/build/test-results/test${{ inputs.build }}UnitTest/*.xml
+        if-no-files-found: error
         overwrite: true
         retention-days: 14
