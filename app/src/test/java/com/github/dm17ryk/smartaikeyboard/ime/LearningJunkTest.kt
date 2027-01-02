@@ -439,12 +439,11 @@ class LearningJunkTest {
         assertEquals("не косячит ", editor.toString())
         assertFalse(pickBack()) // not a word of the user's yet: one message does not confirm it (#89)
         assertEquals("не коччит ", editor.toString())
-        type("не коччит ") // the same field: the correction is not made again
-        assertEquals("не коччит не коччит ", editor.toString())
-        // The space after the pick stayed, so what it rejected is learned (#1229).
         assertTrue(model.fixesOf("коччит").isEmpty()) // the habit is forgotten
         assertTrue(model.boldness < bolder) // and the keyboard is gentler
         assertEquals(listOf("learn_undo"), events.filter { it.startsWith("learn_") })
+        type("не коччит ") // the same field: the correction is not made again
+        assertEquals("не коччит не коччит ", editor.toString())
         send()
         // Another field: corrected again; the earlier message confirms the word, so picked back it joins the user's words.
         type("не коччит ")

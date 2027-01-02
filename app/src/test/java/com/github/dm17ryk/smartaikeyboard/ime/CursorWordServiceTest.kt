@@ -112,10 +112,9 @@ class CursorWordServiceTest {
         assertEquals("the quick brown fox", text())
         assertEquals(15, field.selectionStart)
         assertEquals(15, field.selectionEnd)
+        assertTrue("the pick is learned", personal().fixesOf("bronw").contains("brown"))
         assertEquals("text this message did not type is not journaled", 0, learner.pending)
         assertFalse("nothing is offered after the pick", stripInView())
-        appSets("") // sent: what follows the word is known now (#1229)
-        assertTrue("the pick is learned", personal().fixesOf("bronw").contains("brown"))
     }
 
     @Test
@@ -129,9 +128,9 @@ class CursorWordServiceTest {
             pick("brown")
             assertEquals("the quick brown fox", text())
             assertEquals(0, learner.pending)
-            appSets("") // the app clears the message after Send, keeping this editor open
             assertEquals(message + 1.0, personal().fixCount("bronw", "brown"), 0.0)
             assertEquals(message == 1, corrector.trustedFix("bronw", "brown"))
+            appSets("") // the app clears the message after Send, keeping this editor open
         }
     }
 
@@ -255,7 +254,6 @@ class CursorWordServiceTest {
         tapAt(3)
         pick("can't")
         assertEquals("I can't go", text())
-        appSets("") // sent
         assertEquals("learned as the corrector checks it", setOf("can"), personal().fixesOf("cna"))
         assertTrue(personal().fixesOf("cna't").isEmpty())
     }

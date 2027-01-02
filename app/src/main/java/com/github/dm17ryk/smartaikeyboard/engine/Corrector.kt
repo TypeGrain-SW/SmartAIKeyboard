@@ -1244,6 +1244,25 @@ class Corrector(
         return removed
     }
 
+    /** Told about every word taken back with [takeBackUserWord], to drop it from the saved dictionary. */
+    @Volatile var onWordTakenBack: (String) -> Unit = {}
+
+    /**
+     * Undoes an [addUserWord] that added [word], which turned out to be a piece of a user name or an address (#1229).
+     * Unlike [removeUserWord] it is no deletion: the word can be learned again. Returns true when it was there.
+     */
+    fun takeBackUserWord(word: String): Boolean {
+        val w = word.lower()
+        val removed = userWords.dropBoth(w) or keptWords.dropBoth(w)
+        if (removed) {
+            typedOften.dropBoth(w)
+            learnedEarlier.dropBoth(w)
+            changes.incrementAndGet()
+            onWordTakenBack(w)
+        }
+        return removed
+    }
+
     /** Everything a result of [correct] depends on; equal requests have equal results. */
     private data class Request(
         val typed: String,
