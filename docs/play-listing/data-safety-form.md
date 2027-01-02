@@ -1,6 +1,6 @@
 # Google Play Data safety form: answers for the Play build
 
-> **Nothing is submitted.** Checked on 2026-12-26 against `master` (`1c64e481`), the privacy policy 1.0 and [Google's help page](https://support.google.com/googleplay/android-developer/answer/10787469). The closed test needs this form: only apps that are active exclusively on internal testing are exempt. The policy is version 1.1 of 1 January 2027 since then; the part on the typing logs below was brought up to date for it (#1179), the other answers were not checked again.
+> **These are proposed answers, not a record of what was typed into Play Console.** Checked on 2026-12-26 against `master` (`1c64e481`), the privacy policy 1.0 and [Google's help page](https://support.google.com/googleplay/android-developer/answer/10787469). The closed test needs this form: only apps that are active exclusively on internal testing are exempt. The policy is version 1.1 of 1 January 2027 since then; the part on the typing logs below was brought up to date for it (#1179), the other answers were not checked again.
 >
 > The legal reasoning is in [docs/legal/data-safety.md](../legal/data-safety.md); this page turns it into the answers to type into Play Console (App content > Data safety), for the build as it is on `master` today. Every row points to an item of the [data inventory](../legal/data-inventory.md) (N = network, S = storage).
 

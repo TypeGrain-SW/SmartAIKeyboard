@@ -1,6 +1,6 @@
 # Play Console checklist
 
-> **Nothing is submitted.** Each rule below with a link to support.google.com was read on 2026-12-22 or 2026-12-26; the others are from the reading of 2026-12-12. What Play Console asks for before Typegrain can be published, with a proposed answer for each and what is still open. Check every item against Play Console itself before filling it in: the forms change.
+> **Where it stands on 2027-01-02:** version 0.2.5 (build 205) is in Google's review for the closed test and live in the internal test. The items below were not all compared with Play Console since. Each rule below with a link to support.google.com was read on 2026-12-22 or 2026-12-26; the others are from the reading of 2026-12-12. What Play Console asks for before Typegrain can be published, with a proposed answer for each and what is still open. Check every item against Play Console itself before filling it in: the forms change.
 
 `[DECISION]` marks a choice for the maintainer. The first app on this account goes through a closed test (#675): what must be done before its first upload is in [The closed test](#the-closed-test-675). The privacy policy and the terms in `docs/legal/` are version 1.1 of 1 January 2027.
 
@@ -36,7 +36,7 @@ Rules from Play Console Help, read on 2026-12-22: [testing requirements](https:/
 - **Before the track opens** the app's setup must be complete (App content and Data safety). Review usually takes 7 days or less. "Insufficient tester engagement" can lead to a request for more testing.
 - **Who can join.** Each tester needs a Google account. List them by e-mail address or through a Google Group (a group's members must join the group before they opt in). Keep the list in Play Console or the group only, never in this repository.
 - **The link.** It shows only once the test is published, and can take several hours to work. Each later change can take hours too.
-- **Feedback.** Play asks for a feedback URL or e-mail address and shows it to testers: support@typegrain-sw.com. Testers cannot leave public reviews on a test version, and their feedback does not change the rating.
+- **Feedback.** Play asks for a feedback URL or e-mail address and shows it to testers. The closed test shows them <https://github.com/orgs/TypeGrain-SW/discussions> (the owner's choice), not an e-mail address (seen 2027-01-02). Testers cannot leave public reviews on a test version, and their feedback does not change the rating.
 - **The guide for testers:** [closed-test-guide.md](closed-test-guide.md), in English, Russian and Hebrew.
 - **Languages.** The test starts with English, Russian and Hebrew (decided 2026-12-22). The public release waits for all languages (#476).
 - **Keep notes for the application for production.** It asks how easy it was to find testers, whether they used all the features and used the app as real users would, what feedback came and how it was collected, what was changed because of it, and why the app is ready.
@@ -167,7 +167,7 @@ For a build that contains #695, so without the "Rude jokes" sounds. Google's hel
 | 7" and 10" tablet screenshots | Decided (2026-12-22): none in the closed test | Optional for Play. The plan stays in [screenshots.md](screenshots.md) for later. |
 | App category | Decided (2026-12-22): **Tools** | Play has no keyboard category; keyboards are listed under Tools or Personalization. Tools fits a typing tool with AI fixes; Personalization fits a themes-first pitch. |
 | Tags | Pick in Console | Up to 5, from Play's list. Choose by what the app does (keyboard, typing, translation), not by other apps. |
-| Contact email | support@typegrain-sw.com | Required and shown publicly on the listing. It replaces the address decided on 2026-12-22. The terms name the same one; the privacy policy names privacy@typegrain-sw.com for questions about privacy. |
+| Contact email | Console shows typegrainsw@gmail.com and no website (seen 2027-01-02). Proposed: support@typegrain-sw.com and <https://typegrain-sw.com>; not decided yet. | Required and shown publicly on the listing. It is also the developer e-mail. The privacy policy and the terms name privacy@ and support@typegrain-sw.com (policy 1.1). |
 | Website | Optional | The repository's README or a Pages site. |
 | Contact phone | Optional | Leave empty. |
 | Developer name | Decided (2026-12-22): **TypeGrain** | Shown on the listing; the privacy policy and the terms name the same. The app itself is written **Typegrain**. |
