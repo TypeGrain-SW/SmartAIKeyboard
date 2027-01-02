@@ -58,6 +58,14 @@ DAMAGED = {'bg': {'ѣ': 'ту', 'ѡ': 'с', 'ѧ': 'ц', 'ѯ': 'я', 'ѫ': 'ъ', 
 TRANSCRIBED = {'az': (('gh', 'ğ'), ('sh', 'ş'), ('ch', 'ç'), ('kh', 'x'))}
 LIST_OF = {'bs': 'hr'}  # Bosnian has no list: it takes the Croatian one, with its endings and its ordinary words
 NOT_RUDE = os.path.join(HERE, 'not_rude.tsv')
+# Common ones the open lists lack, found in the packs (#1012); their forms are made as for the others.
+RUDE_MORE = {
+    'bg': {'хуй'}, 'ca': {'merda', 'polla', 'puta', 'puto'}, 'et': {'hoor'}, 'eu': {'puta', 'zakil'},
+    'es': {'joda', 'jodan', 'jodas', 'jode', 'joder', 'jodida', 'jodidamente', 'jodido', 'jodidos', 'jodiendo', 'polla', 'pollas'},
+    'fi': {'huora', 'huoraamme'}, 'gl': {'carallo', 'cona', 'merda', 'puta', 'puto'}, 'hr': {'jebi', 'jebote', 'kurac', 'kurca', 'kurcu'},
+    'hu': {'buzi', 'buzik'}, 'lv': {'sūds'}, 'mk': {'кур'}, 'nb': {'hore', 'horer', 'horen'}, 'sr': {'јебем', 'јеби', 'јеботе', 'педер'},
+    'sv': {'hora', 'horan', 'jävla', 'jävligt', 'skit', 'skiten', 'skitsnack', 'skitstövel'}, 'uk': {'курва', 'курво', 'лайно', 'хуйня'},
+}
 ASSETS = os.path.normpath(os.path.join(HERE, '..', '..', 'app', 'src', 'main', 'assets'))
 BUNDLED = os.path.join(ASSETS, 'langpacks')
 # The lists the app has for its own languages (AssetSource.path), by their names in a pack (LanguageManifest.fileOf).
@@ -299,9 +307,12 @@ def rude_words(paths, words, lang):
     for old, new in TRANSCRIBED.get(listed, ()):
         entries |= {w.replace(old, new) for w in entries}
     damaged = DAMAGED.get(listed, {})
-    entries |= {''.join(x) for w in entries if len(w) < 20 and set(w) & set(damaged)
-                for x in itertools.product(*(damaged.get(c, c) for c in w)) if words is None or ''.join(x) in words}
-    entries = {w for w in entries - fine if len(w) > 1 and letters.is_word(w) and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
+    # These are only marked where the pack has them, but it may have a form and not the word: that is asked at the end.
+    more = RUDE_MORE.get(listed, set()) | {''.join(x) for w in entries if len(w) < 20 and set(w) & set(damaged)
+                                           for x in itertools.product(*(damaged.get(c, c) for c in w))}
+    more, always = ({w for w in some - fine if len(w) > 1 and letters.is_word(w) and re.fullmatch(r"[^\W\d_]+(?:['-][^\W\d_]+)*", w)}
+                    for some in (more, entries))
+    entries = always | more
     forms = {w[:len(w) - len(cut)] + put for w in entries for cut, put in RUDE_ENDINGS.get(listed, ()) if w.endswith(cut) and len(w) > 2}
     forms |= {put + w[len(cut):] for w in entries | forms for cut, put in RUDE_STARTS.get(listed, ()) if w.startswith(cut) and len(w) > 2 and not w.startswith('ch')}
     if lang == 'de':  # "Schatz", "Schätze": the last a, o or u takes its umlaut
@@ -311,7 +322,7 @@ def rude_words(paths, words, lang):
         forms |= {pack_words.plain_letters(f) for f in forms if f.endswith(('es', 'na', 'nas', 'ra', 'ras'))}
     forms = entries | forms - fine
     forms |= {e + "'" + w for w in forms for e in pack_words.ELIDED.get(base(lang), ())}  # also where the pack has no "w" alone
-    return sorted(entries | {w for w in forms if words is None or w in words})
+    return sorted(always | {w for w in forms if words is None or w in words})
 
 
 def rude_files(downloads, lang):

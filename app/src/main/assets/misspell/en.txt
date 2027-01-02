@@ -215,3 +215,304 @@ its	it's	<s> think if know when thinks sure maybe so whether how sometimes belie
 cant	can't	<s> i you we he she they it who why that and but still just really probably simply
 wont	won't	<s> i you we he she they it who why that and but there still just probably definitely certainly
 lets	let's	<s> so now
+
+# More of the same (#1236). Left out: noone, surley, docter, nealy, sergent, sherriff and brillant (surnames), widnes and hendred (places), heros, miniscule and scarey (variants), nucular, probly, bizness and
+# liberry (written on purpose), personel, tought, throught and wheather (more than one reading); words or
+# names: stoping and stoped (mining). As likely a slip of a commoner word, so the word before tells: ommit ("commit"), eigth ("eight"),
+# sence ("since"), wnat ("what"), theif ("their"). A word of another language may be listed ("succes"): it stays where the user types that
+# language ([SharedLetters]).
+beatiful	beautiful
+wonderfull	wonderful
+completly	completely
+coffe	coffee
+sherrif	sheriff
+heared	heard
+shoud	should
+histoy	history
+necessay	necessary
+absolutly	absolutely
+medecine	medicine
+happenning	happening
+runing	running
+totaly	totally
+mistery	mystery
+trully	truly
+awsome	awesome
+hansome	handsome
+bussines	business
+definetely	definitely
+defiinitely	definitely
+defnitely	definitely
+particulary	particularly
+hapiness	happiness
+happyness	happiness
+happines	happiness
+militay	military
+eveywhere	everywhere
+secretay	secretary
+victoy	victory
+comitted	committed
+nonsence	nonsense
+nonesense	nonsense
+suddently	suddenly
+comissioner	commissioner
+commisioner	commissioner
+governer	governor
+oportunity	opportunity
+oppurtunity	opportunity
+governement	government
+offical	official
+officialy	officially
+mystey	mystery
+stomache	stomach
+gentelmen	gentlemen
+industy	industry
+anniversay	anniversary
+jelous	jealous
+magesty	majesty
+supose	suppose
+supossed	supposed
+intrested	interested
+surgey	surgery
+atention	attention
+appologize	apologize
+apoligize	apologize
+abandonned	abandoned
+misterious	mysterious
+personaly	personally
+personnally	personally
+emporer	emperor
+ordinay	ordinary
+carreer	career
+becae	became
+baseketball	basketball
+successfull	successful
+prisonner	prisoner
+prisonners	prisoners
+prisioner	prisoner
+prisioners	prisoners
+openning	opening
+coucil	council
+usefull	useful
+diffcult	difficult
+dificult	difficult
+higness	highness
+listenning	listening
+explaination	explanation
+painfull	painful
+immidiately	immediately
+immediatedly	immediately
+strech	stretch
+illegaly	illegally
+girfriend	girlfriend
+cheif	chief
+responsibilty	responsibility
+responsiblity	responsibility
+responsability	responsibility
+responsabilities	responsibilities
+disapeared	disappeared
+dissappeared	disappeared
+strengh	strength
+droped	dropped
+cystal	crystal
+pratice	practice
+pratically	practically
+swiming	swimming
+factoy	factory
+habbit	habit
+appartments	apartments
+forgotton	forgotten
+forgetten	forgotten
+forgoten	forgotten
+headquaters	headquarters
+liqour	liquor
+extremly	extremely
+cigarrette	cigarette
+liutenant	lieutenant
+desease	disease
+entertainnment	entertainment
+challange	challenge
+aggresive	aggressive
+libray	library
+unkown	unknown
+passangers	passengers
+althought	although
+mentionned	mentioned
+farewel	farewell
+centuy	century
+familar	familiar
+suceed	succeed
+aparently	apparently
+destory	destroy
+theives	thieves
+territoy	territory
+threating	threatening
+awfull	awful
+monseur	monsieur
+annoucement	announcement
+transfered	transferred
+transfering	transferring
+batallion	battalion
+embarrased	embarrassed
+embarrasing	embarrassing
+embarassment	embarrassment
+unbelieveable	unbelievable
+commiting	committing
+refering	referring
+comission	commission
+commision	commission
+collegues	colleagues
+harrassed	harassed
+harrassing	harassing
+conciousness	consciousness
+unconcious	unconscious
+kindergarden	kindergarten
+accomodation	accommodation
+accomodations	accommodations
+magnificient	magnificent
+severence	severance
+indispensible	indispensable
+possesion	possession
+carribean	Caribbean
+assasination	assassination
+assasin	assassin
+catastrophy	catastrophe
+fullfill	fulfill
+fullfilled	fulfilled
+stubborness	stubbornness
+curiousity	curiosity
+controled	controlled
+controling	controlling
+independance	independence
+appearence	appearance
+rehersal	rehearsal
+occuring	occurring
+phillipines	Philippines
+ukranian	Ukrainian
+cappucino	cappuccino
+seperation	separation
+monstruous	monstrous
+possesed	possessed
+posessed	possessed
+irresistable	irresistible
+vengence	vengeance
+dissapoint	disappoint
+preperations	preparations
+paralized	paralyzed
+rebelion	rebellion
+millionare	millionaire
+ammendment	amendment
+crazyness	craziness
+decieve	deceive
+decieved	deceived
+continously	continuously
+pidgeons	pigeons
+tresspassing	trespassing
+puting	putting
+soliders	soldiers
+goodmorning	good morning
+upto	up to
+responsable	responsible
+confortable	comfortable
+profesor	professor
+mariage	marriage
+imposible	impossible
+milion	million
+posible	possible
+excelent	excellent
+succes	success
+assistent	assistant
+exemple	example
+tatto	tattoo
+agressive	aggressive
+agression	aggression
+servent	servant
+intrest	interest
+apreciate	appreciate
+departement	department
+apartement	apartment
+portugese	Portuguese
+highschool	high school
+
+# A word with more than one right form, so it only leaves the dictionary and the word before tells (#1236): "the committee", "have committed",
+# "he succeeded", "to succeed", "the delivery", "to deliver". The last two have a line below for the words that ask for one form.
+committe
+succeded
+delivey
+choise
+conquerer
+
+# Misspellings where a slip of another common word is as likely after some words (#1236): "to choise" is "to choose", "the peice" may be "the
+# price", "at colleage" is "at college". So they are put right only after the words of the third field; after any other, the usual
+# correction tells. Those words are the ones after which the pairs of dict/en.bigrams.txt have the right form at least 4 times as likely
+# as all near words together, and a few like them; read by hand.
+choise	choice	a no the other right your much any of good his wrong my her first best their only bad by own one little difficult wise multiple free another what this that second better real poor our every third personal excellent easy tough hard great final natural obvious
+peice	piece	a this that one another every each last small little big large nice single first second favorite favourite beautiful tiny huge useful whole you chess art missing broken old separate different
+neice	niece	my your his her our their own a the old little young youngest oldest favorite favourite great grand dear
+colleage	colleague	my your his her our their a former new dear senior junior fellow work trusted
+ninty	ninety	<s> and or of at is are was were be am to for about around almost nearly over under than least turning hundred nineteen until
+nineth	ninth	the his her my our your their
+sieze	seize	to <s> will they must would should could can might we you i not
+anual	annual	the an its his her their our my your first next average
+humerous	humorous	a is be very rather something
+conquerer	conqueror	the a great mighty roman spanish norman
+
+#not in the word list: misspellings typed by people; the letter model learns nothing from them
+
+# Typed misspellings the dictionary never had (#1236)
+altought	although
+achive	achieve
+concieve	conceive
+athiest	atheist
+changable	changeable
+comited	committed
+exersise	exercise
+experiense	experience
+tomarrow	tomorrow
+twelth	twelfth
+guidence	guidance
+mispell	misspell
+mispelled	misspelled
+misspel	misspell
+noticable	noticeable
+occurance	occurrence
+opertunity	opportunity
+perminent	permanent
+preperation	preparation
+relevent	relevant
+repitition	repetition
+restaraunt	restaurant
+rythym	rhythm
+tendancy	tendency
+thier	their
+tyrany	tyranny
+vaccum	vacuum
+vehical	vehicle
+visable	visible
+becouse	because
+becauce	because
+thankfull	thankful
+balence	balance
+brocolli	broccoli
+cauliflour	cauliflower
+chocolote	chocolate
+explane	explain
+garentee	guarantee
+hospitol	hospital
+hundered	hundred
+lonley	lonely
+univercity	university
+vacume	vacuum
+togather	together
+sandwitch	sandwich
+shouldof	should have
+# "the whitch" and "wicked whitch" are "witch", so only after words that ask for "which" ("in whitch")
+whitch	which	<s> in of on with from at by for to and that but into upon during through after about over under against among without know knows tell say see decide choose determine remember wonder wondered guess me you him them us it is sure matter idea ideas question questions one something nothing everything anything those things thing word words book books language sentence way time times place world house home room city country river car day year work problem problems reason system program picture movie company business government states people children animals money food water life land mind out there here
+# "make sinse" and "no sinse" are "sense", so only after words that ask for "since" ("ever sinse")
+sinse	since	<s> ever long years months weeks days ages year month week day time while been has that him me you it us them but and here there same passed changed happened friends busy home together now seen
+underware	underwear
+desicion	decision
+lisence	license
+maintainance	maintenance
+nessecary	necessary
+technologie	technology
