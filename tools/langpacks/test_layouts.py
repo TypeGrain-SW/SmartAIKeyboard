@@ -64,6 +64,12 @@ class Data(unittest.TestCase):
             with open(os.path.join(tool.FOLDER, name + '.xml'), encoding='utf-8') as f:
                 self.assertIn('cased="false"', f.read())
 
+    def test_a_letter_without_a_key_of_its_own_shows_on_the_key_it_is_under(self):
+        """The corner of a key has the first of its long press (#1310). Only a letter with a mark needs no sign: one looks under the plain letter."""
+        for name, under in (('georgian-qwerty', 'წჭ რღ ტთ სშ ჯჟ ზძ ცჩ'), ('armenian-phonetic', 'եև')):
+            first = {key: own[0] for row in LAYOUTS[name][1:] for key, own in row if own}
+            self.assertEqual({key: letter for key, letter in under.split()}, {key: first[key] for key, _ in under.split()}, name)
+
 
 class Arabic(unittest.TestCase):
     def test_the_pages(self):
