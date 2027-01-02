@@ -353,7 +353,8 @@ class LanguagePacksPageTest {
             fails("The connection was lost. Try again.", "Download") { server -= good.urls.single() }
             fails("There is no connection now. Try again later.", "Retry") { decision = NetworkRule.Decision.OFFLINE }
             fails("Downloads wait for Wi-Fi. To use mobile data, allow it on the Downloads page.", "Retry") { decision = NetworkRule.Decision.WAIT_FOR_WIFI }
-            fails("There is not enough room on the phone, or the file could not be saved.", "Retry") { free = 0 }
+            // The 100 MB that are always left free, and the pack.
+            fails("Not enough room on this phone: 105 MB more is needed. Free some and try again.", "Retry") { free = 0 }
             fails("The file that came is damaged, so it was not used. Try again.", "Retry") {
                 server[good.urls.single()] = zip.copyOf().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }
             }
