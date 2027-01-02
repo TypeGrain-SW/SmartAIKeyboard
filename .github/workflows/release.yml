@@ -4,6 +4,9 @@ name: Release
 on:
   push:
     tags: ['v*']
+  # TRIAL of #1247, removed before the merge.
+  pull_request:
+    paths: ['.github/workflows/release.yml']
 
 permissions:
   contents: write
@@ -22,7 +25,6 @@ jobs:
   # every test of its build, for the job "tests".
   test-parts:
     name: Unit tests (${{ matrix.build }}, part ${{ matrix.part }})
-    if: startsWith(github.ref, 'refs/tags/v')
     strategy:
       fail-fast: false
       matrix:
@@ -51,7 +53,7 @@ jobs:
     name: Unit tests of both builds
     needs: test-parts
     # always(): a skipped job counts as green, so this one runs after a failed part and says what is missing.
-    if: always() && startsWith(github.ref, 'refs/tags/v')
+    if: always()
     permissions:
       contents: read
     runs-on: ubuntu-latest
