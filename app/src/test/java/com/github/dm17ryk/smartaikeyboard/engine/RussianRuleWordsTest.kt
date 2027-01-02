@@ -43,6 +43,32 @@ class RussianRuleWordsTest {
         }
     }
 
+    /** The words of #1263, and seen forms of words the list had: participles, gerunds, superlatives (tools/dict_paradigms/seen). */
+    @Test
+    fun `the forms found missing in 1263 are known and stay as typed`() {
+        val forms = (
+            "подкопить подкопил подкопила подкопили подкоплю подкопит подкопим подкопят майнинг майнинга майнингу майнингом майнинге " +
+            "смайлик смайликам смайликах согрев согрева согреву согревом согреве углублять углубляю углубляем углубляет углубляют " +
+            "замёрзшая замерзшая владеющая принесший запутавшиеся ответившим бросившись отчаявшись мощнейшая"
+            ).split(' ')
+        assertEquals(emptyList<String>(), forms.filterNot(ru::isKnown))
+        for (previous in listOf(null, "и")) {
+            assertEquals("$previous", emptyList<String>(), forms.filter { ru.correct(it, previous).autoCorrection != null })
+        }
+        for ((typed, meant) in listOf("прдкопил" to "подкопил", "майнмнг" to "майнинг", "смайлткам" to "смайликам", "углубляпм" to "углубляем")) {
+            assertEquals(typed, meant, ru.correct(typed).autoCorrection)
+        }
+    }
+
+    @Test
+    fun `every seen form is in the list, but for the excluded ones`() {
+        val seen = words(File(tools, "seen/ru.txt").readLines(Charsets.UTF_8))
+        assertTrue("${seen.size}", seen.size > 8000)
+        assertEquals("a form twice", seen.size, seen.toSet().size)
+        val listed = generated.toHashSet()
+        assertEquals("run the generator", emptyList<String>(), seen.filter { it !in listed && it.fold() !in excluded })
+    }
+
     @Test
     fun `a slip in such a word is put right`() {
         for ((typed, meant) in listOf("десктрп" to "десктоп", "продувпются" to "продуваются", "кофемрлка" to "кофемолка")) {

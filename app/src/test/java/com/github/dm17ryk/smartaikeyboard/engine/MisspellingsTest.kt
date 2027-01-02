@@ -278,7 +278,7 @@ class MisspellingsTest {
     fun `the examples of the note of 1236 are put right`() {
         for ((wrong, right) in listOf(
             "исскуство" to "искусство", "девченка" to "девчонка", "ингридиент" to "ингредиент", "вообщем" to "в общем",
-            "врядли" to "вряд ли", "харашо" to "хорошо",
+            "врядли" to "вряд ли", "харашо" to "хорошо", "мужичек" to "мужичок", "мужичёк" to "мужичок",
         )) assertEquals(right, ru.correct(wrong).autoCorrection)
         for ((wrong, right) in listOf(
             "beatiful" to "beautiful", "completly" to "completely", "comission" to "commission", "definately" to "definitely",

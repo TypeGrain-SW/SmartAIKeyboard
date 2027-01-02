@@ -2876,6 +2876,13 @@
 ягодичный	49
 ядрёный	109
 яство	32
+# Words of #1263 and its logs. The second dictionary lacks "подкопить", "майнинг" and "смайлик", so their forms are asked
+# for with "all"; it has every form of "согрев" and "углублять" (of which the list had only "углубляться").
+подкопить	200	all
+майнинг	200	all
+смайлик	200	all
+согрев	50
+углублять	50
 # Words the list had no form of, chosen by a rule (#788), in both dictionaries; the number is the uses of their forms
 # in the full FrequencyWords 2018 list. The forms that cost more than they give are in exclude/ru.txt.
 # "десктоп" (a log of 2027-01-01): the second dictionary does not have it, so its forms are asked for with "all".

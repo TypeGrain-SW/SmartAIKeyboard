@@ -51,6 +51,8 @@ How a form's count is worked out:
   - Whole paradigms (FILL_*, #703): a lexeme the list shows FILL_MIN_USES times or more gets every form
     it still lacks that the second dictionary has too, with GENERATED_MIN_COUNT, but for the rare groups
     (RARE_GROUP, FILL_SKIP_GROUP).
+  - seen/<lang>.txt: forms seen in the full corpus list of words the list has, which no step above adds
+    (participles, #1263), each added as it is with its uses, capped like every form, in "ё" and "е".
   - drop/<lang>.txt: corpus words that are no word and stand for no one word ("есеис"), left out of the
     list (#703); a word the second dictionary has is never dropped.
   - Real forms one spelling slip from a word of the list (SLIP_TWIN_*, #848): added when a second
@@ -760,6 +762,9 @@ def build(lang, dict_path, verbose=True, explain=(), min_est=MIN_EST, fill_min=F
             for w in {m.fold(form), form} - exact:
                 if m.fold(w) not in excluded:
                     out[w] = max(out.get(w, 0), count)
+    for word, uses in read_pairs(os.path.join(HERE, 'seen', f'{lang}.txt')):
+        for spelling in (word, m.fold(word)):
+            seed_words.setdefault(spelling, float(uses))
     for word, size in seed_words.items():
         if word not in exact and m.fold(word) not in excluded and m.fold(word) not in known:
             out[word] = max(GENERATED_MIN_COUNT, min(CORPUS_MIN_COUNT - 1, round(size)))

@@ -2645,6 +2645,11 @@
 Мамонтове	0	0	-	-	sure	name	Мамонтов
 Мамонтову	0	0	-	-	sure	name	Мамонтов
 Мамонтовым	0	0	мамонтовый (ADJF): no other form counted	-	?	offered	Мамонтов
+Мандела	-	-	-	-	sure	name, by hand	Мандела
+Манделе	-	-	-	-	sure	name, by hand	Мандела
+Манделой	-	-	-	-	sure	name, by hand	Мандела
+Манделу	-	-	-	-	sure	name, by hand	Мандела
+Манделы	-	-	-	-	sure	name, by hand	Мандела
 Манки	0	4	Tatoeba in lower case	-	-	not taken: an ordinary word too	Манки
 Мансуров	0	0	-	-	sure	name	Мансуров
 Мансурова	0	0	-	-	sure	name	Мансуров
