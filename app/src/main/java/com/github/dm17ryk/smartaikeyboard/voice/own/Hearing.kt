@@ -43,6 +43,7 @@ private class Quiet(private val isWaiting: () -> Boolean, private val tell: (Spe
     /** Somebody spoke until [ago] samples before now, though the detector was not sure of it. */
     fun spoke(ago: Long) {
         silent = minOf(silent, ago)
+        heldAt = null
     }
 
     /**

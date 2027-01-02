@@ -403,6 +403,17 @@ class OwnSpeechTest {
     }
 
     @Test
+    fun `a thin voice that began when the end was due is waited for no longer than any other`() {
+        loader.sure = 0.2f
+        loader.answers += listOf("the first part of it", "the second part of it")
+        val listening = listen(afterPause)
+        listening.hear(Sound.room(14_800) + thin(3000))
+        assertEquals(listOf("final the first part of it"), finals)
+        assertEquals(15_000.0, listening.endsAfter(Sound.room(100)).toDouble(), 300.0)
+        assertEquals(listOf("final the first part of it", "final the second part of it"), finals)
+    }
+
+    @Test
     fun `a sentence of which the detector is hardly sure is asked about when it has ended, also after a silence`() {
         doubt()
         loader.sure = 0.2f
