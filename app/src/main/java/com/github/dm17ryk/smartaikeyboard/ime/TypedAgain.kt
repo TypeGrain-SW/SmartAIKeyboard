@@ -11,7 +11,7 @@ package com.github.dm17ryk.smartaikeyboard.ime
  * progress can still be that retyping: not once the field was emptied (a send), nor for a word that has nothing to do
  * with it. In memory only.
  */
-internal class TypedAgain(private val clock: () -> Long) {
+internal class TypedAgain(private val wordOpen: () -> Boolean = { false }, private val clock: () -> Long) {
     /** What was put in for a word, and until when that is told where it was carried to; null: in its own field, for good. */
     private class Kept(val auto: String, var until: Long? = null)
 
@@ -113,8 +113,13 @@ internal class TypedAgain(private val clock: () -> Long) {
         if (emptied || !before.endsWith(saved.typed) || saved.over != null && !retypes(saved.typed, saved.over)) pending = null
     }
 
-    /** Something other than Backspace, a restart or the word's letters happened: nothing is being typed again. */
+    /**
+     * Something other than Backspace, a restart or the word's letters happened: nothing is being typed again. Not while
+     * a word is open ([wordOpen]): that one may be the retyping and is still to be judged (a paste right after it, a
+     * language switch that leaves it open), so any caller may call this at any time.
+     */
     fun end() {
+        if (wordOpen()) return
         wordEnded()
         pending = null
     }
@@ -123,7 +128,8 @@ internal class TypedAgain(private val clock: () -> Long) {
     fun fieldStarted() {
         dropPrivate()
         carry()
-        end()
+        wordEnded()
+        pending = null
     }
 
     /** What was typed privately goes: its field is left, or learns again. */

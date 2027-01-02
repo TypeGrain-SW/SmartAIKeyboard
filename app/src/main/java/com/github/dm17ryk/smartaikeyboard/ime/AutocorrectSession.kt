@@ -567,14 +567,6 @@ class AutocorrectSession(
         leaveWord()
     }
 
-    /**
-     * A word deleted and typed again in place of its correction is meant (#1230). Only Backspace, a restart of the field
-     * and the word's own letters may come between; whatever else the user or the app does ends it, here.
-     */
-    private fun endRetypingIfNoWord() {
-        if (word.isEmpty()) typedAgain.end()
-    }
-
     /** The field holds something beside the cursor. */
     /** The text before the place of a word [length] long that ends at the cursor ([TypedAgain.PLACE]). */
     private fun placeBefore(length: Int): String? = target.textBefore(TypedAgain.PLACE + length)?.dropLast(length)?.toString()
@@ -758,7 +750,10 @@ class AutocorrectSession(
     private val undoneBehind = HashSet<Pair<String, String>>()
 
     /** The words typed again in place of their corrections (#918, #1230). */
-    private val typedAgain = TypedAgain { clock() }
+    private val typedAgain = TypedAgain({ word.isNotEmpty() }) { typedAgainClock() }
+
+    /** What the minutes of a word typed again are counted by (#1230): the keyboard's clock goes on in deep sleep. */
+    var typedAgainClock: () -> Long = { clock() }
     /** The word being typed is all there is, by the text around it: no part of an address, an identifier or a longer word (#908). */
     val wordStandsAlone: Boolean get() = !inAddress && !inIdentifier && !attached && !beforeLetters && !begunUnread
     /**
@@ -1270,7 +1265,7 @@ class AutocorrectSession(
      * (#304); null for a press without one (a hold, a hardware key, the tests).
      */
     fun onSpace(touch: Touch? = null) {
-        endRetypingIfNoWord()
+        typedAgain.end()
         keepRestored()
         spaceDue = false
         periodPicked = false
@@ -1295,7 +1290,7 @@ class AutocorrectSession(
 
     /** Punctuation, digits, symbols: finish the word, then insert [text]. */
     fun onSeparator(text: String) {
-        endRetypingIfNoWord()
+        typedAgain.end()
         keepRestored()
         // The period of a short form just picked ("кв.", #795) is written already: a period typed now is it.
         val pickedPeriod = periodPicked && word.isEmpty() && text == "." && target.textBefore(pickedText.length)?.toString() == pickedText
@@ -1349,7 +1344,7 @@ class AutocorrectSession(
      * with it, as it takes the space.
      */
     fun onEmoji(emoji: String) {
-        endRetypingIfNoWord()
+        typedAgain.end()
         keepRestored()
         spaceDue = false
         periodPicked = false
@@ -1387,7 +1382,7 @@ class AutocorrectSession(
      * and puts nothing into the text.
      */
     fun onEnter(splits: Boolean = true, sendEnter: () -> Unit) {
-        endRetypingIfNoWord()
+        typedAgain.end()
         keepRestored()
         spaceDue = false
         periodPicked = false

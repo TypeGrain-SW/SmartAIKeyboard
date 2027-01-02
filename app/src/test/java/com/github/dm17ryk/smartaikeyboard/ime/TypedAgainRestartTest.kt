@@ -240,6 +240,27 @@ class TypedAgainRestartTest {
             if (!restarts) tearDown()
         }
     }
+    @Test
+    fun `a paste right after the word typed again does not correct it`() {
+        start()
+        type("ok ") // so that Backspace deletes, no undo
+        delete(field.text.length)
+        type("Davidk")
+        call("pasteToolbarText", " hello", false)
+        pause()
+        assertEquals("Davidk hello", field.text.toString())
+    }
+
+    @Test
+    fun `a language switch with the word typed again still open keeps it`() {
+        start()
+        type("ok ") // so that Backspace deletes, no undo
+        delete(field.text.length)
+        type("Davidk")
+        press(DynamicKeyboardView.KeyEvent(special = SpecialKey.LANG_NEXT))
+        type(" ")
+        assertEquals("Davidk ", field.text.toString())
+    }
     private fun moveTo(info: EditorInfo) {
         service.onFinishInputView(true)
         service.onFinishInput()

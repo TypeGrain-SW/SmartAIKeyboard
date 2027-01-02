@@ -675,6 +675,7 @@ class LlmKeyboardService : InputMethodService() {
         correctors.onLoadedAhead = { lang, loaded -> learner.onLoaded(lang, loaded) }
         session = AutocorrectSession(EditorTarget()) { currentCorrector() }
         session.clock = SystemClock::uptimeMillis
+        session.typedAgainClock = SystemClock::elapsedRealtime
         // Right after a language switch its dictionary is still loading: the log says so (#245).
         session.whyNoCorrector = { if (correctors.isLoading(currentLangCode())) "loading" else "noDictionary" }
         // The language of each word, for the words before it and those typed on the wrong page (#978).
