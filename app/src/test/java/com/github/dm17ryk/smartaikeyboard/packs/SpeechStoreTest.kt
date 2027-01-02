@@ -60,6 +60,7 @@ class SpeechStoreTest {
     private var decision = NetworkRule.Decision.GO
     private var free = 1L shl 40
     private var installs = 0
+    private var emptied = 0
 
     /** How often Android was asked about the network. */
     private var asked = 0
@@ -94,6 +95,7 @@ class SpeechStoreTest {
         ),
         online = true,
         installed = { installs++ },
+        emptied = { emptied++ },
         downloads = downloads,
         lists = Executor { it.run() },
     )
@@ -320,6 +322,19 @@ class SpeechStoreTest {
         val models = listed()
         models.download(SpeechModel.HEBREW)
         assertEquals(State.Absent(Problem.WIFI, partial = 263_000), models.state(SpeechModel.HEBREW))
+    }
+
+    @Test
+    fun `only with the last model gone the phone's recognizer is chosen again`() {
+        publish(entry(), entry(id = "newer-he"))
+        serve()
+        val models = listed()
+        models.of("he").forEach(models::download)
+        for ((left, model) in models.of("he").withIndex()) {
+            models.remove(model)
+            removals[left].invoke()
+            assertEquals(left, emptied)
+        }
     }
 
     @Test

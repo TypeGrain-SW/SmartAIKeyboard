@@ -48,6 +48,7 @@ object OwnVoice {
         online = LanguagePacks.CATALOG_ADDRESS.isNotEmpty(),
         // A downloaded model is used without a further switch, for its languages only; the settings change it back.
         installed = context.applicationContext.let { app -> { VoicePrefs(app).ownEngine = true } },
+        emptied = context.applicationContext.let { app -> { VoicePrefs(app).ownEngine = false } },
     ).also { models = it }
 
     @VisibleForTesting
@@ -127,6 +128,8 @@ internal class PhoneSpeechModels(
     private val online: Boolean = false,
     /** A model was downloaded and installed. */
     private val installed: () -> Unit = {},
+    /** The last model was removed. */
+    private val emptied: () -> Unit = {},
     private val downloads: Executor = thread("speech-download"),
     private val lists: Executor = thread("speech-list"),
 ) : SpeechModels {
@@ -291,6 +294,7 @@ internal class PhoneSpeechModels(
                 removing -= model
                 known = null
                 if (!gone) notRemoved += model
+                else if (all.none { state(it) is SpeechModels.State.Installed }) emptied()
                 tell()
             }
         }
