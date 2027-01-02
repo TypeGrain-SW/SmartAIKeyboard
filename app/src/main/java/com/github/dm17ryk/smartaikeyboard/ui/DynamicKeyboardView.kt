@@ -172,6 +172,9 @@ class DynamicKeyboardView(
     /** The microphone in the comma's corner (#1281), on the page shown, and how its key is laid out anew; null where the look has no marks. */
     private var voiceMark: Pair<View, () -> Unit>? = null
 
+    /** Whether [legend] is the comma's with its microphone shown. */
+    private fun isVoiceMark(legend: KeyLegend) = legend.corner != null && legend.corner === voiceMark?.first
+
     private val voiceMarkVisibility get() = if (onVoice != null || previewsVoice) View.VISIBLE else View.INVISIBLE
 
     /** The mark is there only while the key's menu has the microphone; without it the comma is as if it never had one. */
@@ -1428,7 +1431,7 @@ class DynamicKeyboardView(
             else -> Float.MAX_VALUE
         }
         val fit = KeyLegend(tvMain, corner, labelForms(k.label), hintForms, fullPx, hintFullPx, sideMargin, minHint, labelDrop,
-            minScaleX = if (squeezes) LARGE_MIN_SCALE_X else 1f, keepsLine = mark, maxHintPerLabelPx = hintCap)
+            minScaleX = if (squeezes) LARGE_MIN_SCALE_X else 1f, keepsLine = mark && cornerIcon == null, maxHintPerLabelPx = hintCap)
             .also { legends.add(it) }
         legendCaps[fit] = cap
         if (role == KeyRole.DIGIT) digitLegends += fit
@@ -2881,6 +2884,11 @@ class DynamicKeyboardView(
     private fun lowerMark(legend: KeyLegend, cap: KeycapDrawable, w: Int, h: Int) {
         markDrops -= legend
         if (legend !in marksOnRim) return
+        if (isVoiceMark(legend)) {
+            // The comma keeps its place, its microphone takes the room left (#1281).
+            markDrops[legend] = 0f
+            return measureLegends(legend, cap, w, h)
+        }
         val floor = LegendFit.labelFloor(systemFontScale)
         val most = normalLetterPx() / legend.fullPx
         var best = -1f
@@ -3045,7 +3053,7 @@ class DynamicKeyboardView(
      */
     private fun markShare(legend: KeyLegend, share: Float): Float {
         // The comma's microphone (#1281) gives way first: the comma is as large as without it.
-        val floor = if (legend.corner != null && legend.corner === voiceMark?.first) 1f else LegendFit.labelFloor(systemFontScale)
+        val floor = if (isVoiceMark(legend)) 1f else LegendFit.labelFloor(systemFontScale)
         val own = legend.fit?.let { LegendFit.keyShare(it, floor, shifted()) } ?: return share
         return maxOf(share, minOf(own, normalLetterPx() / legend.fullPx))
     }

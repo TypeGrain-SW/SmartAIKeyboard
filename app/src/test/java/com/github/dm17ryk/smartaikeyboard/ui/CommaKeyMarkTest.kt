@@ -117,6 +117,22 @@ class CommaKeyMarkTest {
     }
 
     @Test
+    fun `in every look the comma keeps its size and place beside its mark`() {
+        val spec = KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId)
+        val looks = KeyShape.entries.map { "$it" to KeyboardStyle(shape = it) } +
+            KeyShape.entries.map { "$it, little rounded" to KeyboardStyle(shape = it, cornerPct = 30, depthPct = 90) } +
+            Skins.ALL.map { it.id to KeyboardStyle().withSkin(it) } +
+            Skins.ALL.map { "${it.id}, tall" to KeyboardStyle(heightPct = 130).withSkin(it) }
+        val moved = looks.mapNotNull { (name, style) ->
+            val never = commaCell(spec, style, symbolPage = false, voice = false).comma()
+            val with = commaCell(spec, style, symbolPage = false).comma()
+            val (size, place) = with.textSize / never.textSize to with.translationY - never.translationY
+            "$name: $size of its size, $place px lower".takeIf { kotlin.math.abs(size - 1f) > 0.01f || kotlin.math.abs(place) > 0.5f }
+        }
+        assertEquals("", moved.joinToString("\n"))
+    }
+
+    @Test
     fun `a gem skin's plate goes with the mark`() {
         val spec = KeyboardLoader.load(context, KeyboardLanguage.all(context).first().resId)
         val skin = Skins.ALL.first { it.id == "crystal_rose" }
