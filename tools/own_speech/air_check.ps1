@@ -71,6 +71,8 @@ $there = '/data/local/tmp/typegrain_air'
 $repo = Join-Path $PSScriptRoot '../..'
 # GigaAM is Russian and English only: for another language the keyboard would take another model than the file run.
 if ($Keyboard -eq 'ours' -and $Recognizer -eq 'gigaam' -and $Language -notin 'ru', 'en') { throw "GigaAM does not do '$Language': use -Recognizer tiny or phone" }
+# The other keyboards are measured as they are: none of the cases that restart, stop or repeat a listening.
+if ($Keyboard -ne 'ours' -and ($Case -notin 'plain', 'room', 'quiet', 'loud' -or $StopAfter)) { throw "-Keyboard $Keyboard does not do -Case $Case or -StopAfter" }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $built = if ($BuildDir) { $BuildDir } else { "$Out/build" }
 . (Join-Path $PSScriptRoot 'air_count.ps1')
@@ -700,6 +702,8 @@ try {
             if ($expected -and $row.Recorder -and $row.Recorder -ne $expected) { $row.Message = "ANOTHER RECORDED. $($row.Message)" }
             if ($row.Keyboard -ne $ime -or $row.KeyboardAfter -ne $ime -or -not $row.Shown -or $row.Shown -cne $row.ShownAfter) { $row.Message = "KEYBOARD OR LANGUAGE CHANGED. $($row.Message)" }
             if ($withoutAir.ContainsKey($file)) { $row.FileWrong = (Get-Wrong $s.raw $withoutAir[$file]).Wrong }
+            # Only a part was played before Stop: the whole sentence is not what to count against.
+            if ($stopped) { $row.Wrong = $null; $row.Words = $null; $row.FileWrong = $null }
             $rows.Add([pscustomobject]$row)
             "$name $nr/$($chosen.Count) turn $turn : $($row.Recorder) silenced=$($row.Silenced) $($row.State) wrong $($row.Wrong)/$($row.Words) file $($row.FileWrong) sound $($row.StartS) s after the mic $($row.Message) [$script:named]"
         }
