@@ -15,7 +15,8 @@ import java.util.Locale
  */
 class DialogWords(
     val name: String,
-    val title: Int,
+    /** Null for a dialog that has only a text. */
+    val title: Int?,
     val positive: Int? = null,
     val negative: Int? = null,
     val neutral: Int? = null,
@@ -28,7 +29,7 @@ class DialogWords(
     fun show(activity: SettingsActivity): AlertDialog {
         fun text(id: Int, arg: Any?) = if (arg == null) activity.getString(id) else activity.getString(id, arg)
         val builder = MaterialAlertDialogBuilder(activity)
-            .setTitle(text(title, titleArg))
+            .setTitle(title?.let { text(it, titleArg) })
             .setMessage(message.joinToString("\n\n") { activity.getString(it) }.ifEmpty { null })
         positive?.let { builder.setPositiveButton(text(it, positiveArg), null) }
         negative?.let { builder.setNegativeButton(text(it, null), null) }
@@ -71,15 +72,20 @@ class DialogWords(
             DialogWords("never_suggest", R.string.never_suggest_add_title, R.string.never_suggest_add_action, R.string.never_suggest_cancel),
             DialogWords("pack_remove", R.string.language_packs_remove_title, R.string.language_packs_remove, R.string.common_cancel, titleArg = "עברית", message = listOf(R.string.language_packs_remove_text)),
             DialogWords("typing_delete", R.string.my_typing_delete_title, R.string.my_typing_delete_yes, CANCEL, message = listOf(R.string.my_typing_delete_message)),
+            DialogWords("crash_send", R.string.crash_relay_consent_title, R.string.crash_relay_consent_send, R.string.crash_relay_consent_cancel, message = listOf(R.string.crash_relay_consent_text)),
+            DialogWords("crash_auto", R.string.crash_relay_auto_consent_title, R.string.crash_relay_consent_turn_on, R.string.crash_relay_consent_cancel, message = listOf(R.string.crash_relay_consent_text)),
+            DialogWords("sounds_delete", null, R.string.my_sounds_delete, CANCEL, message = listOf(R.string.my_sounds_delete_confirm)),
+            DialogWords("cut_drop", null, R.string.cut_drop, CANCEL, message = listOf(R.string.cut_drop_ask)),
+            DialogWords("cut_again", null, R.string.cut_replace_yes, CANCEL, message = listOf(R.string.cut_replace)),
         )
     }
 }
 
-/** Runs [check] on the Settings of a phone 360 dp wide and [height] high in [language] at [fontScale]. */
-fun onSmallPhone(language: String, fontScale: Float, height: Int = 640, check: (SettingsActivity) -> Unit) {
+/** Runs [check] on the Settings of a phone [width] dp wide and [height] high in [language] at [fontScale]. */
+fun onSmallPhone(language: String, fontScale: Float, height: Int = 640, width: Int = 360, check: (SettingsActivity) -> Unit) {
     val rtl = language == "iw"
     RuntimeEnvironment.setQualifiers(
-        listOfNotNull(if (rtl) "iw-rIL" else language, "ldrtl".takeIf { rtl }, "w360dp-h${height}dp-port-notnight-xhdpi")
+        listOfNotNull(if (rtl) "iw-rIL" else language, "ldrtl".takeIf { rtl }, "w${width}dp-h${height}dp-${if (width > height) "land" else "port"}-notnight-xhdpi")
             .joinToString("-"),
     )
     RuntimeEnvironment.setFontScale(fontScale)
